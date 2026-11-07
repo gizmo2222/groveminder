@@ -181,6 +181,12 @@
             return json({ ok: true });
         }
         if (/cal-push\.php/.test(url)) {
+            let method = '';
+            try { method = JSON.parse(init.body).method; } catch { /* ignore */ }
+            if (method === 'caldav_discover') {
+                note('Demo: calendar discovery is turned off in the demo.');
+                return json({ ok: true, calendars: [] });
+            }
             note('Demo: a real site would add this booking to your calendar.');
             return json({ ok: true, skipped: true });
         }
@@ -203,7 +209,9 @@
     `;
     document.head.appendChild(style);
 
+    // Notes that arrive while one is showing are appended to it, not swapped in.
     let noteTimer;
+    let noteLines = [];
     function note(text) {
         let el = document.querySelector('.gm-demo-note');
         if (!el) {
@@ -212,10 +220,12 @@
             el.setAttribute('role', 'status');
             document.body.appendChild(el);
         }
-        el.textContent = text;
+        if (el.hidden) noteLines = [];
+        if (!noteLines.includes(text)) noteLines.push(text);
+        el.textContent = noteLines.join(' ');
         el.hidden = false;
         clearTimeout(noteTimer);
-        noteTimer = setTimeout(() => { el.hidden = true; }, 4500);
+        noteTimer = setTimeout(() => { el.hidden = true; noteLines = []; }, 4500);
     }
 
     function addBanner() {

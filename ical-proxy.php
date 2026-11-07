@@ -147,6 +147,7 @@ function gm_fetch_following($url, $fetch = 'gm_curl_fetch') {
             if ($url === null) return ['status' => 502, 'error' => 'The calendar address redirected somewhere that can\'t be used.'];
             continue;
         }
+        if (!empty($r['error'])) return ['status' => 502, 'error' => 'Could not fetch the calendar URL: ' . $r['error']];
         if ($r['code'] < 200 || $r['code'] >= 300) return ['status' => 502, 'error' => 'Could not fetch the calendar URL'];
         return ['body' => $r['body']];
     }

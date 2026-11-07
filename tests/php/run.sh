@@ -73,6 +73,10 @@ dis() { post -d "{\"method\":\"caldav_discover\",\"cal\":$1}" $A/cal-push.php; }
 check 'cal-push without a server file uses the request login' 'must start with https' "$(dis '{"caldavUrl":"http://127.0.0.1:9/","caldavUser":"u","caldavPass":"p"}')"
 printf '<?php return ["caldavUser" => "srv"];' > "$SEC"
 check 'with a server file, the request login is ignored' 'No CalDAV username or password' "$(dis '{"caldavUrl":"http://127.0.0.1:9/","caldavUser":"u","caldavPass":"p"}')"
+# e6: the message must not send the operator back to Settings, where a login can never work now
+r=$(dis '{"caldavUrl":"http://127.0.0.1:9/","caldavUser":"u","caldavPass":"p"}')
+check 'e6: the no-login message names the server calendar file' 'in the server calendar file' "$r"
+refute 'e6: ...and does not say to add a login in Settings' 'Add them in Settings' "$r"
 printf '<?php return ["caldavUser" => "srv", "caldavPass" => "pw"];' > "$SEC"
 check 'with a server file, its login is used' 'must start with https' "$(dis '{"caldavUrl":"http://127.0.0.1:9/","caldavUser":"u","caldavPass":"p"}')"
 printf '<?php return ["caldavUser" => "srv", "caldavPass" => "pw", "caldavUrl" => "https://caldav.icloud.com/"];' > "$SEC"
@@ -140,7 +144,7 @@ mp $A booking '{"email":"victim4@example.test","service":"Garden Tidy ","date":"
 check 'a date with anything after it is blanked' 'date=[]' "$(mail_to victim4@example.test)"
 # The default visitor templates read well without a name
 fresh
-mp $U question '{"name":"Zed Q","email":"zed@example.test","question":"zed-question"}' >/dev/null; sleep 1
+mp $A question '{"name":"Zed Q","email":"zed@example.test","question":"zed-question"}' >/dev/null; sleep 1
 m=$(mail_to zed@example.test)
 check 'the default visitor copy opens with Hello,' 'Hello,' "$m"
 refute '  …without the visitor name or question' 'Zed' "$m"
@@ -202,6 +206,10 @@ check '  …and the limiter works there' 'allowed' "$(RL "$WORK/fb/site" limit p
 mkdir -p "$WORK/fc/site"; cp "$SITE"/hp-lib.php "$WORK/fc/site/"; : > "$WORK/fc/groveminder-data"; : > "$WORK/fc/site/data"
 check 'with no usable folder a per-IP bucket fails open' 'allowed' "$(RL "$WORK/fc/site" limit probe 1)"
 check '  …and a site-wide bucket fails closed' 'refused' "$(RL "$WORK/fc/site" limit probe 0)"
+# d2: the failure is logged (to stderr under the CLI), naming the bucket and the folders tried
+check 'd2: a site-wide bucket failing closed is logged with its name' "bucket 'probe' failed closed" "$(RL "$WORK/fc/site" limit probe 0 2>&1)"
+check 'd2: ...and the folders tried are named' 'no writable data folder' "$(RL "$WORK/fc/site" limit probe 0 2>&1)"
+refute 'd2: a per-IP bucket failing open is not logged as failing closed' 'failed closed' "$(RL "$WORK/fc/site" limit probe 1 2>&1)"
 # …the same over HTTP: a bucket file that cannot be opened (a folder stands in its place)
 fresh
 f=$(RL "$WORK/admin" file mail-all '*'); rm -f "$f"; mkdir "$f"
@@ -230,11 +238,49 @@ refute 'no injected Bcc header' $'\nBcc:' "$h"
 refute 'no injected X-Injected header' $'\nX-Injected:' "$h"
 refute 'no extra recipient' 'victim@evil.test>' "$m"
 refute 'the injected text stays out of every header' 'evil.test' "$h"
-check 'subject is encoded' 'Subject: =?UTF-8?B?' "$m"
+check 'subject header is present' 'Subject: ' "$m"
 
 fresh
 mp $A booking '{"name":"Eve","email":"ada@example.test\r\nBcc: victim@evil.test"}' >/dev/null
 sleep 1; refute 'a CRLF email address is not used as a recipient' 'victim@evil.test' "$(hdr; grep '^>>' "$MAIL")"
+
+# d1: settings that cannot be read (Firestore unreachable) are an error, not a silent ok
+fresh
+check 'd1: unreadable settings answer 503' 'HTTP503' "$(mp $U question '{"name":"Q","email":"q@example.test","question":"lost?"}')"
+sleep 1; refute 'd1: ...and nothing is sent' '=====END' "$(cat "$MAIL")"
+
+# d3: site-config.js read with single quotes, an escaped quote, and a commented-out earlier line
+mkdir -p "$WORK/sq"; cp "$SITE"/hp-lib.php "$WORK/sq/"
+cat > "$WORK/sq/site-config.js" <<'EOF'
+// siteName: "Old Name"
+    projectId: 'my-proj',
+    siteName: 'The \'Best\' Care',
+    mailDomain: "mail.example.test",
+EOF
+cfg=$(php -r 'require $argv[1]; echo json_encode(hp_site_config());' "$WORK/sq/hp-lib.php")
+check 'd3: a single-quoted projectId is read' '"projectId":"my-proj"' "$cfg"
+check 'd3: an escaped quote is unescaped and a commented line is skipped' '"siteName":"The '"'"'Best'"'"' Care"' "$cfg"
+check 'd3: a double-quoted value still works' '"mailDomain":"mail.example.test"' "$cfg"
+
+# d4: a long, non-ASCII subject is folded into encoded-words of at most 75 chars and decodes back
+fresh
+longname=$(printf 'N%.0s' $(seq 1 60)); longsvc=$(printf 'S%.0s' $(seq 1 60))
+mp $A booking "{\"name\":\"Zo\u00eb $longname\",\"service\":\"$longsvc\"}" >/dev/null; sleep 1
+cat > "$WORK/subject.py" <<'EOF'
+import sys, re, email.header as h
+t = sys.stdin.read().replace('\r', '')
+raw = re.search(r'^Subject: (.*(?:\n[ \t].*)*)', t, re.M).group(1)
+ls = ['Subject: ' + raw.split('\n')[0]] + raw.split('\n')[1:]
+print('lines-ok' if all(len(l) <= 76 for l in ls) else 'LINE-TOO-LONG %d' % max(len(l) for l in ls))
+d = str(h.make_header(h.decode_header(raw)))
+print('nonascii-ok' if chr(0xeb) in d else 'NONASCII-LOST')
+print(d)
+EOF
+sub=$(hdr | python -I "$WORK/subject.py")
+check 'd4: every Subject line is at most 76 chars' 'lines-ok' "$sub"
+check 'd4: the subject decodes back to the full text' "$longname" "$sub"
+check 'd4: ...with the non-ASCII character intact' 'nonascii-ok' "$sub"
+check 'd4: ...including the service' "$longsvc" "$sub"
 
 # Rate limit: 5 per hour per IP
 fresh

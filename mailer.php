@@ -62,6 +62,12 @@ $visitorEmail = filter_var($vars['email'], FILTER_VALIDATE_EMAIL) ?: '';
 
 // ── Templates: saved in Settings, falling back to the defaults ────────────────
 $settings  = hp_public_settings();
+if ($settings === null) {
+    // Settings (and so the operator's address) could not be read. Say so, rather than
+    // answering ok for a question or rate request that would exist nowhere.
+    error_log('GroveMinder mailer: could not read config/settings from Firestore; message not sent');
+    hp_json(['ok' => false, 'error' => 'Settings unavailable, please try again later.'], 503);
+}
 $saved     = is_array($settings['emailTemplates'] ?? null) ? $settings['emailTemplates'] : [];
 $defaults  = json_decode(@file_get_contents(__DIR__ . '/email-templates.json'), true) ?: [];
 $adminEmail = filter_var($settings['email'] ?? '', FILTER_VALIDATE_EMAIL) ?: '';
@@ -92,7 +98,7 @@ function send_template($type, $to, $vars, $replyTo, $saved, $defaults) {
     $body    = fill($tmpl['body'] ?? '', $vars);
     $headers = 'From: ' . hp_mail_from() . "\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8";
     if ($replyTo) $headers .= "\r\nReply-To: {$replyTo}";
-    $encodedSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
+    $encodedSubject = mb_encode_mimeheader($subject, 'UTF-8', 'B', "\r\n", 9);   // folded encoded-words, each <= 75 chars
     // Wrap each line on its own, so existing line breaks reset the count
     $lines = array_map(function ($l) { return wordwrap($l, 76, "\r\n", false); }, explode("\n", str_replace("\r\n", "\n", $body)));
     return @mail($to, $encodedSubject, implode("\r\n", $lines), $headers);

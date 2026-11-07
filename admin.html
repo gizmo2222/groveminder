@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-BzdQAsx+4Ps7aRmK2eusUHQ7Im08t/IjMX0VdrKHGto=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-HToRMWIHEHlMJ98OIwK50S5P5uV9Xd1KOPx1EU0rVJY=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1075,7 +1075,7 @@ let config = JSON.parse(JSON.stringify(DEFAULTS));
 // Being signed in isn't enough: only users listed in admins/{uid} get the panel.
 async function isAdminUser(user) {
     try { return (await db.collection('admins').doc(user.uid).get()).exists; }
-    catch { return false; }
+    catch { return null; }   // could not check (offline, timeout): not the same as "not an admin"
 }
 
 function showLoginError(text) {
@@ -1088,10 +1088,16 @@ function showLoginError(text) {
 }
 
 appCheckReady.then(() => auth.onAuthStateChanged(async user => {
-    if (user && !(await isAdminUser(user))) {
-        try { await auth.signOut(); } catch { /* the login screen shows either way */ }
-        showLoginError("This account isn't an admin.");
-        user = null;
+    if (user) {
+        const admin = await isAdminUser(user);
+        if (admin === null) {
+            showLoginError("Couldn't reach the server. Check your connection and reload the page.");
+            user = null;
+        } else if (!admin) {
+            try { await auth.signOut(); } catch { /* the login screen shows either way */ }
+            showLoginError("This account isn't an admin.");
+            user = null;
+        }
     }
     if (user) {
         document.getElementById('screen-login').style.display = 'none';
@@ -1102,6 +1108,9 @@ appCheckReady.then(() => auth.onAuthStateChanged(async user => {
     } else {
         document.getElementById('screen-login').style.display = 'flex';
         document.getElementById('screen-admin').classList.remove('visible');
+        const loginBtn = document.getElementById('loginBtn');
+        loginBtn.disabled = false;
+        loginBtn.textContent = 'Sign In';
     }
 }));
 
@@ -1117,8 +1126,11 @@ document.getElementById('loginForm').addEventListener('submit', async e => {
             document.getElementById('login-email').value,
             document.getElementById('login-password').value
         );
-    } catch {
-        showLoginError('Incorrect email or password.');
+    } catch (e) {
+        showLoginError(
+            e && e.code === 'auth/network-request-failed' ? "Couldn't reach the server. Check your connection and try again."
+          : e && e.code === 'auth/too-many-requests'      ? 'Too many attempts. Try again later.'
+          : 'Incorrect email or password.');
     }
 });
 
@@ -1128,13 +1140,14 @@ document.getElementById('logoutBtn').addEventListener('click', () => auth.signOu
 async function loadConfig() {
     try {
         const doc = await db.collection('config').doc('settings').get();
+        settingsLoaded = true;
         if (doc.exists) config = { ...DEFAULTS, ...doc.data() };
         // Older versions saved the secret iCal address in these public settings.
         // Carry it over to private/calendar; the next save removes it from here.
         if (config.icalUrl) legacyIcalUrl = config.icalUrl;
         delete config.icalUrl;
     } catch {
-        showToast("Couldn't load your settings — showing defaults.", 'error');
+        showToast("Couldn't load your settings. Reload before saving.", 'error');
     }
     // Every rate lives in private/rates, keyed by service id; the public settings
     // hold only the rates marked public. Older versions kept hidden rates there
@@ -1151,6 +1164,8 @@ async function loadConfig() {
 }
 
 let ratesLoaded = false;
+let settingsLoaded = false;   // saving before these load would overwrite real data with defaults
+let calLoaded = false;
 
 // The copy of a service that goes in the public settings
 function publicService(s) {
@@ -1163,6 +1178,10 @@ async function saveConfig() {
     // Saving without the private rates would wipe them
     if (!ratesLoaded) {
         showToast("Your private rates didn't load. Reload the page, then save.", 'error');
+        return;
+    }
+    if (!settingsLoaded || !calLoaded) {
+        showToast("Your settings didn't finish loading. Reload the page, then save.", 'error');
         return;
     }
     const btn = document.getElementById('saveBtn');
@@ -1277,7 +1296,7 @@ function renderAdminCalendar() {
 
     const firstDay    = new Date(year, month, 1).getDay();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const todayStr    = new Date().toISOString().slice(0, 10);
+    const todayStr    = localIso(new Date());
 
     for (let i = 0; i < firstDay; i++) {
         const el = document.createElement('div');
@@ -1447,11 +1466,14 @@ async function syncCalendar() {
         const resp = await fetch(proxy, { headers: await authHeaders() });
         if (!resp.ok) throw new Error(await resp.text());
         const dates = parseIcal(await resp.text());
-        const today = new Date().toISOString().slice(0, 10);
+        const recurNote = dates.recurring
+            ? `<p style="color:var(--text-light);font-size:0.85rem;padding:0.5rem 0">${dates.recurring} recurring event${dates.recurring !== 1 ? 's were' : ' was'} not expanded.</p>`
+            : '';
+        const today = localIso(new Date());
         const future = dates.filter(d => d >= today);
 
         if (future.length === 0) {
-            result.innerHTML = '<p style="color:var(--danger);padding:0.75rem 0">No upcoming events found in this calendar feed.</p>';
+            result.innerHTML = '<p style="color:var(--danger);padding:0.75rem 0">No upcoming events found in this calendar feed.</p>' + recurNote;
         } else {
             const preview = future.slice(0, 15).map(d => `<span class="chip">${fmtDate(d)}</span>`).join('');
             const more = future.length > 15 ? `<span class="chip more">+${future.length - 15} more</span>` : '';
@@ -1463,6 +1485,7 @@ async function syncCalendar() {
                         <button class="btn-primary" id="importReplace">Replace all dates</button>
                         <button class="btn-sm" id="importMerge" style="padding:0.6rem 1rem">Merge with existing</button>
                     </div>
+                    ${recurNote}
                 </div>`;
             document.getElementById('importReplace').addEventListener('click', () => importDates(future, false));
             document.getElementById('importMerge').addEventListener('click',   () => importDates(future, true));
@@ -1478,38 +1501,63 @@ async function syncCalendar() {
 
 const MAX_EVENT_DAYS = 366;
 
+// Local calendar date as YYYY-MM-DD (toISOString would give the UTC date)
+function localIso(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 function parseIcal(text) {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localIso(new Date());
     text = text.replace(/\r\n[ \t]/g, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
     const dates = new Set();
+    let recurring = 0;
     text.split(/BEGIN:VEVENT/).slice(1).forEach(block => {
+        if (/^RRULE[:;]/m.test(block)) recurring++;
         const s = block.match(/^DTSTART[^\n:]*:([\dTZ ]+)/m);
         const e = block.match(/^DTEND[^\n:]*:([\dTZ ]+)/m);
         if (!s) return;
-        const start = isoDate(s[1].trim());
-        if (!start) return;
+        const startDT = icalDT(s[1].trim());
+        if (!startDT) return;
+        const start = startDT.iso;
         if (e) {
-            const end = isoDate(e[1].trim());
+            const endDT = icalDT(e[1].trim());
+            const end = endDT && endDT.iso;
             if (end && end > start) {
                 // A bad feed can put DTEND centuries after DTSTART. Cap the span,
                 // and start at today: the sync shows only upcoming dates.
                 let cur = new Date((start < today ? today : start) + 'T12:00:00');
                 let fin = new Date(end + 'T12:00:00');
-                const cap = new Date(start + 'T12:00:00');
+                // DTEND is exclusive for all-day events, but a timed event that ends
+                // after midnight occupies its last day too.
+                if (endDT.timed && endDT.hms !== '000000') fin.setDate(fin.getDate() + 1);
+                const cap = new Date(cur);
                 cap.setDate(cap.getDate() + MAX_EVENT_DAYS);
                 if (fin > cap) fin = cap;
-                while (cur < fin) { dates.add(cur.toISOString().slice(0, 10)); cur.setDate(cur.getDate() + 1); }
+                while (cur < fin) { dates.add(localIso(cur)); cur.setDate(cur.getDate() + 1); }
                 return;
             }
         }
         dates.add(start);
     });
-    return Array.from(dates).sort();
+    const out = Array.from(dates).sort();
+    out.recurring = recurring;
+    return out;
 }
 
-function isoDate(val) {
-    const m = val.match(/^(\d{4})(\d{2})(\d{2})/);
-    return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
+// Reads an iCal date or date-time. A UTC time (trailing Z) is converted to the local date.
+function icalDT(val) {
+    const m = val.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?/);
+    if (!m) return null;
+    const pad = n => String(n).padStart(2, '0');
+    const timed = m[4] !== undefined;
+    let y = +m[1], mo = +m[2], d = +m[3];
+    let hms = timed ? m[4] + m[5] + m[6] : '000000';
+    if (timed && m[7]) {
+        const dt = new Date(Date.UTC(y, mo - 1, d, +m[4], +m[5], +m[6]));
+        y = dt.getFullYear(); mo = dt.getMonth() + 1; d = dt.getDate();
+        hms = pad(dt.getHours()) + pad(dt.getMinutes()) + pad(dt.getSeconds());
+    }
+    return { iso: `${y}-${pad(mo)}-${pad(d)}`, timed, hms };
 }
 
 function fmtDate(d) {
@@ -1530,16 +1578,19 @@ async function loadPendingSubmissions() {
     const el = document.getElementById('pending-list');
     el.innerHTML = '<p style="color:var(--text-light);font-size:0.875rem">Loading…</p>';
     try {
+        // Every document here is pending (the rules force approved == false and approving
+        // deletes the doc), so no where() is needed; one would require a composite index.
         const snap = await db.collection('testimonials')
-            .where('approved', '==', false)
             .orderBy('createdAt', 'desc')
             .get();
-        if (snap.empty) {
+        const pendingDocs = [];
+        snap.forEach(doc => { if (doc.data().approved === false) pendingDocs.push(doc); });
+        if (!pendingDocs.length) {
             el.innerHTML = '<p style="color:var(--text-light);font-size:0.875rem">No pending submissions.</p>';
             return;
         }
         el.innerHTML = '';
-        snap.forEach(doc => {
+        pendingDocs.forEach(doc => {
             const d = doc.data();
             const stars = '★'.repeat(Math.max(1, Math.min(5, d.stars || 5)));
             const card = document.createElement('div');
@@ -1562,21 +1613,38 @@ async function loadPendingSubmissions() {
 }
 
 async function approvePending(id, data, card) {
+    if (!settingsLoaded) {
+        showToast("Your settings didn't load. Reload the page, then approve.", 'error');
+        return;
+    }
+    const buttons = card.querySelectorAll('button');
+    buttons.forEach(b => { b.disabled = true; });
     try {
-        await db.collection('testimonials').doc(id).delete();
-        config.testimonials = config.testimonials || [];
-        config.testimonials.push({ name: data.name, role: data.role || '', quote: data.quote, stars: data.stars || 5 });
+        // Publish first, field-only so rates and other settings are untouched;
+        // delete the pending entry only once it is safely saved.
+        config.testimonials = readApprovedFromUI();
+        const next = [...config.testimonials, { name: data.name, role: data.role || '', quote: data.quote, stars: data.stars || 5 }];
+        await db.collection('config').doc('settings').set({ testimonials: next }, { merge: true });
+        config.testimonials = next;
         renderApprovedList();
         card.remove();
-        showToast('✓ Approved — click Save Changes to publish.', 'success');
+        showToast('✓ Approved and published.', 'success');
+        try {
+            await db.collection('testimonials').doc(id).delete();
+        } catch (e) { showToast("Published, but couldn't clear the pending entry. Reload and dismiss it.", 'error'); }
         if (!document.getElementById('pending-list').querySelector('.testimonial-admin-card')) {
             document.getElementById('pending-list').innerHTML = '<p style="color:var(--text-light);font-size:0.875rem">No pending submissions.</p>';
         }
-    } catch (e) { showToast("Couldn't approve this testimonial — try again.", 'error'); }
+    } catch (e) {
+        buttons.forEach(b => { b.disabled = false; });
+        showToast("Couldn't approve this testimonial — try again.", 'error');
+    }
 }
 
 async function rejectPending(id, card) {
     if (!confirm("Remove this testimonial? This can't be undone.")) return;
+    const buttons = card.querySelectorAll('button');
+    buttons.forEach(b => { b.disabled = true; });
     try {
         await db.collection('testimonials').doc(id).delete();
         card.remove();
@@ -1584,7 +1652,10 @@ async function rejectPending(id, card) {
             document.getElementById('pending-list').innerHTML = '<p style="color:var(--text-light);font-size:0.875rem">No pending submissions.</p>';
         }
         showToast('Testimonial removed.', 'success');
-    } catch (e) { showToast("Couldn't remove this testimonial — try again.", 'error'); }
+    } catch (e) {
+        buttons.forEach(b => { b.disabled = false; });
+        showToast("Couldn't remove this testimonial — try again.", 'error');
+    }
 }
 
 // ── Testimonials (approved / editable) ────────────────────────────
@@ -1611,6 +1682,7 @@ function renderApprovedList() {
                 <button class="btn-sm ta-delete" style="color:var(--danger);border-color:var(--danger)">Remove</button>
             </div>`;
         row.querySelector('.ta-delete').addEventListener('click', () => {
+            config.testimonials = readApprovedFromUI();
             config.testimonials.splice(i, 1);
             renderApprovedList();
         });
@@ -1628,7 +1700,7 @@ function readApprovedFromUI() {
 }
 
 document.getElementById('addTestimonialBtn').addEventListener('click', () => {
-    config.testimonials = config.testimonials || [];
+    config.testimonials = readApprovedFromUI();
     config.testimonials.push({ name: '', role: '', quote: '', stars: 5 });
     renderApprovedList();
     document.getElementById('approved-list').lastElementChild?.querySelector('.ta-name')?.focus();
@@ -1684,8 +1756,11 @@ let legacyIcalUrl = '';
 async function loadCalConfig() {
     try {
         const doc = await db.collection('private').doc('calendar').get();
+        calLoaded = true;
         if (doc.exists) calConfig = { ...CAL_DEFAULTS, ...doc.data() };
-    } catch { /* private collection may not exist yet */ }
+    } catch {
+        showToast("Couldn't load your calendar settings. Reload before saving.", 'error');
+    }
     if (!calConfig.icalUrl && legacyIcalUrl) calConfig.icalUrl = legacyIcalUrl;
     populateCalUI();
 }
@@ -1716,6 +1791,7 @@ function harvestCalUI() {
 }
 
 async function saveCalConfig() {
+    if (!calLoaded) throw new Error('Calendar settings were not loaded');
     harvestCalUI();
     await db.collection('private').doc('calendar').set(calConfig);
 }
@@ -1783,14 +1859,23 @@ async function loadBookings() {
         '<p style="color:var(--text-light);font-size:0.875rem">Loading…</p>';
 
     try {
-        const snap = await db.collection('bookings')
-            .orderBy('createdAt', 'desc')
-            .limit(100)
-            .get();
+        // Pending requests are fetched on their own so an old one never falls off the
+        // 100-newest window. No orderBy here: that would need a composite index.
+        const [snap, pendSnap] = await Promise.all([
+            db.collection('bookings').orderBy('createdAt', 'desc').limit(100).get(),
+            db.collection('bookings').where('status', '==', 'pending').get(),
+        ]);
+        const seen = new Set(), rows = [];
+        [pendSnap, snap].forEach(sn => sn.forEach(doc => {
+            if (seen.has(doc.id)) return;
+            seen.add(doc.id);
+            rows.push({ id: doc.id, ...doc.data() });
+        }));
+        const millis = v => (v && v.toMillis ? v.toMillis() : (+v || 0));
+        rows.sort((a, b) => millis(b.createdAt) - millis(a.createdAt));
 
         const pending = [], confirmed = [], declined = [];
-        snap.forEach(doc => {
-            const d = { id: doc.id, ...doc.data() };
+        rows.forEach(d => {
             if      (d.status === 'confirmed') confirmed.push(d);
             else if (d.status === 'declined')  declined.push(d);
             else                               pending.push(d);
@@ -1831,8 +1916,8 @@ function renderBookingList(container, bookings, listType) {
                 ${listType === 'confirmed' ? `<span class="booking-badge confirmed">Confirmed</span>` : ''}
                 ${listType === 'declined'  ? `<span class="booking-badge declined">Declined</span>` : ''}
             </div>`;
-        card.querySelector('.bk-confirm')?.addEventListener('click', () => confirmBooking(b));
-        card.querySelector('.bk-decline')?.addEventListener('click', () => declineBooking(b));
+        card.querySelector('.bk-confirm')?.addEventListener('click', () => confirmBooking(b, card));
+        card.querySelector('.bk-decline')?.addEventListener('click', () => declineBooking(b, card));
         container.appendChild(card);
     });
 }
@@ -1847,27 +1932,38 @@ async function authHeaders() {
     return user ? { 'X-Firebase-Token': await user.getIdToken() } : {};
 }
 
-async function confirmBooking(booking) {
+async function confirmBooking(booking, card) {
+    const buttons = card ? card.querySelectorAll('button') : [];
+    buttons.forEach(x => { x.disabled = true; });
     try {
         await db.collection('bookings').doc(booking.id).update({ status: 'confirmed' });
-        showToast('✓ Booking confirmed.', 'success');
-        loadBookings();
-        calPush(booking);
-        if (booking.email) sendMail('booking_confirmed', buildVars(booking));
     } catch (e) {
+        buttons.forEach(x => { x.disabled = false; });
         showToast("Couldn't confirm this booking — try again.", 'error');
+        return;
     }
+    showToast('✓ Booking confirmed.', 'success');
+    loadBookings();
+    const pushed = await calPush(booking);   // true, false, or null when nothing was attempted
+    if (pushed !== null) {
+        try { await db.collection('bookings').doc(booking.id).update({ calPushed: pushed }); } catch { /* the status is already saved */ }
+    }
+    if (booking.email) await sendMail('booking_confirmed', buildVars(booking));
 }
 
-async function declineBooking(booking) {
+async function declineBooking(booking, card) {
+    const buttons = card ? card.querySelectorAll('button') : [];
+    buttons.forEach(x => { x.disabled = true; });
     try {
         await db.collection('bookings').doc(booking.id).update({ status: 'declined' });
-        showToast('Booking declined.', 'success');
-        loadBookings();
-        if (booking.email) sendMail('booking_declined', buildVars(booking));
     } catch (e) {
+        buttons.forEach(x => { x.disabled = false; });
         showToast("Couldn't decline this booking — try again.", 'error');
+        return;
     }
+    showToast('Booking declined.', 'success');
+    loadBookings();
+    if (booking.email) await sendMail('booking_declined', buildVars(booking));
 }
 
 async function updateBookingStatus(id, status) {
@@ -1880,8 +1976,9 @@ async function updateBookingStatus(id, status) {
     }
 }
 
+// Resolves true (added), false (failed) or null (nothing to do)
 async function calPush(booking) {
-    if (calConfig.method === 'none') return;
+    if (calConfig.method === 'none') return null;
 
     const payload = {
         method:  calConfig.method,
@@ -1896,6 +1993,8 @@ async function calPush(booking) {
         },
         cal: {},
     };
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (typeof tz === 'string' && tz) payload.booking.timezone = tz;
 
     if (calConfig.method === 'email') {
         payload.cal.email = calConfig.email || config.email;
@@ -1918,11 +2017,15 @@ async function calPush(booking) {
         const data = await resp.json();
         if (data.ok && !data.skipped) {
             showToast('✓ Added to calendar.', 'success');
+            return true;
         } else if (!data.ok) {
             showToast("Couldn't add to calendar — check Settings → Auto-add to Calendar.", 'error');
+            return false;
         }
+        return null;
     } catch (e) {
         showToast("Couldn't add to calendar — check Settings → Auto-add to Calendar.", 'error');
+        return false;
     }
 }
 
@@ -1955,9 +2058,11 @@ async function sendMail(form, vars) {
             body:    JSON.stringify({ form, vars }),
         });
         const data = await resp.json();
-        if (!data.ok) showToast("Email delivery failed — check your contact email in Settings.", 'error');
+        if (!data.ok) { showToast('Email delivery failed — check the server mail setup.', 'error'); return false; }
+        return true;
     } catch (e) {
-        showToast("Email delivery failed — check your contact email in Settings.", 'error');
+        showToast('Email delivery failed — check the server mail setup.', 'error');
+        return false;
     }
 }
 

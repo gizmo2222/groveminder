@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-HSiik1YpCkJwt+pyxQ70aTs8nRzMJyV8PqCgnjIoEPU=' 'sha256-RxWMg0qAqB1Cu+YQH+0EwwX4VdJYjiKBuyq4UPfSNag=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-HSiik1YpCkJwt+pyxQ70aTs8nRzMJyV8PqCgnjIoEPU=' 'sha256-qF86UGVpEiDHLaIH9h2+daThXRK+erw+DBzj7BjAA8g=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1181,6 +1181,12 @@ const DEFAULTS = {
 };
 
 let AVAILABLE_DATES = [];
+let CONTACT_EMAIL = '';
+
+// Local calendar date as YYYY-MM-DD (toISOString would give the UTC date).
+function localIso(d) {
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
 
 async function loadConfig() {
     let cfg = DEFAULTS;
@@ -1188,7 +1194,7 @@ async function loadConfig() {
         const doc = await db.collection('config').doc('settings').get();
         if (doc.exists) cfg = { ...DEFAULTS, ...doc.data() };
     } catch { /* use defaults */ }
-    applyConfig(cfg);
+    try { applyConfig(cfg); } catch (err) { console.error('applyConfig failed', err); }
 }
 
 function applyConfig(cfg) {
@@ -1196,6 +1202,11 @@ function applyConfig(cfg) {
     // Theme — admin's saved choice overrides the file-level default; the
     // `colors` overrides in site-config.js stay on top either way
     applyTheme(siteTheme(cfg.theme));
+
+    // A hand-edited settings document can hold the wrong shape; fall back to the
+    // defaults rather than aborting the rest of the page.
+    const arr = v => Array.isArray(v) ? v.filter(Boolean) : null;
+    CONTACT_EMAIL = typeof cfg.email === 'string' ? cfg.email : '';
 
     // Email
     if (cfg.email) {
@@ -1216,7 +1227,7 @@ function applyConfig(cfg) {
     else                     zelleEl.style.display = 'none';
 
     // Services grid
-    const active = (cfg.services || DEFAULTS.services).filter(s => s.active !== false);
+    const active = (arr(cfg.services) || arr(DEFAULTS.services) || []).filter(s => s.active !== false);
     document.getElementById('servicesGrid').innerHTML = active.map(s => {
         const r = s.rate;
         const rateHtml = (r && r.public && r.base)
@@ -1240,11 +1251,11 @@ function applyConfig(cfg) {
     document.getElementById('ra-service').innerHTML = opts;
 
     // Calendar
-    AVAILABLE_DATES = cfg.availableDates || [];
+    AVAILABLE_DATES = arr(cfg.availableDates) || [];
     renderCalendar();
 
     // Testimonials
-    const approved = (cfg.testimonials || DEFAULTS.testimonials).filter(t => t.quote && t.name);
+    const approved = (arr(cfg.testimonials) || arr(DEFAULTS.testimonials) || []).filter(t => t.quote && t.name);
     document.getElementById('testimonialsGrid').innerHTML = approved.length
         ? approved.map(t => `
         <div class="testimonial-card">
@@ -1256,7 +1267,7 @@ function applyConfig(cfg) {
         : `<p class="testimonials-empty">${esc(siteCopy('testimonialsEmpty'))}</p>`;
 
     // FAQ
-    document.getElementById('faqList').innerHTML = (cfg.faq || DEFAULTS.faq).map(item => `
+    document.getElementById('faqList').innerHTML = (arr(cfg.faq) || arr(DEFAULTS.faq) || []).map(item => `
         <div class="faq-item">
             <button class="faq-question">${esc(item.q)} <span class="arrow">▾</span></button>
             <div class="faq-answer"><div class="faq-answer-inner">${esc(item.a)}</div></div>
@@ -1271,11 +1282,33 @@ function notify(form, vars) {
     // The server repeats the spam checks: it ignores a request that fills the hidden
     // "website" field or arrives within 3 seconds (elapsed, in ms since the page loaded).
     const trap = document.querySelector('input[name="website"][data-notify="' + form + '"]');
-    fetch('mailer.php', {
+    return fetch('mailer.php', {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify({ form, vars, website: trap ? trap.value : '', elapsed: Math.round(performance.now()) }),
-    }).catch(() => {});
+    }).then(async res => {
+        let data = null;
+        try { data = await res.json(); } catch { /* not JSON */ }
+        if (!res.ok || !data || data.ok === false) throw new Error('mail failed');
+    });
+}
+
+// Replaces the success message with an error under the form.
+function showSendError(form, successId) {
+    document.getElementById(successId).style.display = 'none';
+    let el = form.querySelector('.send-error');
+    if (!el) {
+        el = document.createElement('p');
+        el.className = 'send-error';
+        el.setAttribute('role', 'alert');
+        el.style.cssText = 'color:var(--danger,#e74c3c);margin-top:0.75rem;font-size:0.95rem';
+        form.appendChild(el);
+    }
+    el.textContent = 'Sorry, that did not go through.' +
+        (CONTACT_EMAIL ? ' Please email ' + CONTACT_EMAIL + ' directly.' : ' Please try again later.');
+}
+function clearSendError(form) {
+    form.querySelector('.send-error')?.remove();
 }
 
 function esc(str) {
@@ -1300,6 +1333,8 @@ function validateForm(form) {
         let msg = '';
         if (!field.value.trim()) {
             msg = 'This field is required.';
+        } else if (field.type === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(field.value.trim())) {
+            msg = 'Please pick a date from the calendar.';
         } else if (field.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(field.value.trim())) {
             msg = 'Please enter a valid email address.';
         }
@@ -1320,6 +1355,13 @@ function validateForm(form) {
 const MONTHS = ['January','February','March','April','May','June',
                 'July','August','September','October','November','December'];
 let calDate = new Date();
+calDate.setDate(1); // day 1 so stepping months never overflows (31st -> next month)
+
+(function() {
+    const d = document.getElementById('b-date'), t = new Date();
+    d.min = localIso(t);
+    d.max = localIso(new Date(t.getFullYear() + 2, t.getMonth(), t.getDate()));
+})();
 
 function renderCalendar() {
     const year  = calDate.getFullYear();
@@ -1338,13 +1380,13 @@ function renderCalendar() {
 
     const firstDay    = new Date(year, month, 1).getDay();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const todayStr    = new Date().toISOString().slice(0, 10);
+    const todayStr    = localIso(new Date());
     const selected    = document.getElementById('b-date').value;
 
     for (let i = 0; i < firstDay; i++) grid.appendChild(document.createElement('div'));
 
     for (let d = 1; d <= daysInMonth; d++) {
-        const dateStr = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+        const dateStr = localIso(new Date(year, month, d));
         const el = document.createElement('div');
         el.className = 'cal-day';
         el.textContent = d;
@@ -1397,19 +1439,24 @@ document.getElementById('bookingForm').addEventListener('submit', async e => {
     const date    = document.getElementById('b-date').value;
     const time    = document.getElementById('b-time').value;
     const notes   = document.getElementById('b-notes').value.trim();
-    if (looksLikeBot(form)) { form.reset(); document.getElementById('bookSuccess').style.display = 'block'; return; }
+    if (looksLikeBot(form)) { form.reset(); renderCalendar(); document.getElementById('bookSuccess').style.display = 'block'; return; }
     btn.disabled = true;
     btn.textContent = 'Sending…';
+    clearSendError(form);
+    let saved = false;
     try {
         await db.collection('bookings').add({ name, email, phone, service, date, time, notes, status: 'pending', createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+        saved = true;
         form.reset();
-    } catch { /* show success regardless */ }
-    document.getElementById('bookSuccess').style.display = 'block';
+        renderCalendar();
+    } catch { /* reported below */ }
     btn.disabled = false;
     btn.textContent = 'Send Booking Request';
-    notify('booking', { name, email, phone, service, date, time, notes });
+    if (!saved) { showSendError(form, 'bookSuccess'); return; }
+    document.getElementById('bookSuccess').style.display = 'block';
+    notify('booking', { name, email, phone, service, date, time, notes }).catch(() => {});
 });
-document.getElementById('qaForm').addEventListener('submit', e => {
+document.getElementById('qaForm').addEventListener('submit', async e => {
     e.preventDefault();
     const form     = e.target;
     if (!validateForm(form)) return;
@@ -1419,13 +1466,16 @@ document.getElementById('qaForm').addEventListener('submit', e => {
     const bot = looksLikeBot(form);
     const btn = form.querySelector('button[type=submit]');
     btn.disabled = true; btn.textContent = 'Sending…';
+    clearSendError(form);
+    let sent = true;
+    if (!bot) { try { await notify('question', { name, email, question }); } catch { sent = false; } }
+    btn.disabled = false; btn.textContent = 'Ask Away';
+    if (!sent) { showSendError(form, 'qaSuccess'); return; }
     form.reset();
     document.getElementById('qaSuccess').style.display = 'block';
-    btn.disabled = false; btn.textContent = 'Ask Away';
-    if (!bot) notify('question', { name, email, question });
 });
 
-document.getElementById('ratesForm').addEventListener('submit', e => {
+document.getElementById('ratesForm').addEventListener('submit', async e => {
     e.preventDefault();
     const form    = e.target;
     if (!validateForm(form)) return;
@@ -1436,21 +1486,33 @@ document.getElementById('ratesForm').addEventListener('submit', e => {
     const bot = looksLikeBot(form);
     const btn = form.querySelector('button[type=submit]');
     btn.disabled = true; btn.textContent = 'Sending…';
+    clearSendError(form);
+    let sent = true;
+    if (!bot) { try { await notify('rates', { name, email, service, details }); } catch { sent = false; } }
+    btn.disabled = false; btn.textContent = 'Request Rate Info';
+    if (!sent) { showSendError(form, 'ratesSuccess'); return; }
     form.reset();
     document.getElementById('ratesSuccess').style.display = 'block';
-    btn.disabled = false; btn.textContent = 'Request Rate Info';
-    if (!bot) notify('rates', { name, email, service, details });
 });
 
 // ── Zelle button ───────────────────────────────────────────────
-document.getElementById('zelleBtn').addEventListener('click', function() {
-    const handle = this.dataset.handle;
-    navigator.clipboard.writeText(handle).then(() => {
-        const orig = this.innerHTML;
-        this.innerHTML = '✓ Copied!';
-        setTimeout(() => { this.innerHTML = orig; }, 2000);
+(function() {
+    const btn = document.getElementById('zelleBtn');
+    const orig = btn.innerHTML;
+    let timer = null;
+    function flash(text) {
+        clearTimeout(timer);
+        btn.textContent = text;
+        timer = setTimeout(() => { btn.innerHTML = orig; }, 2000);
+    }
+    btn.addEventListener('click', function() {
+        const handle = this.dataset.handle;
+        const failed = () => flash('Zelle: ' + handle);
+        try {
+            navigator.clipboard.writeText(handle).then(() => flash('✓ Copied!'), failed);
+        } catch { failed(); }
     });
-});
+})();
 
 // ── Star picker ────────────────────────────────────────────────
 let refStarValue = 5;

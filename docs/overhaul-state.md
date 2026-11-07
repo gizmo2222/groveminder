@@ -11,7 +11,7 @@ Started 2026-11-07. Repo: `F:\dev\groveminder`. The user works in Windows PowerS
 | # | Phase | Status | Branch |
 |---|---|---|---|
 | 1 | Map | done | `overhaul/phase-1` |
-| 2 | Bug hunt | todo | |
+| 2 | Bug hunt | done | `overhaul/phase-2` |
 | 3 | Tests | todo | |
 | 4 | Security | todo | |
 | 5 | Clean-up | todo | |
@@ -57,6 +57,23 @@ Started 2026-11-07. Repo: `F:\dev\groveminder`. The user works in Windows PowerS
   (g) `firestore.rules`. Line ranges are in the CLAUDE.md doc map. There are no JS tests at all
   for the pages, so JS bugs can only get regression tests through phase 3's choice of a runner
   (note it for phase 3 rather than inventing one in phase 2 unless it is trivial).
+
+### Phase 2: Bug hunt (done, 2026-11-07)
+
+- Seven hunters (one per phase 1 area, all five bug classes each) reported 43 findings; skeptics
+  confirmed 42 and refuted 1 (d5). Seven duplicates were fixed once, so 35 fixes landed across both
+  pages, `demo-firebase.js` and all four PHP files. `docs/overhaul-findings.md` has the refuted one,
+  the three fixed only in a minimal form (c5, c9, e1) and the hunters' notes.
+- Choices made without asking: 7 hunters and 9 skeptic batches instead of 35 hunters, and 3 Sonnet
+  fixers with the demo fixes done by hand, to stay under 20 agents. Every PHP fix has a check in
+  `tests/php/run.sh` or `calendar_unit.php`. Suite at the commit: PHP 102/0, unit 96/0, CSP
+  current, rules 36/36. Port 8099 was held by another project's server, so run.sh ran with
+  `$env:PHP_TEST_PORT = 8110` set (run.sh reads it; the default stays 8099).
+- For phase 3: the page fixes have no tests because no JS runner exists. Pick one and cover a1-a6
+  and g6 (`index.html`), b1-b7, g3 and c2-c9 (`admin.html`), f1 and f4 (`demo-firebase.js`); the
+  findings file lists them. Also add a rules test for optional fields sent as empty strings, which
+  is what the pages send. The CLAUDE.md line ranges for the pages and PHP have drifted (both pages
+  grew by about 60-100 lines); phase 9 refreshes them, search by symbol until then.
 
 ## Open notes for later phases
 

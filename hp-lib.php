@@ -12,8 +12,9 @@ function hp_site_config() {
     static $cfg = null;
     if ($cfg !== null) return $cfg;
     $js  = @file_get_contents(__DIR__ . '/site-config.js') ?: '';
+    $js  = preg_replace('~^\s*//.*$~m', '', $js);   // a commented-out line must not win
     $get = function ($key) use ($js) {
-        return preg_match('/\b' . $key . ':\s*"([^"]*)"/', $js, $m) ? $m[1] : '';
+        return preg_match('/\b' . $key . ':\s*(["\'])((?:\\\\.|(?!\1).)*)\1/', $js, $m) ? stripslashes($m[2]) : '';
     };
     return $cfg = [
         'projectId' => $get('projectId'),
@@ -121,7 +122,8 @@ function hp_fs_get($path, $idToken = null) {
 
 // Public site settings (contact email, email templates)
 function hp_public_settings() {
-    [, $fields] = hp_fs_get('config/settings');
+    [$code, $fields] = hp_fs_get('config/settings');
+    if ($code !== 200) return null;   // unreachable or refused: callers must not treat it as "no settings"
     return $fields ?: [];
 }
 
@@ -160,6 +162,7 @@ function hp_data_dir() {
     foreach ([[dirname(__DIR__) . '/groveminder-data', false], [__DIR__ . '/data', true]] as [$path, $lock]) {
         if ($try($path, $lock)) return $dir = $path;
     }
+    error_log('GroveMinder: no writable data folder (tried ' . dirname(__DIR__) . '/groveminder-data and ' . __DIR__ . '/data); shared rate limits will refuse requests');
     return $dir = '';
 }
 
@@ -172,7 +175,10 @@ function hp_rate_limit($bucket, $max, $windowSec, $perIp = true, $key = null) {
     $fail = $perIp && $key === null;
     $dir  = hp_data_dir();
     $fp   = $dir === '' ? false : @fopen($dir . '/rl-' . md5(__DIR__ . '|' . $bucket . '|' . $who), 'c+');
-    if (!$fp) return $fail;
+    if (!$fp) {
+        if ($fail === false) error_log("GroveMinder: shared rate-limit bucket '{$bucket}' failed closed (data folder '{$dir}' not usable)");
+        return $fail;
+    }
     if (!flock($fp, LOCK_EX)) { fclose($fp); return $fail; }
     $now  = time();
     $hits = array_filter(json_decode(stream_get_contents($fp), true) ?: [], function ($t) use ($now, $windowSec) {

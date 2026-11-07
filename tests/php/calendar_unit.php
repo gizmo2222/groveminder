@@ -23,7 +23,9 @@ function load($file, $names) {
 
 load("$root/ical-proxy.php", ['GM_ICAL_MAX_BYTES', 'GM_ICAL_MAX_REDIRECTS', 'gm_ip_is_public', 'gm_resolve_host', 'gm_check_url',
     'gm_redirect_target', 'gm_make_writer', 'gm_fetch_following']);
-load("$root/cal-push.php", ['caldavRegistrableDomain', 'caldavHostAllowed', 'absoluteUrl', 'loadCalendarSecrets', 'applyCalendarSecrets']);
+load("$root/cal-push.php", ['caldavRegistrableDomain', 'caldavHostAllowed', 'absoluteUrl', 'loadCalendarSecrets', 'applyCalendarSecrets',
+    'icalText', 'bookingEnd', 'makeIcal', 'googleEventBody', 'b64url', 'getGoogleToken', 'xpathQuery', 'discoverCaldav', 'discoverCaldavSteps']);
+function hp_mail_from() { return 'noreply@example.test'; }   // makeIcal reads it; the real one lives in hp-lib.php
 
 // ── L2: address checks ─────────────────────────────────────────────────────────
 foreach (['127.0.0.1', '127.8.8.8', '10.0.0.5', '172.16.4.1', '192.168.1.1', '169.254.169.254', '0.0.0.0', '0.1.2.3', '100.64.0.1',
@@ -128,6 +130,64 @@ t('a file that does not return an array is an error', isset(loadCalendarSecrets(
 file_put_contents("$dir/calendar.php", '<?php throw new Exception("boom");');
 t('a file that throws is an error', isset(loadCalendarSecrets("$dir/calendar.php")['error']));
 unlink("$dir/calendar.php"); rmdir($dir);
+
+// ── e4: a booking at 23:00 or later ends after it starts (the next day) ─────────
+$ics = makeIcal(['name' => 'A', 'service' => 'S', 'date' => '2026-11-07', 'time' => '23:30']);
+t('e4: a 23:30 booking starts at 23:30', strpos($ics, "DTSTART:20261107T233000\r\n") !== false);
+t('e4: ...and ends at 01:30 the next day', strpos($ics, "DTEND:20261108T013000\r\n") !== false);
+t('e4: a 22:30 booking on Dec 31 ends at 00:30 on Jan 1', strpos(makeIcal(['name' => 'A', 'service' => 'S', 'date' => '2026-12-31', 'time' => '22:30']), "DTEND:20270101T003000\r\n") !== false);
+t('e4: a 10:15 booking ends at 12:15 the same day', strpos(makeIcal(['name' => 'A', 'service' => 'S', 'date' => '2026-11-07', 'time' => '10:15']), "DTEND:20261107T121500\r\n") !== false);
+
+// ── e1: Google events use the booking's time zone ──────────────────────────────
+$bk = ['name' => 'A', 'service' => 'S', 'date' => '2026-11-07', 'time' => '14:00'];
+$ev = googleEventBody($bk + ['timezone' => 'America/Denver']);
+t('e1: a valid time zone is used for start and end', $ev['start']['timeZone'] === 'America/Denver' && $ev['end']['timeZone'] === 'America/Denver');
+t('e1: ...with the local clock time', $ev['start']['dateTime'] === '2026-11-07T14:00:00' && $ev['end']['dateTime'] === '2026-11-07T16:00:00');
+t('e1: an invalid time zone falls back to America/New_York', googleEventBody($bk + ['timezone' => 'Mars/Olympus'])['start']['timeZone'] === 'America/New_York');
+t('e1: a non-string time zone falls back too', googleEventBody($bk + ['timezone' => ['x']])['start']['timeZone'] === 'America/New_York');
+t('e1: a missing time zone falls back too', googleEventBody($bk)['end']['timeZone'] === 'America/New_York');
+t('e4: a Google event at 23:30 ends the next day', googleEventBody(['time' => '23:30', 'timezone' => 'UTC'] + $bk)['end']['dateTime'] === '2026-11-08T01:30:00');
+t('an all-day Google event has date fields', googleEventBody(['time' => ''] + $bk)['end'] === ['date' => '2026-11-08']);
+
+// ── e3: the reason Google gives for a refused token is kept ─────────────────────
+$tokenReply = null;
+function googleTokenRequest($jwt) { global $tokenReply; return $tokenReply; }
+$cnf = tempnam(sys_get_temp_dir(), 'gm');   // an empty openssl config, so key generation also works on Windows
+$pk = openssl_pkey_new(['private_key_bits' => 2048, 'config' => $cnf]); openssl_pkey_export($pk, $pem, null, ['config' => $cnf]); unlink($cnf);
+$sa = ['client_email' => 'sa@example.test', 'private_key' => $pem];
+$tokenReply = ['body' => '{"error":"invalid_grant","error_description":"Invalid JWT Signature."}', 'code' => 400, 'error' => ''];
+$r = getGoogleToken($sa);
+t('e3: a 400 from Google surfaces its description', empty($r['token']) && strpos($r['error'] ?? '', 'Invalid JWT Signature') !== false);
+$tokenReply = ['body' => '{"error":"invalid_grant"}', 'code' => 400, 'error' => ''];
+t('e3: ...or at least its error code', strpos(getGoogleToken($sa)['error'] ?? '', 'invalid_grant') !== false);
+$tokenReply = ['body' => false, 'code' => 0, 'error' => 'Could not resolve host'];
+t('e3: a transport failure surfaces the curl message', strpos(getGoogleToken($sa)['error'] ?? '', 'Could not resolve') !== false);
+$tokenReply = ['body' => '{"access_token":"tok123","expires_in":3600}', 'code' => 200, 'error' => ''];
+t('e3: a good reply gives the token', (getGoogleToken($sa)['token'] ?? '') === 'tok123');
+t('e3: an unusable private key is an error string', is_string(getGoogleToken(['client_email' => 'a', 'private_key' => 'junk'])['error'] ?? null));
+
+// ── e2: CalDAV discovery survives a failed request ──────────────────────────────
+$davReplies = [];
+function caldavRequest($method, $url, $user, $pass, $body = null, $extraHeaders = []) { global $davReplies; return array_shift($davReplies); }
+$principal = ['body' => '<D:multistatus xmlns:D="DAV:"><D:response><D:propstat><D:prop><D:current-user-principal><D:href>/123/principal/</D:href></D:current-user-principal></D:prop></D:propstat></D:response></D:multistatus>', 'code' => 207, 'error' => ''];
+$home = ['body' => '<D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:response><D:propstat><D:prop><C:calendar-home-set><D:href>/123/calendars/</D:href></C:calendar-home-set></D:prop></D:propstat></D:response></D:multistatus>', 'code' => 207, 'error' => ''];
+$davReplies = [$principal, ['body' => false, 'code' => 0, 'error' => 'timed out']];
+try { $r = discoverCaldavSteps('https://caldav.icloud.com/', 'u', 'p'); t('e2: a failed step 2 returns the curl message', $r === ['ok' => false, 'error' => 'timed out']); }
+catch (Throwable $e) { t('e2: a failed step 2 returns the curl message (threw ' . get_class($e) . ')', false); }
+$davReplies = [$principal, $home, ['body' => false, 'code' => 0, 'error' => 'TLS failed']];
+try { $r = discoverCaldavSteps('https://caldav.icloud.com/', 'u', 'p'); t('e2: a failed step 3 returns the curl message', $r === ['ok' => false, 'error' => 'TLS failed']); }
+catch (Throwable $e) { t('e2: a failed step 3 returns the curl message (threw ' . get_class($e) . ')', false); }
+$davReplies = [['body' => '', 'code' => 200, 'error' => '']];
+try { $r = discoverCaldav('https://caldav.icloud.com/', 'u', 'p'); t('e2: an empty 200 at step 1 is an error, not a crash', $r['ok'] === false); }
+catch (Throwable $e) { t('e2: an empty 200 at step 1 is an error, not a crash (threw ' . get_class($e) . ')', false); }
+$davReplies = [$principal, ['body' => '', 'code' => 500, 'error' => '']];
+t('e2: an HTTP error at step 2 is reported', strpos(discoverCaldav('https://caldav.icloud.com/', 'u', 'p')['error'] ?? '', 'HTTP 500') !== false);
+
+// ── e5: a transport error in the iCal fetch keeps its cause ─────────────────────
+$r = gm_fetch_following('https://93.184.216.34/a', function ($u, $c) { return ['code' => 0, 'body' => '', 'location' => '', 'toobig' => false, 'error' => 'Connection timed out']; });
+t('e5: a curl error is in the message', ($r['status'] ?? 0) === 502 && strpos($r['error'] ?? '', 'timed out') !== false);
+$r = gm_fetch_following('https://93.184.216.34/a', function ($u, $c) { return ['code' => 404, 'body' => '', 'location' => '', 'toobig' => false, 'error' => '']; });
+t('e5: a plain 404 keeps the generic message', ($r['error'] ?? '') === 'Could not fetch the calendar URL');
 
 echo "unit pass $pass fail $fail\n";
 exit($fail ? 1 : 0);
