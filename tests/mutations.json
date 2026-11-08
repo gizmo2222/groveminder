@@ -789,5 +789,124 @@
   "replace": "addEventListener('click', () => {\n    config.testimonials.push(",
   "run": "pages/admin-config.test.mjs",
   "why": "b5: Add must keep unsaved edits"
+ },
+ {
+  "file": "mailer.php",
+  "find": "admin_copy_vars($vars, $settings, $time), $adminEmail",
+  "replace": "$vars, $adminEmail",
+  "run": "php",
+  "why": "rules-1: Confirm/Decline must not mail raw booking text"
+ },
+ {
+  "file": "mailer.php",
+  "find": "? $vars['name'] : 'there';",
+  "replace": "? $vars['name'] : $vars['name'];",
+  "run": "php",
+  "why": "rules-1: a name with a link becomes 'there'"
+ },
+ {
+  "file": "mailer.php",
+  "find": "    $local = explode('+', $local, 2)[0];\n",
+  "replace": "",
+  "run": "php",
+  "why": "mailer-2: a +tag shares the recipient quota"
+ },
+ {
+  "file": "mailer.php",
+  "find": "/', $visitorEmail)) $visitorEmail = '';",
+  "replace": "/', '')) $visitorEmail = '';",
+  "run": "php",
+  "why": "mailer-5: a quoted local part is not a recipient"
+ },
+ {
+  "file": "mailer.php",
+  "find": "$form = is_string($in['form'] ?? null) ? $in['form'] : '';",
+  "replace": "$form = $in['form'] ?? '';",
+  "run": "php",
+  "why": "mailer-4: a non-string form is a 400, not a PHP error"
+ },
+ {
+  "file": "hp-lib.php",
+  "find": "if (!is_string($uid) || !preg_match(",
+  "replace": "if (!preg_match(",
+  "run": "php",
+  "why": "mailer-4: a non-string uid is a 401, not a PHP error"
+ },
+ {
+  "file": "hp-lib.php",
+  "find": "'/groveminder-data', true]",
+  "replace": "'/groveminder-data', false]",
+  "run": "php",
+  "why": "repo-2: groveminder-data gets a deny .htaccess"
+ },
+ {
+  "file": "admin.html",
+  "find": "            method: 'POST',\n            headers: { 'Content-Type'",
+  "replace": "            headers: { 'Content-Type'",
+  "run": "pages/admin-calendar.test.mjs",
+  "why": "admin-2: the iCal URL goes in a POST body"
+ },
+ {
+  "file": "site-core.js",
+  "find": "    if (!ctx) return; // no 2d canvas",
+  "replace": "    // no 2d canvas",
+  "run": "pages/demo-core.test.mjs",
+  "why": "phase 3: favicon with no 2d context"
+ },
+ {
+  "file": "cal-push.php",
+  "find": "return implode('.', array_slice($labels, $three ? -3 : -2));",
+  "replace": "return implode('.', array_slice($labels, -2));",
+  "run": "php",
+  "why": "calpush-2: co.uk-style domains take three labels"
+ },
+ {
+  "file": "cal-push.php",
+  "find": "if ($fixed === '' && (string)($secrets['caldavPass'] ?? '') !== ''",
+  "replace": "if (false && (string)($secrets['caldavPass'] ?? '') !== ''",
+  "run": "php",
+  "why": "calpush-1: a server-held password needs a server-held caldavUrl"
+ },
+ {
+  "file": "cal-push.php",
+  "find": "if (!gm_ip_is_public($ip)) return ['body'=>'', 'code'=>0, 'error'=>'That calendar address points",
+  "replace": "if (false) return ['body'=>'', 'code'=>0, 'error'=>'That calendar address points",
+  "run": "php",
+  "why": "calpush-3: CalDAV requests only go to public addresses"
+ },
+ {
+  "file": "cal-push.php",
+  "find": "if (!hp_rate_limit('cal-push', 60, 86400, false))",
+  "replace": "if (false)",
+  "run": "php",
+  "why": "calpush-4: 60 calendar pushes a day"
+ },
+ {
+  "file": "hp-lib.php",
+  "find": "['198.18.0.0', 15], ",
+  "replace": "",
+  "run": "php",
+  "why": "icalproxy-1: the benchmarking range is refused"
+ },
+ {
+  "file": "hp-lib.php",
+  "find": "if (strncmp($hx, '20010db8', 8) === 0) return false;",
+  "replace": "",
+  "run": "php",
+  "why": "icalproxy-1: 2001:db8::/32 is refused"
+ },
+ {
+  "file": "ical-proxy.php",
+  "find": "hp_require_post();",
+  "replace": "",
+  "run": "php",
+  "why": "admin-2: the proxy refuses GET"
+ },
+ {
+  "file": "hp-lib.php",
+  "find": "foreach ((@gethostbynamel($host) ?: []) as $ip)",
+  "replace": "foreach ((array)@gethostbynamel($host) as $ip)",
+  "run": "php",
+  "why": "ical-proxy 502: an unresolvable name gives no false address"
  }
 ]

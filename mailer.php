@@ -26,7 +26,7 @@ const FORMS = [
     'booking_declined'  => ['visitor' => 'booking_declined',  'adminOnly' => true],
 ];
 
-$form = $in['form'] ?? '';
+$form = is_string($in['form'] ?? null) ? $in['form'] : '';
 if (!isset(FORMS[$form])) hp_json(['ok' => false, 'error' => 'Unknown form'], 400);
 $spec = FORMS[$form];
 
@@ -59,6 +59,9 @@ $vars['time']     = $time !== '' ? " at {$time}" : '';
 $vars['siteName'] = hp_site_config()['siteName'];
 
 $visitorEmail = filter_var($vars['email'], FILTER_VALIDATE_EMAIL) ?: '';
+// FILTER_VALIDATE_EMAIL accepts quoted local parts such as "a,b@evil.test"@x.test, which a
+// mail transport that splits To on commas turns into extra recipients. Refuse them.
+if (preg_match('/[\s"(),:;<>\[\]\\\\]/', $visitorEmail)) $visitorEmail = '';
 
 // ── Templates: saved in Settings, falling back to the defaults ────────────────
 $settings  = hp_public_settings();
@@ -87,6 +90,25 @@ function visitor_copy_vars($vars, $settings) {
     return $out;
 }
 
+// What Confirm and Decline may say. The booking they answer was written to Firestore by
+// anyone, so they get the visitor-copy rules, plus a name only if it looks like a name
+// (letters, spaces, ' and -: no digits, dots or slashes, so no links) and a clock time.
+function admin_copy_vars($vars, $settings, $time) {
+    $out = visitor_copy_vars($vars, $settings);
+    $out['name'] = preg_match("/^\\p{L}[\\p{L} '\\-]{0,49}$/u", $vars['name']) ? $vars['name'] : 'there';
+    if (preg_match('/^([01]?\d|2[0-3]):[0-5]\d$/', $time)) $out['time'] = " at {$time}";
+    return $out;
+}
+
+// The per-recipient quota key: one mailbox, however the address is spelled. Lower case,
+// no +tag, and for Gmail no dots. Delivery still uses the address as typed.
+function recipient_key($email) {
+    [$local, $domain] = explode('@', strtolower($email), 2) + ['', ''];
+    $local = explode('+', $local, 2)[0];
+    if ($domain === 'gmail.com' || $domain === 'googlemail.com') { $domain = 'gmail.com'; $local = str_replace('.', '', $local); }
+    return hash('sha256', $local . '@' . $domain);
+}
+
 function fill($str, $vars) {
     return preg_replace_callback('/\{(\w+)\}/', function ($m) use ($vars) { return $vars[$m[1]] ?? ''; }, (string)$str);
 }
@@ -107,8 +129,8 @@ function send_template($type, $to, $vars, $replyTo, $saved, $defaults) {
 $ok = true;
 if (!empty($spec['visitor']) && $visitorEmail) {
     if (!$public) {
-        $ok = send_template($spec['visitor'], $visitorEmail, $vars, $adminEmail, $saved, $defaults) && $ok;
-    } elseif (hp_rate_limit('mail-visitor-to', 2, 86400, false, hash('sha256', strtolower($visitorEmail)))
+        $ok = send_template($spec['visitor'], $visitorEmail, admin_copy_vars($vars, $settings, $time), $adminEmail, $saved, $defaults) && $ok;
+    } elseif (hp_rate_limit('mail-visitor-to', 2, 86400, false, recipient_key($visitorEmail))
            && hp_rate_limit('mail-visitor', 50, 86400, false)) {
         // At most 2 copies a day to one address, 50 a day in all. Over the limit the
         // copy is skipped without a word (the operator's notification still goes).

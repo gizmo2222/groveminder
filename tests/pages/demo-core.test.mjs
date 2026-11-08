@@ -2,7 +2,9 @@ process.env.TZ = 'America/Chicago';
 // demo-firebase.js (the offline Firebase stand-in) and site-core.js (themes, copy, App Check).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadPage, click, fill, demoData } from './harness.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { loadPage, click, fill, demoData, ROOT } from './harness.mjs';
 
 const NOW = '2026-03-15T10:00:00';
 const P = 'groveminder-demo:';
@@ -525,6 +527,17 @@ test('favicon paints with the primary colour and navEmoji (default tree)', async
     page.window.HTMLCanvasElement.prototype.getContext = () => ({ fillRect() {}, fillText(t) { calls.push(t); }, set fillStyle(v) { calls.push('fill:' + v); } });
     page.window.eval(`(function(){const c=document.createElement('canvas');const x=c.getContext('2d');x.fillStyle=SITE_COLORS.primary;x.fillText(SITE_CONFIG.navEmoji||'🌳',0,0);})()`);
     assert.deepEqual(calls, ['fill:' + page.eval('SITE_COLORS').primary, '🪴']);
+    page.close();
+});
+
+test('favicon: no 2d context (locked-down browser) leaves the head alone and does not throw', async () => {
+    const page = await loadPage('index.html', { now: NOW });
+    const src = fs.readFileSync(path.join(ROOT, 'site-core.js'), 'utf8');
+    const block = src.slice(src.indexOf('// ── Favicon'), src.indexOf('// ── Firebase App Check'));
+    page.window.HTMLCanvasElement.prototype.getContext = () => null;
+    const before = page.document.querySelectorAll('link[rel="icon"]').length;
+    assert.doesNotThrow(() => page.window.eval(block));
+    assert.equal(page.document.querySelectorAll('link[rel="icon"]').length, before);
     page.close();
 });
 

@@ -90,6 +90,7 @@ document.title = SITE_CONFIG.siteName || '';
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = size;
     const ctx = canvas.getContext('2d');
+    if (!ctx) return; // no 2d canvas (locked-down browser): keep the default icon
     ctx.fillStyle = SITE_COLORS.primary;
     ctx.fillRect(0, 0, size, size);
     ctx.font = '44px serif';

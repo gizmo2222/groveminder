@@ -36,14 +36,14 @@ Preview a theme repo laid over the product, or this folder's own `site-config.js
 
 PHP is never run in the preview, so emails and calendar sync do not work there.
 
-### Tests (all four pass on `overhaul/phase-3`, 2026-11-07)
+### Tests (all four pass on `overhaul/phase-4`, 2026-11-08)
 
 | Suite | Command (repo root) | Needs | Covers |
 |---|---|---|---|
-| PHP checks (196) | `bash tests/php/run.sh` | PHP, Python, curl, Git Bash | All four endpoints under `php -S`, Firestore pointed at a closed port, mail to a local SMTP sink |
+| PHP checks (218) | `bash tests/php/run.sh` | PHP, Python, curl, Git Bash | All four endpoints under `php -S`, Firestore pointed at a closed port, mail to a local SMTP sink |
 | CSP hashes | `Set-Location tests; npm run test:csp; Set-Location ..` | Node | The sha256 hash list in each page's CSP `<meta>` matches its inline `<script>` blocks |
 | Firestore rules (58) | `Set-Location tests; npm run test:rules; Set-Location ..` | Node, Firebase CLI, a JDK | Every rule in `firestore.rules` under the emulator, a pass and a fail case each, plus empty-string and wrong-type optional fields |
-| Pages (285, 4 todo) | `Set-Location tests; npm run test:pages; Set-Location ..` | Node | `index.html` and `admin.html` in jsdom, demo mode, no network; `todo` tests mark known bugs not yet fixed |
+| Pages (286, 4 todo) | `Set-Location tests; npm run test:pages; Set-Location ..` | Node | `index.html` and `admin.html` in jsdom, demo mode, no network; `todo` tests mark known bugs not yet fixed |
 
 Page function coverage: `npm run coverage:pages` in `tests` (lists functions no test reaches).
 Mutation check: `npm run test:mutations` in `tests` applies each entry of `tests/mutations.json`

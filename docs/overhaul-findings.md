@@ -59,10 +59,10 @@ UTF-8 bytes in `cal-push.php` as U+FFFD; `mutate.mjs` now restores the original 
 | `index.html` `applyConfig()` | A non-string truthy `cfg.email` (number, object) is rendered as the footer mailto link. |
 | `index.html` `validateForm()` | Only `field.type === 'date'` is checked, so where a browser falls back to a text input a non-ISO date passes. |
 | `index.html` reference form | Shows success after the `testimonials` write fails. |
-| `cal-push.php` 198, 208 | The CalDAV discovery 401 messages contain an invalid UTF-8 byte, so `json_encode` fails and the body is empty. |
-| `cal-push.php` 306 | The Google event summary has the same invalid byte; the event JSON is `false`. |
-| `ical-proxy.php` 60 | The 502 "could not find that calendar address" branch is dead: an unresolvable name already returns 400. |
-| `site-core.js` favicon | Throws if `canvas.getContext('2d')` returns null (some locked-down browsers). |
+| `cal-push.php` 198, 208 | The CalDAV discovery 401 messages contain an invalid UTF-8 byte, so `json_encode` fails and the body is empty. **Fixed in phase 4.** |
+| `cal-push.php` 306 | The Google event summary has the same invalid byte; the event JSON is `false`. **Fixed in phase 4.** |
+| `ical-proxy.php` 60 | The 502 "could not find that calendar address" branch is dead: an unresolvable name already returns 400. **Fixed in phase 4.** |
+| `site-core.js` favicon | Throws if `canvas.getContext('2d')` returns null (some locked-down browsers). **Fixed in phase 4.** |
 
 ### Not testable here
 
@@ -76,3 +76,59 @@ UTF-8 bytes in `cal-push.php` as U+FFFD; `mutate.mjs` now restores the original 
 ### For phase 4
 
 - `npm audit` in `tests`: 5 high in `@grpc/grpc-js` <= 1.13.5, pulled in by `firebase` (dev only).
+  **Fixed in phase 4** with an `overrides` entry in `tests/package.json`; `npm audit` reports 0.
+
+## Phase 4: Security (2026-11-08)
+
+Seven reviewers (one per area: index, admin, rules, mailer + hp-lib, cal-push, ical-proxy, repo and
+dependencies) reported 23 findings. A skeptic per area tried to disprove each: 16 confirmed (two
+were one finding reported twice), 7 refuted. The confirmed ones are fixed in code with a check,
+except repo-1, which is in a deploy file. M3 and L11 from the 2026-11-06 review stay open: both are
+settings on the live Firebase project, not code.
+
+### Refuted
+
+| Id | Claim | Why it was refuted |
+|---|---|---|
+| index-1 | The pages can be framed (no `frame-ancestors`). | A `<meta>` CSP cannot carry `frame-ancestors`; the host sends the header. Nothing on the public page acts on one click. |
+| rules-2 | Admin queries are unbounded. | Only an admin can read those collections, and creation is shape-checked. A `.limit()` would be hardening, not a fix. |
+| admin-3 | CSP script gadgets in the admin page. | Every inline script is hashed, there is no `unsafe-inline` or `unsafe-eval`, and visitor text is escaped before rendering. |
+| mailer-1 | The 5-per-hour limit can be bypassed per IP. | The same as phase 2's d5: per-IP by design, with the site-wide and per-recipient buckets as the ceiling. |
+| mailer-3 | An empty `mailDomain` gives a spoofable From. | It falls back to a sanitised `SERVER_NAME`, then `localhost`; there is a check for it. |
+| icalproxy-3 | The proxy is a port-scan oracle. | HTTPS only, public addresses only, admin only. The error text does not tell a closed port from a refused handshake. |
+| repo-3 | `mutate.mjs` restores files only on SIGINT. | `restore()` also runs in a `finally`. SIGTERM, SIGHUP and an exit handler would be hardening. |
+
+### Confirmed and fixed
+
+| Id | Where | Fix |
+|---|---|---|
+| rules-1 / admin-1 | `mailer.php` | Confirm and Decline mail anyone's booking text to an address they chose. Now they use `admin_copy_vars()`: the visitor-copy rules, plus the name only if it is letters, spaces, `'` and `-` (else "there") and a clock time. |
+| mailer-2 | `mailer.php` | The per-recipient quota keyed on the address as typed. `recipient_key()` drops a `+tag` and, for Gmail, the dots. |
+| mailer-4 | `mailer.php`, `hp-lib.php` | A JSON array for `form`, a var or the token's uid gave a PHP TypeError (500). Now 400, ignored, or 401. |
+| mailer-5 | `mailer.php` | `FILTER_VALIDATE_EMAIL` accepts quoted local parts that can hide a comma. Such an address gets no copy. |
+| repo-2 | `hp-lib.php` | In a subfolder install `groveminder-data` is inside the parent site's web root. It now gets the same deny `.htaccess` as `data/`. |
+| admin-2 | `admin.html`, `ical-proxy.php` | The secret iCal address went in the query string (access logs). Now a POST body. |
+| calpush-1 | `cal-push.php`, `calendar.php.example` | With a server-held password and no server-held `caldavUrl`, the browser chose where the password went. Now CalDAV requests are refused (400) until the file sets `caldavUrl`. |
+| calpush-2 | `cal-push.php` | `caldavRegistrableDomain()` took two labels, so every `*.co.uk` host was a sibling. Two-letter country codes under co, com, net, org, gov, edu or ac now take three. |
+| calpush-3 | `cal-push.php` | CalDAV requests had no address guard and curl followed redirects itself. Now every resolved address must be public, the request is pinned to it, redirects are followed by hand (3 hops, same host rules), no proxy, 1 MB cap. |
+| calpush-4 | `cal-push.php` | No rate limit: a stolen admin token could push without end. Now 60 a day site-wide (429). |
+| icalproxy-1 | `hp-lib.php` | `gm_ip_is_public()` missed reserved ranges (192.0.0.0/24, documentation, 198.18/15, 6to4 relay, 64:ff9b:1::/48, 100::/64, 2001::/23, 2001:db8::/32, 3fff::/20). Refused now; the helpers moved to `hp-lib.php` for both endpoints. |
+| icalproxy-2 | `ical-proxy.php` | An `https_proxy` in the server's environment would bypass the IP pin. `CURLOPT_PROXY` is now empty in both endpoints. |
+
+### Logged, not changed
+
+| Id | Where | What to do |
+|---|---|---|
+| repo-1 (medium) | `theme-template/deploy.yml:35` | The template pins the product with `ref: v1.0.0`, a movable tag, while the README says to pin a SHA. Change it to a commit SHA in phase 10 or by hand; deploy files are out of scope for the overhaul. README now says how to find the SHA. |
+| M3, L11 | live Firebase project | Enforce App Check; restrict the web API key. Settings in the console, per site. |
+
+### Residual risks and later work
+
+- Confirm and Decline still go to whatever address the booking holds; a "Delete as spam" button in
+  the bookings list (phase 6) would let the operator drop junk without mailing it.
+- The calendar push by email still sends to an address the admin page passes; taking it from the
+  saved settings or the secrets file would remove that last browser-chosen recipient.
+- `caldavHostAllowed()` treats every host under one registrable domain as the same owner. Shared
+  hosting domains (a provider that gives each customer a subdomain) would pass; the operator sets the
+  CalDAV URL, so this needs a mistake as well as an attacker.
+- Hardening, not fixes: `.limit()` on admin queries, signal handlers in `mutate.mjs`.

@@ -130,7 +130,7 @@ A theme only adds files. The deploy refuses a theme file with the same name as a
 .\tools\preview.ps1 -Theme ..\my-site
 ```
 
-**Upgrading** a site to a newer GroveMinder: change `ref` in the theme's `deploy.yml` to the new tag and push the theme. A commit SHA works in place of a tag and can never be moved.
+**Upgrading** a site to a newer GroveMinder: change `ref` in the theme's `deploy.yml` to the new release's commit SHA and push the theme. Use the SHA, not the tag name: a tag can be moved, a SHA cannot. To find it, run `git rev-parse vX.Y.Z^{commit}` in a clone of this repo.
 
 Until the first testimonial is approved, the Testimonials section shows a short "kind words … will be shared here soon" note, so the space is held without inventing reviews.
 
@@ -387,7 +387,7 @@ Without this, the Google service-account key or the CalDAV password sits in Fire
 
 v1.2.0 also makes `ical-proxy.php` refuse private and internal addresses and feeds over 5 MB, and makes `cal-push.php` send the CalDAV password only to the CalDAV host you set (or a host under its domain, such as `p42-caldav.icloud.com`). These need no steps from you.
 
-1. Copy [`groveminder-secrets/calendar.php.example`](groveminder-secrets/calendar.php.example) to `calendar.php` and fill in what your method needs (`googleJson`, or `caldavUser` and `caldavPass`):
+1. Copy [`groveminder-secrets/calendar.php.example`](groveminder-secrets/calendar.php.example) to `calendar.php` and fill in what your method needs (`googleJson`, or `caldavUser`, `caldavPass` and `caldavUrl`). `caldavUrl` is required whenever `caldavPass` is set: without it `cal-push.php` refuses CalDAV requests, so the password can never be sent to an address chosen in the browser:
 
    ```powershell
    Copy-Item groveminder-secrets\calendar.php.example $HOME\calendar.php
@@ -404,6 +404,8 @@ v1.2.0 also makes `ical-proxy.php` refuse private and internal addresses and fee
    ```powershell
    "mkdir groveminder-secrets`nput $HOME\calendar.php groveminder-secrets/calendar.php`nchmod 600 groveminder-secrets/calendar.php" | sftp you@sftp.example.com
    ```
+
+   If the site is installed in a subfolder of another site (for example `public_html/groveminder`), `groveminder-data` and `groveminder-secrets` land inside the parent site's web root, so keep the `.htaccess` files in them (`hp-lib.php` writes one into `groveminder-data`; add one with `Require all denied` to `groveminder-secrets`).
 
 3. Delete your local copy:
 

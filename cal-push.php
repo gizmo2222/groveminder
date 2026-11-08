@@ -8,6 +8,7 @@ require __DIR__ . '/hp-lib.php';
 
 hp_require_post();
 hp_require_admin();
+if (!hp_rate_limit('cal-push', 60, 86400, false)) hp_json(['ok'=>false,'error'=>'Too many calendar pushes today.'], 429);
 header('Content-Type: application/json');
 $input = hp_input();
 
@@ -93,30 +94,78 @@ function pushEmail($to, $booking, $ical) {
 
 $noCaldavLogin = 'No CalDAV username or password. Add them in Settings, or in the server calendar file.';
 
+const CALDAV_MAX_BYTES = 1048576;
+const CALDAV_MAX_REDIRECTS = 3;
+
+// One CalDAV request. Every address the host resolves to must be public, and the
+// request is pinned to the one checked. Redirects are followed by hand (up to 3),
+// and each hop must stay on the host of the first URL (or under its registrable
+// domain) and pass the same address check, so the password only goes to a host
+// the operator named. Replies are capped at 1 MB.
 function caldavRequest($method, $url, $user, $pass, $body = null, $extraHeaders = []) {
-    if (!preg_match('#^https://#i', $url)) return ['body'=>'', 'code'=>0, 'error'=>'The calendar address must start with https://'];
     $hasType = (bool)preg_grep('/^Content-Type:/i', $extraHeaders);
     $headers = array_merge($hasType ? [] : ['Content-Type: application/xml; charset=utf-8'], $extraHeaders);
     if ($body !== null) $headers[] = 'Content-Length: ' . strlen($body);
+    $first = parse_url($url);
+    $configuredHost = (string)($first['host'] ?? '');
 
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [
-        CURLOPT_CUSTOMREQUEST  => $method,
-        CURLOPT_HTTPHEADER     => $headers,
-        CURLOPT_USERPWD        => "{$user}:{$pass}",
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_FOLLOWLOCATION  => true,
-        CURLOPT_PROTOCOLS       => CURLPROTO_HTTPS,
-        CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
-        CURLOPT_SSL_VERIFYPEER  => true,
-        CURLOPT_TIMEOUT        => 15,
-    ]);
-    if ($body !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
-    $resp = curl_exec($ch);
-    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $err  = curl_error($ch);
-    curl_close($ch);
-    return ['body'=>$resp, 'code'=>$code, 'error'=>$err];
+    for ($hop = 0; $hop <= CALDAV_MAX_REDIRECTS; $hop++) {
+        $p = parse_url($url);
+        if (!preg_match('#^https://#i', $url) || !$p || empty($p['host']) || isset($p['user']) || isset($p['pass'])) {
+            return ['body'=>'', 'code'=>0, 'error'=>'The calendar address must start with https://'];
+        }
+        if (!caldavHostAllowed($p['host'], $configuredHost)) {
+            return ['body'=>'', 'code'=>0, 'error'=>'The CalDAV server redirected to a different host, so your password was not sent there.'];
+        }
+        $ips = gm_resolve_host($p['host']);
+        if (!$ips) return ['body'=>'', 'code'=>0, 'error'=>'Could not find that calendar address.'];
+        foreach ($ips as $ip) {
+            if (!gm_ip_is_public($ip)) return ['body'=>'', 'code'=>0, 'error'=>'That calendar address points to a private or internal network, so it cannot be used.'];
+        }
+        $host = trim($p['host'], '[]');
+        $port = $p['port'] ?? 443;
+        $location = '';
+        $limit = CALDAV_MAX_BYTES; $got = 0; $toobig = false; $buf = '';
+        $ch = curl_init($url);
+        $opts = [
+            CURLOPT_CUSTOMREQUEST  => $method,
+            CURLOPT_HTTPHEADER     => $headers,
+            CURLOPT_USERPWD        => "{$user}:{$pass}",
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_PROXY          => '',
+            CURLOPT_PROTOCOLS      => CURLPROTO_HTTPS,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_TIMEOUT        => 15,
+            CURLOPT_WRITEFUNCTION  => function ($c, $chunk) use (&$got, &$toobig, &$buf, $limit) {
+                $got += strlen($chunk);
+                if ($got > $limit) { $toobig = true; $buf = ''; return 0; }
+                $buf .= $chunk;
+                return strlen($chunk);
+            },
+            CURLOPT_HEADERFUNCTION => function ($c, $line) use (&$location) {
+                if (stripos($line, 'location:') === 0) $location = trim(substr($line, 9));
+                return strlen($line);
+            },
+        ];
+        if (!filter_var($host, FILTER_VALIDATE_IP)) {
+            $ip = $ips[0];
+            $opts[CURLOPT_RESOLVE] = ["{$host}:{$port}:" . (strpos($ip, ':') !== false ? "[{$ip}]" : $ip)];
+        }
+        curl_setopt_array($ch, $opts);
+        if ($body !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
+        curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err  = curl_error($ch);
+        curl_close($ch);
+        if ($toobig) return ['body'=>'', 'code'=>$code, 'error'=>'The CalDAV reply was larger than 1 MB, so it was not read.'];
+        if ($code >= 300 && $code < 400 && $location !== '') {
+            try { $url = absoluteUrl($location, $url); }
+            catch (RuntimeException $e) { return ['body'=>'', 'code'=>0, 'error'=>'The CalDAV server redirected to a different host, so your password was not sent there.']; }
+            continue;
+        }
+        return ['body'=>$buf, 'code'=>$code, 'error'=>$err];
+    }
+    return ['body'=>'', 'code'=>0, 'error'=>'The CalDAV server redirected too many times.'];
 }
 
 function xpathQuery($xml, $ns, $query) {
@@ -131,7 +180,10 @@ function xpathQuery($xml, $ns, $query) {
 // The last two labels of a host name (caldav.icloud.com â†’ icloud.com).
 function caldavRegistrableDomain($host) {
     $labels = explode('.', strtolower(rtrim((string)$host, '.')));
-    return implode('.', array_slice($labels, -2));
+    // co.uk, com.au and the like: a two-letter country code under a generic second level
+    $n = count($labels);
+    $three = $n >= 3 && strlen($labels[$n - 1]) === 2 && in_array($labels[$n - 2], ['co', 'com', 'net', 'org', 'gov', 'edu', 'ac'], true);
+    return implode('.', array_slice($labels, $three ? -3 : -2));
 }
 
 // Credentials may go to the configured CalDAV host, or to a host under its
@@ -195,7 +247,7 @@ function discoverCaldavSteps($url, $user, $pass) {
     $xml  = '<?xml version="1.0"?><D:propfind xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:prop><C:calendar-home-set/></D:prop></D:propfind>';
     $resp = caldavRequest('PROPFIND', $principalUrl, $user, $pass, $xml, ['Depth: 0']);
     if ($resp['error'])    return ['ok'=>false,'error'=>$resp['error']];
-    if ($resp['code']==401) return ['ok'=>false,'error'=>'Unauthorized — check your username and password'];
+    if ($resp['code']==401) return ['ok'=>false,'error'=>'Unauthorized â€” check your username and password'];
     if ($resp['code'] < 200 || $resp['code'] >= 400) return ['ok'=>false,'error'=>"Server returned HTTP {$resp['code']}"];
     $nodes = xpathQuery($resp['body'], $ns, '//C:calendar-home-set/D:href');
     if (!$nodes->length) return ['ok'=>false,'error'=>'Could not find calendar home'];
@@ -205,7 +257,7 @@ function discoverCaldavSteps($url, $user, $pass) {
     $xml  = '<?xml version="1.0"?><D:propfind xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:prop><D:displayname/><D:resourcetype/></D:prop></D:propfind>';
     $resp = caldavRequest('PROPFIND', $homeUrl, $user, $pass, $xml, ['Depth: 1']);
     if ($resp['error'])    return ['ok'=>false,'error'=>$resp['error']];
-    if ($resp['code']==401) return ['ok'=>false,'error'=>'Unauthorized — check your username and password'];
+    if ($resp['code']==401) return ['ok'=>false,'error'=>'Unauthorized â€” check your username and password'];
     if ($resp['code'] < 200 || $resp['code'] >= 400) return ['ok'=>false,'error'=>"Server returned HTTP {$resp['code']}"];
 
     libxml_use_internal_errors(true);
@@ -303,7 +355,7 @@ function googleEventBody($booking) {
         !empty($booking['phone']) ? "Phone: {$booking['phone']}" : null,
         !empty($booking['notes']) ? "Notes: {$booking['notes']}" : null,
     ]));
-    return ['summary' => "{$booking['service']} — {$booking['name']}", 'description' => $desc, 'start' => $start, 'end' => $end];
+    return ['summary' => "{$booking['service']} â€” {$booking['name']}", 'description' => $desc, 'start' => $start, 'end' => $end];
 }
 
 function pushGoogle($saJson, $calId, $booking) {
@@ -377,6 +429,10 @@ if ($secrets !== null) {
     // A CalDAV address set in the file pins where the password can go: the request
     // may only name a host under the same domain (or leave the address out).
     $fixed = (string)($secrets['caldavUrl'] ?? '');
+    // A server-held password never goes to a browser-chosen host.
+    if ($fixed === '' && (string)($secrets['caldavPass'] ?? '') !== '' && in_array($method, ['caldav', 'caldav_discover'], true)) {
+        hp_json(['ok'=>false,'error'=>'Set caldavUrl in the server calendar file'], 400);
+    }
     if ($fixed !== '') {
         $req = (string)($cal['caldavUrl'] ?? '');
         if ($req === '') $cal['caldavUrl'] = $fixed;

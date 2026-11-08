@@ -13,7 +13,7 @@ Started 2026-11-07. Repo: `F:\dev\groveminder`. The user works in Windows PowerS
 | 1 | Map | done | `overhaul/phase-1` |
 | 2 | Bug hunt | done | `overhaul/phase-2` |
 | 3 | Tests | done | `overhaul/phase-3` |
-| 4 | Security | todo | |
+| 4 | Security | done | `overhaul/phase-4` |
 | 5 | Clean-up | todo | |
 | 6 | UI | todo | |
 | 7 | Simulation or game balance | todo | |
@@ -86,6 +86,17 @@ Started 2026-11-07. Repo: `F:\dev\groveminder`. The user works in Windows PowerS
 - For phase 4: `npm audit` in `tests` shows 5 high in `@grpc/grpc-js` via firebase (dev only).
   Also see the invalid UTF-8 strings in `cal-push.php` (lines 198, 208, 306), the dead 502 branch in
   `ical-proxy.php`, and the favicon null-context throw in `site-core.js`.
+
+### Phase 4: Security (done, 2026-11-08)
+
+- Seven area reviewers and a skeptic each: 16 confirmed findings fixed with checks (mailer, hp-lib,
+  cal-push, ical-proxy, admin iCal POST), 7 refuted, plus the four phase 3 bugs and the grpc-js audit
+  (an `overrides` entry). Suite at the commit: PHP 218/0 (unit 223), CSP current, rules 58/58, pages 286 (4 todo).
+- Choices made without asking: one Sonnet worker for cal-push and ical-proxy; repo-1 (theme template
+  pins a tag) logged, not changed, as a deploy file; M3 and L11 left as live settings. 17 mutation
+  entries added (130 in all), every one killed. No mutation for the UTF-8 fix (an invalid byte cannot be written in JSON).
+- For phase 5: `known()` in `calendar_unit.php` is now unused; `gm_ip_is_public()`/`gm_resolve_host()`
+  live in `hp-lib.php`. Optional hardening logged: `.limit()` on admin queries, signal handlers in `mutate.mjs`.
 
 ## Open notes for later phases
 

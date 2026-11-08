@@ -16,7 +16,8 @@ return [
     'caldavUser' => 'you@example.com',
     'caldavPass' => 'app-specific-password',
 
-    // Optional. When set, the password is only ever sent to this host, or to a host under
-    // its domain (iCloud moves between caldav.icloud.com and pNN-caldav.icloud.com).
-    // 'caldavUrl' => 'https://caldav.icloud.com/',
+    // Required when caldavPass is set: without it cal-push.php refuses CalDAV requests.
+    // The password is only ever sent to this host, or to a host under its domain (iCloud
+    // moves between caldav.icloud.com and pNN-caldav.icloud.com).
+    'caldavUrl' => 'https://caldav.icloud.com/',
 ];

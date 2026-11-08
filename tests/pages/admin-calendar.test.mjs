@@ -25,7 +25,7 @@ function withFeed(feed, status = 200) {
             const inner = w.fetch;
             w.fetch = async (url, init) => {
                 if (/ical-proxy\.php/.test(String(url))) {
-                    calls.push(String(url));
+                    calls.push({ url: String(url), method: init && init.method, body: init && init.body });
                     return new w.Response(feed, { status });
                 }
                 return inner(url, init);
@@ -268,7 +268,8 @@ test('sync goes through ical-proxy.php and lists upcoming dates, today included'
     const page = await admin({ beforeApp: feed.beforeApp });
     page.$('#cfg-ical').value = 'https://example.com/a b.ics';
     await page.window.syncCalendar();
-    assert.deepEqual(feed.calls, ['ical-proxy.php?url=' + encodeURIComponent('https://example.com/a b.ics')]);
+    // admin-2: the feed address goes in a POST body, never the query string (access logs)
+    assert.deepEqual(feed.calls, [{ url: 'ical-proxy.php', method: 'POST', body: JSON.stringify({ url: 'https://example.com/a b.ics' }) }]);
     const r = page.$('#syncResult');
     assert.equal(r.style.display, 'block');
     assert.match(r.textContent, /Found 2 upcoming dates/);

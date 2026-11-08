@@ -21,20 +21,22 @@ function load($file, $names) {
     }
 }
 
-load("$root/ical-proxy.php", ['GM_ICAL_MAX_BYTES', 'GM_ICAL_MAX_REDIRECTS', 'gm_ip_is_public', 'gm_resolve_host', 'gm_check_url',
+load("$root/ical-proxy.php", ['GM_ICAL_MAX_BYTES', 'GM_ICAL_MAX_REDIRECTS', 'gm_check_url',
     'gm_redirect_target', 'gm_make_writer', 'gm_fetch_following']);
-load("$root/cal-push.php", ['caldavRegistrableDomain', 'caldavHostAllowed', 'absoluteUrl', 'loadCalendarSecrets', 'applyCalendarSecrets',
+load("$root/cal-push.php", ['CALDAV_MAX_BYTES', 'CALDAV_MAX_REDIRECTS', 'caldavRegistrableDomain', 'caldavHostAllowed', 'absoluteUrl', 'loadCalendarSecrets', 'applyCalendarSecrets',
     'icalText', 'bookingEnd', 'makeIcal', 'googleEventBody', 'b64url', 'getGoogleToken', 'xpathQuery', 'discoverCaldav', 'discoverCaldavSteps',
     'pushCaldav', 'pushGoogle']);
-load("$root/hp-lib.php", ['hp_one_line', 'hp_multi_line', 'hp_fs_value', 'hp_fs_fields']);
+load("$root/hp-lib.php", ['gm_ip_is_public', 'gm_resolve_host', 'hp_one_line', 'hp_multi_line', 'hp_fs_value', 'hp_fs_fields']);
 function hp_mail_from() { return 'noreply@example.test'; }   // makeIcal reads it; the real one lives in hp-lib.php
 
 // ── L2: address checks ─────────────────────────────────────────────────────────
 foreach (['127.0.0.1', '127.8.8.8', '10.0.0.5', '172.16.4.1', '192.168.1.1', '169.254.169.254', '0.0.0.0', '0.1.2.3', '100.64.0.1',
-          '::1', '::', 'fe80::1', 'fc00::1', 'fd12:3456::1', '::ffff:127.0.0.1', '::ffff:10.1.1.1', '64:ff9b::7f00:1', '2002:7f00:1::1'] as $ip) {
+          '::1', '::', 'fe80::1', 'fc00::1', 'fd12:3456::1', '::ffff:127.0.0.1', '::ffff:10.1.1.1', '64:ff9b::7f00:1', '2002:7f00:1::1',
+          '192.0.0.1', '192.0.2.7', '198.18.0.1', '198.19.255.254', '198.51.100.9', '203.0.113.200', '192.88.99.1',
+          '64:ff9b:1::1', '100::1', '2001::1', '2001:1::1', '2001:db8::5', '3fff::1', '3fff:fff::1'] as $ip) {
     t("refuses $ip", !gm_ip_is_public($ip));
 }
-foreach (['93.184.216.34', '8.8.8.8', '2606:4700:4700::1111', '::ffff:8.8.8.8'] as $ip) {
+foreach (['93.184.216.34', '8.8.8.8', '2606:4700:4700::1111', '::ffff:8.8.8.8', '198.17.255.1', '198.20.0.1', '192.0.1.1', '192.0.3.1', '2001:200::1', '2001:4860:4860::8888', '3fff:1000::1', '100:0:0:1::1'] as $ip) {
     t("allows $ip", gm_ip_is_public($ip));
 }
 t('refuses a name that resolves to loopback (localhost)', !gm_check_url('https://localhost/a.ics')['ok']);
@@ -226,7 +228,7 @@ $c = gm_check_url('https://10.1.2.3/');
 t('gm_check_url answers 400 for a private address', empty($c['ok']) && $c['status'] === 400);
 $c = gm_check_url('https://nohost.example.test.invalid/');
 t('gm_check_url refuses a name that does not resolve', empty($c['ok']));
-if (($c['status'] ?? 0) !== 502) known('ical-proxy.php:60 gethostbynamel() false is cast to [false], so the 502 "Could not find" branch is dead and an unknown name gets the 400 private-network message');
+t('gm_check_url answers 502 "could not find" for a name that does not resolve', ($c['status'] ?? 0) === 502 && strpos($c['error'] ?? '', 'Could not find') === 0);
 t('redirect: an empty Location is dropped', gm_redirect_target('https://93.184.216.34/a', '') === null && gm_redirect_target('https://93.184.216.34/a', " \t ") === null);
 t('redirect: a Location with a control character is dropped', gm_redirect_target('https://93.184.216.34/a', "/b\r\nX: y") === null);
 t('redirect: a relative Location on a base with no path uses /', gm_redirect_target('https://93.184.216.34', 'c.ics') === 'https://93.184.216.34/c.ics');
@@ -371,13 +373,36 @@ t('with no googleJson in the file the request googleJson is dropped, other field
 $cal = applyCalendarSecrets([], ['googleJson' => '{"s":1}']);
 t('a string googleJson from the file stays as is', $cal['googleJson'] === '{"s":1}');
 
-// -- Known bugs (reported, not fixed here): cal-push.php lines 198, 208 and 306 hold a lone 0x97 byte
-// (a Windows-1252 dash), invalid UTF-8, so json_encode() returns false and the page gets an empty body.
+// -- Phase 4: cal-push.php messages are valid UTF-8 (they held a lone Windows-1252 0x97 dash, so
+// json_encode() returned false and the page got an empty body).
 $davReplies = [$principal, ['body' => '', 'code' => 401, 'error' => '']];
-if (json_encode(discoverCaldav('https://caldav.icloud.com/', 'u', 'p')) === false) known('discovery step 2 401 message is not valid UTF-8');
+t('discovery step 2 401 message encodes as JSON', json_encode(discoverCaldav('https://caldav.icloud.com/', 'u', 'p')) !== false);
 $davReplies = [$principal, $home, ['body' => '', 'code' => 401, 'error' => '']];
-if (json_encode(discoverCaldav('https://caldav.icloud.com/', 'u', 'p')) === false) known('discovery step 3 401 message is not valid UTF-8');
-if (json_encode(googleEventBody($bk)) === false) known('googleEventBody summary is not valid UTF-8');
+t('discovery step 3 401 message encodes as JSON', json_encode(discoverCaldav('https://caldav.icloud.com/', 'u', 'p')) !== false);
+t('googleEventBody encodes as JSON, summary uses an em dash', json_encode(googleEventBody($bk)) !== false && strpos(googleEventBody($bk)['summary'], $D) !== false);
+
+
+// calpush-2: registrable domain under a country second level
+t('registrable domain of dav.example.co.uk is example.co.uk', caldavRegistrableDomain('dav.example.co.uk') === 'example.co.uk');
+t('registrable domain of caldav.icloud.com is icloud.com', caldavRegistrableDomain('caldav.icloud.com') === 'icloud.com');
+t('co.uk: evil.co.uk is refused for dav.example.co.uk', !caldavHostAllowed('evil.co.uk', 'dav.example.co.uk'));
+t('co.uk: x.evil.co.uk is refused for dav.example.co.uk', !caldavHostAllowed('x.evil.co.uk', 'dav.example.co.uk'));
+t('co.uk: cal.example.co.uk is allowed for dav.example.co.uk', caldavHostAllowed('cal.example.co.uk', 'dav.example.co.uk'));
+t('icloud: p42-caldav.icloud.com is allowed for caldav.icloud.com', caldavHostAllowed('p42-caldav.icloud.com', 'caldav.icloud.com'));
+
+// calpush-3: CalDAV requests never go to a private address
+// the real caldavRequest, loaded under another name (the e2 checks above replace it with a stub)
+$src = file_get_contents("$root/cal-push.php");
+preg_match("/^function caldavRequest\(.*?^\}/ms", str_replace(chr(13), "", $src), $m) or exit(1);
+eval(str_replace('function caldavRequest(', 'function caldavRequestReal(', $m[0]));
+$r = caldavRequestReal('PROPFIND', 'https://localhost/', 'u', 'p');
+t('caldavRequest refuses a name that resolves to loopback', $r['code'] === 0 && strpos($r['error'], 'private or internal') !== false);
+$r = caldavRequestReal('PROPFIND', 'https://127.0.0.1:9/', 'u', 'p');
+t('caldavRequest refuses a loopback literal', $r['code'] === 0 && strpos($r['error'], 'private or internal') !== false);
+$r = caldavRequestReal('PUT', 'https://[::1]:9/x', 'u', 'p', 'body');
+t('caldavRequest refuses an IPv6 loopback literal', $r['code'] === 0 && strpos($r['error'], 'private or internal') !== false);
+$r = caldavRequestReal('PROPFIND', 'http://93.184.216.34/', 'u', 'p');
+t('caldavRequest still refuses http://', strpos($r['error'], 'https://') !== false);
 
 echo "unit pass $pass fail $fail\n";
 exit($fail ? 1 : 0);
