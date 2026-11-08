@@ -1,0 +1,793 @@
+[
+ {
+  "file": "index.html",
+  "find": "calDate.setDate(1); // day 1 so stepping months never overflows (31st -> next month)",
+  "replace": "",
+  "run": "pages/index-calendar.test.mjs",
+  "why": "a1: calDate keeps today's day-of-month"
+ },
+ {
+  "file": "index.html",
+  "find": "calDate.setMonth(calDate.getMonth() - 1); renderCalendar();",
+  "replace": "calDate.setMonth(calDate.getMonth() + 1); renderCalendar();",
+  "run": "pages/index-calendar.test.mjs",
+  "why": "prev button steps forward"
+ },
+ {
+  "file": "index.html",
+  "find": "calDate.setMonth(calDate.getMonth() + 1); renderCalendar();",
+  "replace": "calDate.setMonth(calDate.getMonth() - 1); renderCalendar();",
+  "run": "pages/index-calendar.test.mjs",
+  "why": "next button steps back"
+ },
+ {
+  "file": "index.html",
+  "find": "const todayStr    = localIso(new Date());",
+  "replace": "const todayStr    = new Date().toISOString().slice(0,10);",
+  "run": "pages/index-calendar.test.mjs",
+  "why": "a2: today taken from UTC"
+ },
+ {
+  "file": "index.html",
+  "find": "const isPast = dateStr < todayStr;",
+  "replace": "const isPast = dateStr <= todayStr;",
+  "run": "pages/index-calendar.test.mjs",
+  "why": "today counted as past"
+ },
+ {
+  "file": "index.html",
+  "find": "if (AVAILABLE_DATES.includes(dateStr) && !isPast) {",
+  "replace": "if (AVAILABLE_DATES.includes(dateStr)) {",
+  "run": "pages/index-calendar.test.mjs",
+  "why": "past days can be available"
+ },
+ {
+  "file": "index.html",
+  "find": "form.reset(); renderCalendar(); document.getElementById('bookSuccess')",
+  "replace": "form.reset(); document.getElementById('bookSuccess')",
+  "run": "pages/index-calendar.test.mjs",
+  "why": "a5: bot path leaves highlight"
+ },
+ {
+  "file": "index.html",
+  "find": "        renderCalendar();",
+  "replace": "",
+  "run": "pages/index-calendar.test.mjs",
+  "why": "a5: saved-booking path leaves highlight (8-space-indented line, occurs once)"
+ },
+ {
+  "file": "index.html",
+  "find": "new Date(t.getFullYear() + 2, t.getMonth(), t.getDate())",
+  "replace": "new Date(t.getFullYear() + 1, t.getMonth(), t.getDate())",
+  "run": "pages/index-calendar.test.mjs",
+  "why": "date input max one year not two"
+ },
+ {
+  "file": "index.html",
+  "find": "if (dateStr === selected) el.classList.add('selected');",
+  "replace": "",
+  "run": "pages/index-calendar.test.mjs",
+  "why": "selected class not applied on render"
+ },
+ {
+  "file": "index.html",
+  "find": "document.querySelectorAll('.cal-day.selected').forEach(x => x.classList.remove('selected'));",
+  "replace": "",
+  "run": "pages/index-calendar.test.mjs",
+  "why": "old selection not cleared on pick"
+ },
+ {
+  "file": "index.html",
+  "find": "if (dateStr === todayStr) el.classList.add('today');",
+  "replace": "",
+  "run": "pages/index-calendar.test.mjs",
+  "why": "today class dropped"
+ },
+ {
+  "file": "index.html",
+  "find": "setTimeout(() => document.getElementById('b-name').focus(), 600);",
+  "replace": "",
+  "run": "pages/index-calendar.test.mjs",
+  "why": "name field not focused after pick"
+ },
+ {
+  "file": "index.html",
+  "find": "document.getElementById('b-date').value = dateStr;",
+  "replace": "",
+  "run": "pages/index-calendar.test.mjs",
+  "why": "pick does not set form date"
+ },
+ {
+  "file": "index.html",
+  "find": "if (!saved) { showSendError(form, 'bookSuccess'); return; }",
+  "replace": "if (!saved && false) { showSendError(form, 'bookSuccess'); return; }",
+  "run": "pages/index-forms.test.mjs",
+  "why": "a3: a failed booking write must show an error, not success"
+ },
+ {
+  "file": "index.html",
+  "find": "if (!res.ok || !data || data.ok === false) throw new Error('mail failed');",
+  "replace": "if (false) throw new Error('mail failed');",
+  "run": "pages/index-forms.test.mjs",
+  "why": "a3: notify must treat 429/500/ok:false as failure"
+ },
+ {
+  "file": "index.html",
+  "find": "if (!sent) { showSendError(form, 'qaSuccess'); return; }",
+  "replace": "if (false) { showSendError(form, 'qaSuccess'); return; }",
+  "run": "pages/index-forms.test.mjs",
+  "why": "a3: question form must show the send error when mail fails"
+ },
+ {
+  "file": "index.html",
+  "find": "if (!sent) { showSendError(form, 'ratesSuccess'); return; }",
+  "replace": "if (false) { showSendError(form, 'ratesSuccess'); return; }",
+  "run": "pages/index-forms.test.mjs",
+  "why": "a3: rates form must show the send error when mail fails"
+ },
+ {
+  "file": "admin.html",
+  "find": "catch { return null; }",
+  "replace": "catch { return false; }",
+  "run": "pages/admin-config.test.mjs",
+  "why": "b7: isAdminUser must return null, not false, on a failed read"
+ },
+ {
+  "file": "admin.html",
+  "find": "        loginBtn.disabled = false;",
+  "replace": "",
+  "run": "pages/admin-config.test.mjs",
+  "why": "b2: Sign In button reset on logout"
+ },
+ {
+  "file": "admin.html",
+  "find": "if (!settingsLoaded || !calLoaded) {",
+  "replace": "if (!calLoaded) {",
+  "run": "pages/admin-config.test.mjs",
+  "why": "b3: settingsLoaded guard in saveConfig"
+ },
+ {
+  "file": "admin.html",
+  "find": "if (!settingsLoaded || !calLoaded) {",
+  "replace": "if (!settingsLoaded) {",
+  "run": "pages/admin-config.test.mjs",
+  "why": "b4: calLoaded guard in saveConfig"
+ },
+ {
+  "file": "admin.html",
+  "find": "        // delete the pending entry only once it is safely saved.",
+  "replace": "        await db.collection('testimonials').doc(id).delete();",
+  "run": "pages/admin-config.test.mjs",
+  "why": "b1: pending doc deleted before the publish write"
+ },
+ {
+  "file": "admin.html",
+  "find": "{ testimonials: next }, { merge: true }",
+  "replace": "{ testimonials: next }",
+  "run": "pages/admin-config.test.mjs",
+  "why": "b1: the publish write must merge so other settings survive"
+ },
+ {
+  "file": "admin.html",
+  "find": "        // Publish first, field-only so rates and other settings are untouched;",
+  "replace": "        buttons.forEach(b => { b.disabled = false; });",
+  "run": "pages/admin-config.test.mjs",
+  "why": "b6: Approve buttons must stay disabled during the await"
+ },
+ {
+  "file": "admin.html",
+  "find": "            config.testimonials = readApprovedFromUI();",
+  "replace": "            ",
+  "run": "pages/admin-config.test.mjs",
+  "why": "b5: Remove must read unsaved edits first"
+ },
+ {
+  "file": "admin.html",
+  "find": "const next = [...config.testimonials, {",
+  "replace": "const next = [...(await db.collection('config').doc('settings').get()).data().testimonials, {",
+  "run": "pages/admin-config.test.mjs",
+  "why": "b5: Approve must publish the edited list, not the stored one"
+ },
+ {
+  "file": "admin.html",
+  "find": "config.services = (config.services || []).map(s => saved[s.id] ? { ...s, rate: saved[s.id] } : s);",
+  "replace": "config.services = (config.services || []).map(s => s);",
+  "run": "pages/admin-config.test.mjs",
+  "why": "loadConfig merges private/rates into services"
+ },
+ {
+  "file": "admin.html",
+  "find": "if (!s.rate || s.rate.public) return s;",
+  "replace": "return s;",
+  "run": "pages/admin-config.test.mjs",
+  "why": "publicService strips non-public rates"
+ },
+ {
+  "file": "admin.html",
+  "find": "config.testimonials.splice(i, 1);",
+  "replace": "config.testimonials.splice(0, 1);",
+  "run": "pages/admin-config.test.mjs",
+  "why": "Remove deletes the clicked row"
+ },
+ {
+  "file": "admin.html",
+  "find": "if (!confirm(\"Remove this testimonial? This can't be undone.\")) return;",
+  "replace": "",
+  "run": "pages/admin-config.test.mjs",
+  "why": "rejectPending honours a cancelled confirm"
+ },
+ {
+  "file": "admin.html",
+  "find": "showLoginError(\"This account isn't an admin.\");",
+  "replace": "",
+  "run": "pages/admin-config.test.mjs",
+  "why": "non-admin gets the error message"
+ },
+ {
+  "file": "admin.html",
+  "find": "if (config.icalUrl) legacyIcalUrl = config.icalUrl;",
+  "replace": "",
+  "run": "pages/admin-config.test.mjs",
+  "why": "legacy iCal address carried to private/calendar"
+ },
+ {
+  "file": "admin.html",
+  "find": "'Too many attempts. Try again later.'",
+  "replace": "'Incorrect email or password.'",
+  "run": "pages/admin-config.test.mjs",
+  "why": "b7: login error text per error code"
+ },
+ {
+  "file": "admin.html",
+  "find": "if (endDT.timed && endDT.hms !== '000000') fin.setDate(fin.getDate() + 1);",
+  "replace": "if (false) fin.setDate(fin.getDate() + 1);",
+  "run": "pages/admin-calendar.test.mjs",
+  "why": "c3 timed end after midnight keeps last day"
+ },
+ {
+  "file": "admin.html",
+  "find": "endDT.hms !== '000000'",
+  "replace": "true",
+  "run": "pages/admin-calendar.test.mjs",
+  "why": "c3 timed end exactly at midnight is exclusive"
+ },
+ {
+  "file": "admin.html",
+  "find": "if (timed && m[7]) {",
+  "replace": "if (false) {",
+  "run": "pages/admin-calendar.test.mjs",
+  "why": "c4 UTC Z converted to local date"
+ },
+ {
+  "file": "admin.html",
+  "find": "const cap = new Date(cur);",
+  "replace": "const cap = new Date(start + 'T12:00:00');",
+  "run": "pages/admin-calendar.test.mjs",
+  "why": "c6 cap measured from today not DTSTART"
+ },
+ {
+  "file": "admin.html",
+  "find": "const todayStr    = localIso(new Date());",
+  "replace": "const todayStr    = new Date().toISOString().slice(0, 10);",
+  "run": "pages/admin-calendar.test.mjs",
+  "why": "c7 grid today marker uses local date"
+ },
+ {
+  "file": "admin.html",
+  "find": "        const today = localIso(new Date());",
+  "replace": "        const today = new Date().toISOString().slice(0, 10);",
+  "run": "pages/admin-calendar.test.mjs",
+  "why": "c7 sync future filter uses local today"
+ },
+ {
+  "file": "admin.html",
+  "find": "let cur = new Date((start < today ? today : start) + 'T12:00:00');",
+  "replace": "let cur = new Date(start + 'T12:00:00');",
+  "run": "pages/admin-calendar.test.mjs",
+  "why": "span clipped to today"
+ },
+ {
+  "file": "admin.html",
+  "find": "if (/^RRULE[:;]/m.test(block)) recurring++;",
+  "replace": "if (false) recurring++;",
+  "run": "pages/admin-calendar.test.mjs",
+  "why": "c9 recurring events counted"
+ },
+ {
+  "file": "admin.html",
+  "find": "dates.recurring !== 1 ? 's were' : ' was'",
+  "replace": "false ? 's were' : ' was'",
+  "run": "pages/admin-calendar.test.mjs",
+  "why": "c9 plural wording of the note"
+ },
+ {
+  "file": "admin.html",
+  "find": "if (fin > cap) fin = cap;",
+  "replace": ";",
+  "run": "pages/admin-calendar.test.mjs",
+  "why": "366-day cap"
+ },
+ {
+  "file": "admin.html",
+  "find": "        config.availableDates.sort();",
+  "replace": "        ;",
+  "run": "pages/admin-calendar.test.mjs",
+  "why": "toggleDate keeps dates sorted"
+ },
+ {
+  "file": "admin.html",
+  "find": "!d.startsWith(`${y}-${m}`)",
+  "replace": "d.startsWith(`${y}-${m}`)",
+  "run": "pages/admin-calendar.test.mjs",
+  "why": "clearMonth removes only the shown month"
+ },
+ {
+  "file": "admin.html",
+  "find": "...dates])].sort()",
+  "replace": "...dates])]",
+  "run": "pages/admin-calendar.test.mjs",
+  "why": "merge import sorted"
+ },
+ {
+  "file": "admin.html",
+  "find": "dates.filter(d => d >= today)",
+  "replace": "dates.filter(d => d > today)",
+  "run": "pages/admin-calendar.test.mjs",
+  "why": "today included in sync results"
+ },
+ {
+  "file": "admin.html",
+  "find": "future.slice(0, 15)",
+  "replace": "future.slice(0, 14)",
+  "run": "pages/admin-calendar.test.mjs",
+  "why": "15-chip preview cap"
+ },
+ {
+  "file": "admin.html",
+  "find": "if (date.getDay() !== 0 && date.getDay() !== 6) {",
+  "replace": "if (date.getDay() !== 0) {",
+  "run": "pages/admin-calendar.test.mjs",
+  "why": "addWeekdays skips Saturday"
+ },
+ {
+  "file": "admin.html",
+  "find": "    if (!s.rate || s.rate.public) return s;",
+  "replace": "    return s;",
+  "run": "pages/admin-content.test.mjs",
+  "why": "publicService must strip non-public rates from config/settings"
+ },
+ {
+  "file": "admin.html",
+  "find": "saved[s.id] ? { ...s, rate: saved[s.id] } : s",
+  "replace": "false ? s : s",
+  "run": "pages/admin-content.test.mjs",
+  "why": "hidden rates are merged in from private/rates"
+ },
+ {
+  "file": "admin.html",
+  "find": "    if (!ratesLoaded) {",
+  "replace": "    if (false) {",
+  "run": "pages/admin-content.test.mjs",
+  "why": "saveConfig guard against wiping private rates"
+ },
+ {
+  "file": "admin.html",
+  "find": "    if (!settingsLoaded || !calLoaded) {",
+  "replace": "    if (false) {",
+  "run": "pages/admin-content.test.mjs",
+  "why": "saveConfig guard against saving unloaded settings"
+ },
+ {
+  "file": "admin.html",
+  "find": "const subj  = saved.subject ?? def.subject ?? '';",
+  "replace": "const subj  = saved.subject || def.subject || '';",
+  "run": "pages/admin-content.test.mjs",
+  "why": "a saved empty template stays empty"
+ },
+ {
+  "file": "admin.html",
+  "find": "subject: subj.value.trim()",
+  "replace": "subject: subj.value",
+  "run": "pages/admin-content.test.mjs",
+  "why": "template subject is trimmed on save"
+ },
+ {
+  "file": "admin.html",
+  "find": "c.classList.toggle('selected', c.dataset.theme === key);",
+  "replace": "c.classList.toggle('selected', false);",
+  "run": "pages/admin-content.test.mjs",
+  "why": "selectTheme marks the chosen card"
+ },
+ {
+  "file": "admin.html",
+  "find": "if (!confirm(`Remove \"${name}\"? This cannot be undone.`)) return;",
+  "replace": "",
+  "run": "pages/admin-content.test.mjs",
+  "why": "service removal asks first and honours a no"
+ },
+ {
+  "file": "admin.html",
+  "find": "if (!s.id) s.id =",
+  "replace": "if (false) s.id =",
+  "run": "pages/admin-content.test.mjs",
+  "why": "Save assigns an id to a stored service without one (first survived; added a test, then killed)"
+ },
+ {
+  "file": "admin.html",
+  "find": "function showToast(msg, type = 'success') {",
+  "replace": "function showToast(msg, type = 'error') {",
+  "run": "pages/admin-content.test.mjs",
+  "why": "toast defaults to success"
+ },
+ {
+  "file": "admin.html",
+  "find": "q: row.querySelector('.faq-q').value.trim(),",
+  "replace": "q: row.querySelector('.faq-q').value,",
+  "run": "pages/admin-content.test.mjs",
+  "why": "FAQ question is trimmed"
+ },
+ {
+  "file": "admin.html",
+  "find": "renderAdminCalendar(); loadBookings(); }",
+  "replace": "renderAdminCalendar(); }",
+  "run": "pages/admin-content.test.mjs",
+  "why": "Calendar tab loads bookings"
+ },
+ {
+  "file": "admin.html",
+  "find": "...(config.services[i] || {}),",
+  "replace": "...{},",
+  "run": "pages/admin-content.test.mjs",
+  "why": "readServicesFromUI keeps non-form fields such as id"
+ },
+ {
+  "file": "admin.html",
+  "find": "public: row.querySelector('.rate-public').checked,",
+  "replace": "public: true,",
+  "run": "pages/admin-content.test.mjs",
+  "why": "the public-rate checkbox is read"
+ },
+ {
+  "file": "demo-firebase.js",
+  "find": "if (method === 'caldav_discover') {",
+  "replace": "if (method === 'nope') {",
+  "run": "pages/demo-core.test.mjs",
+  "why": "f1"
+ },
+ {
+  "file": "demo-firebase.js",
+  "find": "if (el.hidden) noteLines = [];",
+  "replace": "noteLines = [];",
+  "run": "pages/demo-core.test.mjs",
+  "why": "f4 queue reset after hide"
+ },
+ {
+  "file": "demo-firebase.js",
+  "find": "if (!noteLines.includes(text)) noteLines.push(text);",
+  "replace": "noteLines.push(text);",
+  "run": "pages/demo-core.test.mjs",
+  "why": "f4 dedupe"
+ },
+ {
+  "file": "demo-firebase.js",
+  "find": "if (!admins.demo) save('admins', { ...admins, demo: {} });",
+  "replace": "if (!admins.demo) save('admins', { demo: {} });",
+  "run": "pages/demo-core.test.mjs",
+  "why": "admins backfill keeps other admins"
+ },
+ {
+  "file": "demo-firebase.js",
+  "find": "if (op !== '==') throw new Error('Demo supports only == filters');",
+  "replace": "",
+  "run": "pages/demo-core.test.mjs",
+  "why": "non-== where throws"
+ },
+ {
+  "file": "demo-firebase.js",
+  "find": "* (dir === 'desc' ? -1 : 1)",
+  "replace": "* (dir === 'desc' ? 1 : 1)",
+  "run": "pages/demo-core.test.mjs",
+  "why": "orderBy desc"
+ },
+ {
+  "file": "demo-firebase.js",
+  "find": "if (max != null) entries = entries.slice(0, max);",
+  "replace": "if (max) entries = entries.slice(0, max);",
+  "run": "pages/demo-core.test.mjs",
+  "why": "limit(0)"
+ },
+ {
+  "file": "demo-firebase.js",
+  "find": "if (!s.rate || s.rate.public) return s;",
+  "replace": "return s;",
+  "run": "pages/demo-core.test.mjs",
+  "why": "private rates stripped from seeded public services"
+ },
+ {
+  "file": "demo-firebase.js",
+  "find": ".filter(k => k.startsWith(PREFIX)).forEach",
+  "replace": ".filter(k => true).forEach",
+  "run": "pages/demo-core.test.mjs",
+  "why": "Reset demo only removes demo keys"
+ },
+ {
+  "file": "demo-firebase.js",
+  "find": "noteLines = []; }, 4500);",
+  "replace": "noteLines = []; }, 1500);",
+  "run": "pages/demo-core.test.mjs",
+  "why": "note hide delay"
+ },
+ {
+  "file": "site-core.js",
+  "find": "if (!key || SITE_CONFIG.demo) return Promise.resolve();",
+  "replace": "if (!key) return Promise.resolve();",
+  "run": "pages/demo-core.test.mjs",
+  "why": "App Check skipped in demo mode"
+ },
+ {
+  "file": "site-core.js",
+  "find": "return (typeof own === 'string' && own) ? own : COPY_DEFAULTS[key];",
+  "replace": "return own ? own : COPY_DEFAULTS[key];",
+  "run": "pages/demo-core.test.mjs",
+  "why": "siteCopy rejects non-string overrides"
+ },
+ {
+  "file": "site-core.js",
+  "find": "if (SITE_CONFIG.themePicker === false) return SITE_CONFIG.theme;",
+  "replace": "",
+  "run": "pages/demo-core.test.mjs",
+  "why": "themePicker false pins config theme"
+ },
+ {
+  "file": "site-core.js",
+  "find": "url.pathname.endsWith('.php')",
+  "replace": "url.pathname.endsWith('.json')",
+  "run": "pages/demo-core.test.mjs",
+  "why": "App Check header only on same-origin .php"
+ },
+ {
+  "file": "firestore.rules",
+  "find": "allow write: if false;",
+  "replace": "allow write: if true;",
+  "run": "rules",
+  "why": "admins writable"
+ },
+ {
+  "file": "firestore.rules",
+  "find": "&& request.auth.uid == uid",
+  "replace": "",
+  "run": "rules",
+  "why": "any user reads any admins entry"
+ },
+ {
+  "file": "firestore.rules",
+  "find": "&& !('icalUrl' in request.resource.data)",
+  "replace": "",
+  "run": "rules",
+  "why": "icalUrl allowed in public config"
+ },
+ {
+  "file": "firestore.rules",
+  "find": "allow read, write: if isAdmin();",
+  "replace": "allow read, write: if request.auth != null;",
+  "run": "rules",
+  "why": "private open to any signed-in user"
+ },
+ {
+  "file": "firestore.rules",
+  "find": "request.resource.data.approved == false",
+  "replace": "request.resource.data.approved is bool",
+  "run": "rules",
+  "why": "self-approve testimonial"
+ },
+ {
+  "file": "firestore.rules",
+  "find": "request.resource.data.stars <= 5",
+  "replace": "request.resource.data.stars <= 6",
+  "run": "rules",
+  "why": "star upper bound"
+ },
+ {
+  "file": "firestore.rules",
+  "find": "isText(request.resource.data.role, 100)",
+  "replace": "request.resource.data.role.size() <= 100",
+  "run": "rules",
+  "why": "role type check dropped (list passes)"
+ },
+ {
+  "file": "firestore.rules",
+  "find": "isText(request.resource.data.phone, 40)",
+  "replace": "isText(request.resource.data.phone, 400)",
+  "run": "rules",
+  "why": "phone size limit"
+ },
+ {
+  "file": "firestore.rules",
+  "find": "request.resource.data.status == 'pending'",
+  "replace": "request.resource.data.status is string",
+  "run": "rules",
+  "why": "booking pre-confirm"
+ },
+ {
+  "file": "firestore.rules",
+  "find": "return isText(v, maxLen) && v.size() > 0;",
+  "replace": "return isText(v, maxLen) && v.size() >= 0;",
+  "run": "rules",
+  "why": "hasText accepts empty"
+ },
+ {
+  "file": "firestore.rules",
+  "find": "isText(request.resource.data.email, 200)",
+  "replace": "isText(request.resource.data.email, 2000)",
+  "run": "rules",
+  "why": "email size limit"
+ },
+ {
+  "file": "firestore.rules",
+  "find": "isText(request.resource.data.time, 20)",
+  "replace": "request.resource.data.time.size() <= 20",
+  "run": "rules",
+  "why": "time type check dropped"
+ },
+ {
+  "file": "hp-lib.php",
+  "find": "$payload['user_id'] ?? $payload['sub'] ?? ''",
+  "replace": "$payload['sub'] ?? $payload['user_id'] ?? ''",
+  "run": "php",
+  "why": "sub preferred over user_id in hp_require_admin"
+ },
+ {
+  "file": "mailer.php",
+  "find": "\" at {$time}\"",
+  "replace": "\"{$time}\"",
+  "run": "php",
+  "why": "booking time loses its at prefix"
+ },
+ {
+  "file": "mailer.php",
+  "find": "hp_one_line($raw[$k] ?? '', 100)",
+  "replace": "hp_one_line($raw[$k] ?? '', 1000)",
+  "run": "php",
+  "why": "field length cap raised from 100 to 1000"
+ },
+ {
+  "file": "cal-push.php",
+  "find": "strlen($host) > strlen($suffix)",
+  "replace": "strlen($host) >= strlen($suffix)",
+  "run": "php",
+  "why": "bare .suffix host accepted as CalDAV sibling"
+ },
+ {
+  "file": "cal-push.php",
+  "find": "$resp['code'] >= 300",
+  "replace": "$resp['code'] >= 400",
+  "run": "php",
+  "why": "pushCaldav accepts 3xx as success"
+ },
+ {
+  "file": "ical-proxy.php",
+  "find": "fail(422,",
+  "replace": "fail(200,",
+  "run": "php",
+  "why": "non-iCal body answered 200"
+ },
+ {
+  "file": "ical-proxy.php",
+  "find": "? $location : null;",
+  "replace": "? $location : $location;",
+  "run": "php",
+  "why": "http redirect target no longer dropped"
+ },
+ {
+  "file": "hp-lib.php",
+  "find": "return $t > $now - $windowSec;",
+  "replace": "return $t < $now - $windowSec;",
+  "run": "php",
+  "why": "rate-limit window comparison flipped"
+ },
+ {
+  "file": "index.html",
+  "find": "clearTimeout(timer);",
+  "replace": "/* timer kept */",
+  "run": "pages/index-forms.test.mjs",
+  "why": "a4: a second click must restart the Copied! timer"
+ },
+ {
+  "file": "index.html",
+  "find": "} catch { failed(); }",
+  "replace": "} catch { }",
+  "run": "pages/index-forms.test.mjs",
+  "why": "a4: a clipboard that throws must show the handle"
+ },
+ {
+  "file": "index.html",
+  "find": ".then(() => flash('✓ Copied!'), failed);",
+  "replace": ".then(() => flash('✓ Copied!'));",
+  "run": "pages/index-forms.test.mjs",
+  "why": "a4: a rejected clipboard write must show the handle"
+ },
+ {
+  "file": "index.html",
+  "find": "const arr = v => Array.isArray(v) ? v.filter(Boolean) : null;",
+  "replace": "const arr = v => v;",
+  "run": "pages/index-forms.test.mjs",
+  "why": "a6: wrong-shaped arrays must not blank the page"
+ },
+ {
+  "file": "index.html",
+  "find": "const arr = v => Array.isArray(v) ? v.filter(Boolean) : null;",
+  "replace": "const arr = v => Array.isArray(v) ? v : null;",
+  "run": "pages/index-forms.test.mjs",
+  "why": "a6: null entries inside arrays must be skipped"
+ },
+ {
+  "file": "index.html",
+  "find": "field.type === 'date' && !/^\\d{4}-\\d{2}-\\d{2}$/.test(field.value.trim())",
+  "replace": "false",
+  "run": "pages/index-forms.test.mjs",
+  "why": "g6: a non-ISO date must be refused"
+ },
+ {
+  "file": "admin.html",
+  "find": "db.collection('bookings').where('status', '==', 'pending').get(),",
+  "replace": "db.collection('bookings').orderBy('createdAt', 'desc').limit(100).get(),",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "c8: pending requests outside the 100 newest must still load"
+ },
+ {
+  "file": "admin.html",
+  "find": "if (seen.has(doc.id)) return;",
+  "replace": "",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "c8: a pending request in both queries must show once"
+ },
+ {
+  "file": "admin.html",
+  "find": "if (pushed !== null) {",
+  "replace": "if (false) {",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "c5: the push result must be recorded on the booking"
+ },
+ {
+  "file": "admin.html",
+  "find": "update({ calPushed: pushed })",
+  "replace": "update({ calPushed: true })",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "c5: a failed push must be recorded as false"
+ },
+ {
+  "file": "admin.html",
+  "find": "async function confirmBooking(booking, card) {",
+  "replace": "async function confirmBooking(booking, card_) { const card = null;",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "c2: Confirm must disable the card buttons"
+ },
+ {
+  "file": "admin.html",
+  "find": "async function declineBooking(booking, card) {",
+  "replace": "async function declineBooking(booking, card_) { const card = null;",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "c2: Decline must disable the card buttons"
+ },
+ {
+  "file": "admin.html",
+  "find": "snap.forEach(doc => { if (doc.data().approved === false) pendingDocs.push(doc); });",
+  "replace": "snap.forEach(doc => { pendingDocs.push(doc); });",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "g3: approved testimonials must not show as pending"
+ },
+ {
+  "file": "admin.html",
+  "find": "const snap = await db.collection('testimonials')",
+  "replace": "const snap = await db.collection('testimonials').where('approved', '==', false)",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "g3: the pending query must not need a composite index"
+ },
+ {
+  "file": "admin.html",
+  "find": "addEventListener('click', () => {\n    config.testimonials = readApprovedFromUI();\n    config.testimonials.push(",
+  "replace": "addEventListener('click', () => {\n    config.testimonials.push(",
+  "run": "pages/admin-config.test.mjs",
+  "why": "b5: Add must keep unsaved edits"
+ }
+]

@@ -19,7 +19,7 @@ TMPDIR_PHP="$WORK/tmp"; mkdir -p "$TMPDIR_PHP"
 PHPOPTS=(-d SMTP=127.0.0.1 -d smtp_port=$SMTP -d sendmail_from=sink@localhost -d sys_temp_dir="$TMPDIR_PHP")
 php "${PHPOPTS[@]}" -S 127.0.0.1:$PORT -t "$SITE" >/dev/null 2>&1 & PHPS=$!
 php "${PHPOPTS[@]}" -S 127.0.0.1:$((PORT+1)) -t "$WORK/admin" >/dev/null 2>&1 & PHPA=$!
-trap 'kill $SINK $PHPS $PHPA 2>/dev/null; rm -rf "$WORK"' EXIT
+trap 'kill $SINK $PHPS $PHPA ${PHPF:-} ${PHPI:-} 2>/dev/null; rm -rf "$WORK"' EXIT
 sleep 2
 
 PASS=0; FAIL=0
@@ -281,6 +281,196 @@ check 'd4: every Subject line is at most 76 chars' 'lines-ok' "$sub"
 check 'd4: the subject decodes back to the full text' "$longname" "$sub"
 check 'd4: ...with the non-ASCII character intact' 'nonascii-ok' "$sub"
 check 'd4: ...including the service' "$longsvc" "$sub"
+
+# ── Coverage pass: branches the checks above did not reach ────────────────────
+# hp_input: a body that is not a JSON object
+check 'hp_input: text that is not JSON is 400' 'HTTP400' "$(post -d 'not json' $A/mailer.php)"
+check 'hp_input: a JSON string is 400, not a crash' 'HTTP400' "$(post -d '"just text"' $A/mailer.php)"
+check 'hp_input: a JSON number is 400' 'HTTP400' "$(post -d '5' $A/mailer.php)"
+check 'hp_input: an empty body is 400' 'Invalid JSON' "$(post -d '' $A/mailer.php)"
+check 'cal-push: a body that is not JSON is 400' 'HTTP400' "$(post -d 'nope' $A/cal-push.php)"
+
+# hp_rate_limit: the window. Old hits fall out, a full bucket refuses.
+RLF=$(RL "$WORK/admin" file probe 127.0.0.1)
+old=$(( $(date +%s) - 4000 )); now=$(date +%s)
+printf '[%s,%s,%s,%s,%s]' $old $old $old $old $old > "$RLF"
+check 'rate limit: five hits older than the window do not count' 'allowed' "$(RL "$WORK/admin" limit probe 1)"
+printf '[%s,%s,%s,%s,%s]' $now $now $now $now $now > "$RLF"
+check 'rate limit: five hits inside the window refuse the sixth' 'refused' "$(RL "$WORK/admin" limit probe 1)"
+printf '[%s,%s,%s,%s,%s]' $now $now $now $now $old > "$RLF"
+check 'rate limit: four current hits and an expired one leave room for one more' 'allowed' "$(RL "$WORK/admin" limit probe 1)"
+check 'rate limit: ...and then it is full' 'refused' "$(RL "$WORK/admin" limit probe 1)"
+rm -f "$RLF"
+
+# hp-lib helpers that read site-config.js: run against a folder with no config
+mkdir -p "$WORK/nc"; cp "$ROOT/hp-lib.php" "$WORK/nc/"
+phpnc() { php -r 'require $argv[1] . "/hp-lib.php"; '"$1" "$WORK/nc"; }
+check 'hp_mail_from with no site-config.js is noreply@localhost' 'noreply@localhost' "$(phpnc 'echo hp_mail_from();')"
+check 'hp_site_config with no site-config.js still gives a site name' 'siteName' "$(phpnc 'echo json_encode(hp_site_config());')"
+mf() { printf 'const SITE_CONFIG = { siteName: "T", mailDomain: "%s", firebase: { projectId: "p" } };' "$1" > "$WORK/nc/site-config.js"; phpnc 'echo hp_mail_from();'; }
+check 'hp_mail_from: a valid mailDomain is used as written' 'noreply@www.example.org' "$(mf 'www.example.org')"
+check 'hp_mail_from: a plain domain is used as is' 'noreply@mail.example.org' "$(mf 'mail.example.org')"
+check 'hp_mail_from: an invalid mailDomain falls back (no server name in the CLI: localhost)' 'noreply@localhost' "$(mf 'exa mple.org>')"
+check 'hp_mail_from: the fallback is the server name with www. dropped and bad characters removed' 'noreply@host.test' "$(phpnc '$_SERVER["SERVER_NAME"]="WWW.Host.test>"; echo hp_mail_from();')"
+check 'hp_mail_from: an empty domain is localhost' 'noreply@localhost' "$(mf '')"
+
+# hp_require_admin: which claim names the user, and how long a uid may be
+tok() { jwt "$1"; }
+check 'admin check: a token whose payload is not JSON is 401' 'HTTP401' "$(post -H "X-Firebase-Token: e30.bm90IGpzb24.sig" -d '{}' $U/cal-push.php)"
+check 'admin check: an empty payload is 401' 'HTTP401' "$(post -H "X-Firebase-Token: e30..sig" -d '{}' $U/cal-push.php)"
+check 'admin check: a token with no payload part is 401' 'HTTP401' "$(post -H "X-Firebase-Token: onlyone" -d '{}' $U/cal-push.php)"
+check 'admin check: a payload with no user id is 401' 'HTTP401' "$(post -H "X-Firebase-Token: $(tok '{"aud":"x"}')" -d '{}' $U/cal-push.php)"
+check 'admin check: a uid of 128 characters is looked up (403, Firestore is down)' 'HTTP403' "$(post -H "X-Firebase-Token: $(tok '{"sub":"'$(printf 'a%.0s' $(seq 1 128))'"}')" -d '{}' $U/cal-push.php)"
+check 'admin check: a uid of 129 characters is refused before any lookup (401)' 'HTTP401' "$(post -H "X-Firebase-Token: $(tok '{"sub":"'$(printf 'a%.0s' $(seq 1 129))'"}')" -d '{}' $U/cal-push.php)"
+check 'admin check: a uid with a slash is refused (401)' 'HTTP401' "$(post -H "X-Firebase-Token: $(tok '{"sub":"a/b"}')" -d '{}' $U/cal-push.php)"
+check 'admin check: user_id is read when sub is missing (403, looked up)' 'HTTP403' "$(post -H "X-Firebase-Token: $(tok '{"user_id":"abc"}')" -d '{}' $U/cal-push.php)"
+check 'admin check: user_id wins over a bad sub (403, not 401)' 'HTTP403' "$(post -H "X-Firebase-Token: $(tok '{"user_id":"abc","sub":"a/b"}')" -d '{}' $U/cal-push.php)"
+
+# Mailer: recipients, Reply-To and the pieces of a message, on the copy with saved settings
+cat > "$WORK/admin/settings.json" <<'EOF'
+{"email":"admin@example.test","services":[{"name":"Garden Tidy"}]}
+EOF
+fresh
+check 'a form with no admin side and a good address: ok' '"ok":true' "$(mp $A reference '{"name":"Rae","email":"rae@example.test"}')"; sleep 1
+m=$(mail_to rae@example.test); check 'reference: the visitor copy is sent' 'Thank you for your reference' "$m"
+check '  ...with Reply-To set to the admin' 'Reply-To: admin@example.test' "$m"
+check '  ...and no admin notification exists for a reference' '0' "$(count "$(mail_to admin@example.test)")"
+fresh
+mp $A booking '{"name":"Bea","email":"bea@example.test","service":"Garden Tidy","date":"2026-12-01","time":"9:30"}' >/dev/null; sleep 1
+m=$(mail_to admin@example.test)
+check 'booking: the admin notification names the time as " at 9:30"' '2026-12-01 at 9:30' "$m"
+check '  ...and its Reply-To is the visitor' 'Reply-To: bea@example.test' "$m"
+check '  ...the visitor copy has Reply-To set to the admin' 'Reply-To: admin@example.test' "$(mail_to bea@example.test)"
+fresh
+check 'booking with an invalid visitor address: ok' '"ok":true' "$(mp $A booking '{"name":"Cy","email":"not-an-address","service":"Garden Tidy"}')"; sleep 1
+m=$(mail_to admin@example.test)
+check '  ...the admin still gets the notification' 'RCPT TO:<admin@example.test>' "$m"
+refute '  ...with no Reply-To (nothing to reply to)' 'Reply-To' "$m"
+check '  ...and nobody else got a message' '1' "$(grep -ci 'rcpt to' "$MAIL" | tr -d ' ')"
+fresh
+check 'vars that is not an object: ok, and an empty notification goes out' '"ok":true' "$(post -d '{"form":"question","website":"","elapsed":5000,"vars":"oops"}' $A/mailer.php)"; sleep 1
+check '  ...still reaches the admin' 'RCPT TO:<admin@example.test>' "$(cat "$MAIL")"
+fresh
+longn=$(printf 'n%.0s' $(seq 1 150))
+mp $A question "{\"name\":\"$longn\",\"email\":\"dee@example.test\",\"question\":\"hi\"}" >/dev/null; sleep 1
+m=$(mail_to admin@example.test)
+check 'a name is cut to 100 characters' "$(printf 'n%.0s' $(seq 1 100))" "$m"
+refute '  ...not 101' "$(printf 'n%.0s' $(seq 1 101))" "$m"
+fresh
+cat > "$WORK/admin/settings.json" <<'EOF'
+{"services":[{"name":"Garden Tidy"}]}
+EOF
+check 'no admin address saved: the visitor still gets a copy and the answer is ok' '"ok":true' "$(mp $A booking '{"name":"Eve","email":"eve@example.test"}')"; sleep 1
+check '  ...the visitor copy was sent' 'RCPT TO:<eve@example.test>' "$(cat "$MAIL")"
+refute '  ...and nothing was sent to anyone else' 'RCPT TO:<admin@' "$(cat "$MAIL")"
+refute '  ...with no Reply-To (no admin address)' 'Reply-To' "$(cat "$MAIL")"
+cat > "$WORK/admin/settings.json" <<'EOF'
+{"email":"admin@example.test","services":[{"name":"Garden Tidy"}]}
+EOF
+# The operator's own forms: no bot checks, and the visitor gets the real values
+fresh
+check 'booking_confirmed on the admin copy skips the bot checks (website filled, no elapsed)' '"ok":true' "$(post -d '{"form":"booking_confirmed","website":"x","vars":{"name":"Fay","email":"fay@example.test","service":"Unlisted Thing","date":"2026-12-24","time":"14:00"}}' $A/mailer.php)"; sleep 1
+m=$(mail_to fay@example.test)
+check '  ...the message is sent' 'Booking confirmed' "$m"
+check '  ...with the real service (not filtered to the saved list)' 'Service: Unlisted Thing' "$m"
+check '  ...and the real date and time' 'Date:    2026-12-24 at 14:00' "$m"
+check '  ...Reply-To is the admin' 'Reply-To: admin@example.test' "$m"
+check '  ...no copy goes to the admin' '0' "$(count "$(mail_to admin@example.test)")"
+fresh
+check 'booking_declined sends the declined template' 'Unfortunately' "$(mp $A booking_declined '{"name":"Gus","email":"gus@example.test","service":"Garden Tidy","date":"2026-12-25"}' >/dev/null; sleep 1; mail_to gus@example.test)"
+fresh
+check 'booking_confirmed with an invalid address sends nothing, still ok' '"ok":true' "$(mp $A booking_confirmed '{"name":"Hal","email":"nope"}')"
+refute '  ...nothing in the log' 'RCPT TO' "$(cat "$MAIL")"
+check 'an admin-only form is not exempt from the admin check on the live copy' 'HTTP401' "$(post -d '{"form":"booking_confirmed","vars":{"email":"a@b.test"}}' $U/mailer.php)"
+
+# mail() failing: a third server whose SMTP port is closed
+mkdir -p "$WORK/fail"; cp "$WORK/admin"/* "$WORK/fail/"
+php -d SMTP=127.0.0.1 -d smtp_port=$((SMTP+50)) -d sendmail_from=sink@localhost -d sys_temp_dir="$TMPDIR_PHP" -S 127.0.0.1:$((PORT+2)) -t "$WORK/fail" >/dev/null 2>&1 & PHPF=$!
+sleep 2
+F=http://127.0.0.1:$((PORT+2))
+rm -f "$(RL "$WORK/fail" file mail 127.0.0.1)"
+check 'a mail() that fails answers ok:false' 'mail() failed' "$(mp $F question '{"name":"Ivy","email":"ivy@example.test","question":"hi"}')"
+rm -f "$(RL "$WORK/fail" file mail 127.0.0.1)"
+check 'cal-push by email: a mail() that fails says so' 'mail() failed' "$(post -d '{"method":"email","cal":{"email":"admin@example.test"},"booking":{"name":"Ivy","date":"2026-12-01"}}' $F/cal-push.php)"
+kill $PHPF 2>/dev/null
+
+# cal-push.php on the admin copy: dispatch and the pieces
+cpush() { post -d "$1" $A/cal-push.php; }
+check 'cal-push: no method means skipped' '"skipped":true' "$(cpush '{"booking":{"name":"A"}}')"
+check 'cal-push: an unknown method means skipped' '"skipped":true' "$(cpush '{"method":"carrier-pigeon"}')"
+check 'cal-push email: no address' 'No email address configured' "$(cpush '{"method":"email","cal":{}}')"
+check 'cal-push email: an invalid address' 'No email address configured' "$(cpush '{"method":"email","cal":{"email":"nope"}}')"
+check 'cal-push: cal that is not an object is treated as empty' 'No email address configured' "$(cpush '{"method":"email","cal":"x"}')"
+: > "$MAIL"
+check 'cal-push email: a good request is ok' '"ok":true' "$(cpush '{"method":"email","cal":{"email":"admin@example.test"},"booking":{"name":"Jo\r\nBcc: x@y.test","service":"Garden Tidy","date":"2026-12-01","time":"9:05","email":"jo@example.test","notes":"a\nb"}}')"; sleep 1
+m=$(mail_to admin@example.test)
+check '  ...subject is decoded and names the service, client and time' 'Booking confirmed: Garden Tidy' "$m"
+check '  ...the subject carries the time' '2026-12-01 at 9:05' "$m"
+check '  ...an .ics is attached' 'filename="booking.ics"' "$m"
+check '  ...with a start at 09:05' 'DTSTART:20261201T090500' "$m"
+refute '  ...a CR/LF in the name could not add a header' $'\nBcc: x@y.test' "$m"
+check '  ...the notes are in the text part' 'Notes: a' "$m"
+check 'cal-push caldav: no address and no login' 'No CalDAV username or password' "$(cpush '{"method":"caldav","cal":{}}')"
+check 'cal-push caldav: a login but no address' 'must start with https' "$(cpush '{"method":"caldav","cal":{"caldavUser":"u","caldavPass":"p"}}')"
+check 'cal-push caldav: an http address' 'must start with https' "$(cpush '{"method":"caldav","cal":{"caldavUrl":"http://dav.example.test/c","caldavUser":"u","caldavPass":"p"}}')"
+check 'cal-push caldav_discover: no login' 'No CalDAV username or password' "$(cpush '{"method":"caldav_discover","cal":{}}')"
+check 'cal-push google: no JSON' 'Invalid service account JSON' "$(cpush '{"method":"google","cal":{}}')"
+check 'cal-push google: JSON that is not a key' 'Invalid service account JSON' "$(cpush '{"method":"google","cal":{"googleJson":"{\"client_email\":\"a\"}"}}')"
+check 'cal-push google: a junk private key says the key is not valid' 'private key is not valid' "$(cpush '{"method":"google","cal":{"googleJson":"{\"client_email\":\"a@b.test\",\"private_key\":\"junk\"}"}}')"
+
+# cal-push.php: the server calendar file pins where a password may go
+mkdir -p "$WORK/groveminder-secrets"; SEC="$WORK/groveminder-secrets/calendar.php"
+printf '<?php return ["caldavUser"=>"u","caldavPass"=>"p","caldavUrl"=>"http://pinned.example.test/c"];' > "$SEC"
+check 'secrets: a pinned address is used when the request has none (http fixed address refused locally)' 'must start with https' "$(cpush '{"method":"caldav","cal":{}}')"
+check 'secrets: a request address on another domain is refused' 'not on the host set in the server calendar file' "$(cpush '{"method":"caldav","cal":{"caldavUrl":"https://evil.example/c"}}')"
+check 'secrets: a request address on the same domain gets past the host check' 'must start with https' "$(cpush '{"method":"caldav","cal":{"caldavUrl":"http://other.example.test/c"}}')"
+printf '<?php throw new Exception("boom");' > "$SEC"
+check 'secrets: a file that throws is reported, not run as an empty config' 'could not be read' "$(cpush '{"method":"email","cal":{"email":"admin@example.test"}}')"
+printf '<?php return [;' > "$SEC"
+check 'secrets: a file with a syntax error is reported' 'could not be read' "$(cpush '{"method":"email","cal":{"email":"admin@example.test"}}')"
+printf '<?php return ["caldavUser"=>"u"];' > "$SEC"
+check 'secrets: a file with a user but no password uses the file wording' 'in the server calendar file' "$(cpush '{"method":"caldav","cal":{"caldavUrl":"https://dav.example.test/c","caldavPass":"typed"}}')"
+rm -rf "$WORK/groveminder-secrets"
+
+# ical-proxy.php, the part after the fetch: a copy whose network call is a stub
+mkdir -p "$WORK/ip"; cp "$WORK/admin"/* "$WORK/ip/"
+python -I - "$WORK/ip/ical-proxy.php" <<'EOF'
+import sys
+p = sys.argv[1]
+s = open(p, encoding='utf-8', newline='').read()
+stub = '''function gm_curl_fetch($url, $check) {
+    $m = $_GET["mode"] ?? "";
+    $r = ["code" => 200, "body" => "BEGIN:VCALENDAR\\nEND:VCALENDAR", "location" => "", "toobig" => false, "error" => ""];
+    if ($m === "html") $r["body"] = "<html>not a calendar</html>";
+    if ($m === "404") $r["code"] = 404;
+    if ($m === "err") { $r["code"] = 0; $r["body"] = ""; $r["error"] = "Connection timed out"; }
+    if ($m === "big") $r["toobig"] = true;
+    if ($m === "redir") { $r["code"] = 302; $r["body"] = ""; $r["location"] = "https://127.0.0.1/secret"; }
+    return $r;
+}
+function gm_curl_fetch_real('''
+assert 'function gm_curl_fetch(' in s
+s = s.replace('function gm_curl_fetch(', stub, 1)
+open(p, 'w', encoding='utf-8', newline='').write(s)
+EOF
+php "${PHPOPTS[@]}" -S 127.0.0.1:$((PORT+3)) -t "$WORK/ip" >/dev/null 2>&1 & PHPI=$!
+sleep 2
+I=http://127.0.0.1:$((PORT+3)); IU='https://93.184.216.34/a.ics'
+ipx() { curl -s -D "$WORK/ip.hdr" -w ' HTTP%{http_code}' "$I/ical-proxy.php?url=$IU&mode=$1"; }
+check 'ical-proxy: a good feed is echoed' 'BEGIN:VCALENDAR' "$(ipx ok)"
+check '  ...as 200' 'HTTP200' "$(ipx ok)"
+check '  ...with the calendar content type' 'text/calendar' "$(cat "$WORK/ip.hdr")"
+check '  ...and no-store' 'no-store' "$(cat "$WORK/ip.hdr")"
+check 'ical-proxy: a page that is not a calendar is 422' 'HTTP422' "$(ipx html)"
+check 'ical-proxy: a 404 from the feed is 502' 'HTTP502' "$(ipx 404)"
+check 'ical-proxy: a transport error is 502 and says why' 'Connection timed out' "$(ipx err)"
+check 'ical-proxy: a feed over the size cap is 502' 'larger than 5 MB' "$(ipx big)"
+check 'ical-proxy: a redirect to loopback is 400' 'HTTP400' "$(ipx redir)"
+check 'ical-proxy: a URL with a login is 400' 'HTTP400' "$(curl -s -w ' HTTP%{http_code}' "$I/ical-proxy.php?url=https://user:pw@93.184.216.34/a.ics&mode=ok")"
+check 'ical-proxy: a URL with a space in the host is 400' 'HTTP400' "$(curl -s -w ' HTTP%{http_code}' "$I/ical-proxy.php?url=https://bad%20host/a.ics&mode=ok")"
+check 'ical-proxy: an explicit port is accepted' 'HTTP200' "$(curl -s -w ' HTTP%{http_code}' "$I/ical-proxy.php?url=https://93.184.216.34:8443/a.ics&mode=ok")"
+check 'ical-proxy: an IPv6 literal is accepted' 'HTTP200' "$(curl -s -g -w ' HTTP%{http_code}' "$I/ical-proxy.php?url=https://[2606:4700:4700::1111]/a.ics&mode=ok")"
+kill $PHPI 2>/dev/null
 
 # Rate limit: 5 per hour per IP
 fresh

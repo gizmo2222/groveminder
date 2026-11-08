@@ -12,7 +12,7 @@ Started 2026-11-07. Repo: `F:\dev\groveminder`. The user works in Windows PowerS
 |---|---|---|---|
 | 1 | Map | done | `overhaul/phase-1` |
 | 2 | Bug hunt | done | `overhaul/phase-2` |
-| 3 | Tests | todo | |
+| 3 | Tests | done | `overhaul/phase-3` |
 | 4 | Security | todo | |
 | 5 | Clean-up | todo | |
 | 6 | UI | todo | |
@@ -75,10 +75,23 @@ Started 2026-11-07. Repo: `F:\dev\groveminder`. The user works in Windows PowerS
   is what the pages send. The CLAUDE.md line ranges for the pages and PHP have drifted (both pages
   grew by about 60-100 lines); phase 9 refreshes them, search by symbol until then.
 
+### Phase 3: Tests (done, 2026-11-07)
+
+- Picked node:test + jsdom running both pages in demo mode (`tests/pages`, `npm run test:pages`).
+  Page functions reached by a test went from 79 to 228 of 230 counted. Every page fix from phase 2 and the empty-string
+  rules case now has a test. Suite at the commit: PHP 196/0, CSP current, rules 58/58, pages 285 (4 todo).
+- Choices made without asking: one worker per module with the GM_ROOT scratch copy so mutations never
+  touch the checkout, and a mutation runner (`tests/mutate.mjs`, 113 entries, all killed). Eight
+  bugs the tests turned up were logged in the findings file, not fixed, four of them as `todo` tests.
+- For phase 4: `npm audit` in `tests` shows 5 high in `@grpc/grpc-js` via firebase (dev only).
+  Also see the invalid UTF-8 strings in `cal-push.php` (lines 198, 208, 306), the dead 502 branch in
+  `ical-proxy.php`, and the favicon null-context throw in `site-core.js`.
+
 ## Open notes for later phases
 
 - Inline scripts in both pages are hash-listed in a CSP `<meta>`; any edit to them must be followed
   by `node tools/csp-hashes.mjs`, and `npm run test:csp` in `tests` checks it.
 - Do not touch `.github/workflows/deploy.yml`, `theme-template/deploy.yml`, `tools/deploy.sh` or
   the GitHub secrets as part of a phase; log deploy findings instead.
-- `tests/package-lock.json` shows as modified under some line-ending settings; it is noise, discard it.
+- `tests/package-lock.json` changed for real in phase 3 (jsdom added for the page tests); after that,
+  a lockfile diff with no `package.json` change is line-ending noise and can be discarded.

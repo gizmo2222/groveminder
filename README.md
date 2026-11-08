@@ -446,3 +446,23 @@ node tools/csp-hashes.mjs
 ```powershell
 Set-Location tests; npm run test:csp; Set-Location ..
 ```
+
+The page tests load `index.html` and `admin.html` in jsdom (demo mode, so no Firebase and no network) and drive them the way a visitor or the operator would. They need only Node:
+
+```powershell
+Set-Location tests; npm run test:pages; Set-Location ..
+```
+
+To see which page functions no test reaches:
+
+```powershell
+Set-Location tests; npm run coverage:pages; Set-Location ..
+```
+
+`tests/mutations.json` lists small breakages of the code, each of which some test must catch. `npm run test:mutations` applies them one at a time (page ones to a scratch copy, rules and PHP ones in place, always restored) and fails if a test suite still passes. It takes a while, and it needs everything the other suites need:
+
+```powershell
+Set-Location tests; npm run test:mutations; Set-Location ..
+```
+
+If port 8099 or 2525 is taken on your machine, set `$env:PHP_TEST_PORT` and `$env:SMTP_PORT` before the PHP checks.

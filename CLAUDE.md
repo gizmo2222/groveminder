@@ -36,13 +36,20 @@ Preview a theme repo laid over the product, or this folder's own `site-config.js
 
 PHP is never run in the preview, so emails and calendar sync do not work there.
 
-### Tests (all three pass on `master`, 2026-11-07)
+### Tests (all four pass on `overhaul/phase-3`, 2026-11-07)
 
 | Suite | Command (repo root) | Needs | Covers |
 |---|---|---|---|
-| PHP checks (88) | `bash tests/php/run.sh` | PHP, Python, curl, Git Bash | All four endpoints under `php -S`, Firestore pointed at a closed port, mail to a local SMTP sink |
+| PHP checks (196) | `bash tests/php/run.sh` | PHP, Python, curl, Git Bash | All four endpoints under `php -S`, Firestore pointed at a closed port, mail to a local SMTP sink |
 | CSP hashes | `Set-Location tests; npm run test:csp; Set-Location ..` | Node | The sha256 hash list in each page's CSP `<meta>` matches its inline `<script>` blocks |
-| Firestore rules (36) | `Set-Location tests; npm run test:rules; Set-Location ..` | Node, Firebase CLI, a JDK | Every rule in `firestore.rules` under the emulator, a pass and a fail case each |
+| Firestore rules (58) | `Set-Location tests; npm run test:rules; Set-Location ..` | Node, Firebase CLI, a JDK | Every rule in `firestore.rules` under the emulator, a pass and a fail case each, plus empty-string and wrong-type optional fields |
+| Pages (285, 4 todo) | `Set-Location tests; npm run test:pages; Set-Location ..` | Node | `index.html` and `admin.html` in jsdom, demo mode, no network; `todo` tests mark known bugs not yet fixed |
+
+Page function coverage: `npm run coverage:pages` in `tests` (lists functions no test reaches).
+Mutation check: `npm run test:mutations` in `tests` applies each entry of `tests/mutations.json`
+(page ones to a scratch copy, rules and PHP ones in place and restored) and fails if a suite still
+passes. It needs everything the suites need and takes a long time; `MUT_JOBS` sets the parallel page
+runs. If port 8099 or 2525 is busy, set `$env:PHP_TEST_PORT` / `$env:SMTP_PORT` before `run.sh`.
 
 Before the rules tests, once per shell (`npm install` in `tests` the first time):
 
@@ -184,14 +191,19 @@ exists), `bookings` and `testimonials` collections, `admins/{uid}` allow-list.
 | File | Lines | What is there |
 |---|---|---|
 | `tests/php/run.sh` | 1-36 | Scratch copy of the site under two `php -S` servers (one with the admin check stubbed), SMTP sink, `check`/`refute`/`post`/`jwt` helpers |
-| | 38-83 | Method, size, token and `ical-proxy` checks; `calendar_unit.php` run at 66; server calendar file end to end at 70 |
-| | 84-245 | Mailer: bot checks, visitor-copy content, quotas, `mailDomain`, private rate-limit folder, header injection, 5/h limit |
-| `tests/php/calendar_unit.php` | 1-133 | Loads helpers out of the PHP files by name; address checks, redirect hops, size cap, CalDAV hosts, secrets file |
+| | 38-87 | Method, size, token and `ical-proxy` checks; `calendar_unit.php` run at 66; server calendar file end to end at 70 |
+| | 88-284 | Mailer: bot checks, visitor-copy content, quotas, `mailDomain`, private rate-limit folder, header injection |
+| | 285-481 | Coverage pass: CalDAV/Google push and discovery branches, mailer recipients and Reply-To, operator forms, 5/h limit at 475 |
+| `tests/php/calendar_unit.php` | 1-383 | Loads helpers out of the PHP files by name; address checks 32, redirect hops 48, size cap 91, CalDAV hosts 100, then secrets file, iCal text and the other helpers |
 | `tests/php/ratelimit_file.php` | 1-15 | CLI helper to find and exercise a rate-limit bucket |
 | `tests/php/smtp_sink.py`, `mail_to.py` | | Local SMTP sink and a reader for its log |
 | `tests/rules.test.js` | 15-58 | Emulator setup, `anon`/`user`/`admin` contexts, fixtures |
-| | 61-180 | 36 tests grouped by collection (admins, config, private, testimonials, bookings, catch-all) |
-| `tests/package.json` | 1-14 | `test:rules`, `test:csp` scripts; dev dependencies only |
+| | 60-304 | 58 tests grouped by collection (admins, config, private, testimonials, bookings, catch-all); optional fields as empty strings and wrong types 182; remaining access branches 275 |
+| `tests/pages/harness.mjs` | 1-170 | `loadPage(page, {now, config, storage, seed, beforeApp, fetch})` in jsdom, fixed clock, CDN scripts stubbed; `fill`, `click`, `demoData`; `GM_ROOT` points it at another copy of the product |
+| `tests/pages/*.test.mjs` | | `smoke`, `index-calendar` (a1, a2, a5), `index-forms` (a3, a4, a6, g6), `admin-config` (b1-b7), `admin-bookings` (c2, c5, c8, g3), `admin-calendar` (c3, c4, c6, c7, c9), `admin-content`, `demo-core` (f1, f4, `site-core.js`) |
+| `tests/pages/coverage.mjs` | 1-84 | V8 function coverage of the page scripts, inline blocks included |
+| `tests/mutate.mjs` | 1-111 | Mutation runner for `tests/mutations.json` (`{file, find, replace, run, why}`) |
+| `tests/package.json` | 1-18 | `test:rules`, `test:csp`, `test:pages`, `coverage:pages`, `test:mutations`; dev dependencies only |
 | `tools/csp-hashes.mjs` | 1-40 | Rewrites or checks the CSP hash lists (CRLF normalised) |
 | `tools/preview.ps1` | 1-66 | Local preview builder and server |
 | `tools/deploy.sh` | 1-119 | SFTP upload used by both deploy workflows; env-driven, pinned host key |

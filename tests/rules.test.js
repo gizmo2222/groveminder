@@ -178,3 +178,127 @@ test('catch-all: unknown collections are closed, even to an admin', async () => 
 });
 test('catch-all: a known collection still works for an admin (control)', () =>
   assertSucceeds(getDoc(doc(admin(), 'config/settings'))));
+
+// ── optional fields: empty strings and wrong types ──
+test('testimonials: an empty role is accepted', () =>
+  assertSucceeds(addTestimonial(testimonial({ role: '' }))));
+test('testimonials: a role at the size limit is accepted', () =>
+  assertSucceeds(addTestimonial(testimonial({ role: 'x'.repeat(100) }))));
+test('testimonials: role of the wrong type is rejected', async () => {
+  await assertFails(addTestimonial(testimonial({ role: 5 })));
+  await assertFails(addTestimonial(testimonial({ role: null })));
+  await assertFails(addTestimonial(testimonial({ role: ['a'] })));
+  await assertFails(addTestimonial(testimonial({ role: { a: 'b' } })));
+  await assertFails(addTestimonial(testimonial({ role: true })));
+});
+test('bookings: empty optional fields are accepted', async () => {
+  await assertSucceeds(addBooking(booking({ phone: '' })));
+  await assertSucceeds(addBooking(booking({ time: '' })));
+  await assertSucceeds(addBooking(booking({ notes: '' })));
+  await assertSucceeds(addBooking(booking({ phone: '', time: '', notes: '' })));
+});
+test('bookings: optional fields at the size limit are accepted', async () => {
+  await assertSucceeds(addBooking(booking({ phone: '1'.repeat(40) })));
+  await assertSucceeds(addBooking(booking({ time: 'x'.repeat(20) })));
+  await assertSucceeds(addBooking(booking({ notes: 'x'.repeat(2000) })));
+});
+test('bookings: phone of the wrong type is rejected', async () => {
+  await assertFails(addBooking(booking({ phone: 123456 })));
+  await assertFails(addBooking(booking({ phone: null })));
+  await assertFails(addBooking(booking({ phone: ['0123'] })));
+});
+test('bookings: time of the wrong type is rejected', async () => {
+  await assertFails(addBooking(booking({ time: 9 })));
+  await assertFails(addBooking(booking({ time: null })));
+  await assertFails(addBooking(booking({ time: ['9am'] })));
+});
+test('bookings: notes of the wrong type is rejected', async () => {
+  await assertFails(addBooking(booking({ notes: 42 })));
+  await assertFails(addBooking(booking({ notes: null })));
+  await assertFails(addBooking(booking({ notes: ['a'] })));
+});
+test('bookings: required fields may not be empty or the wrong type', async () => {
+  await assertFails(addBooking(booking({ name: '' })));
+  await assertFails(addBooking(booking({ name: 7 })));
+  await assertFails(addBooking(booking({ email: '' })));
+  await assertFails(addBooking(booking({ email: 7 })));
+  await assertFails(addBooking(booking({ email: null })));
+  await assertFails(addBooking(booking({ service: '' })));
+  await assertFails(addBooking(booking({ service: 7 })));
+  await assertFails(addBooking(booking({ service: ['a'] })));
+  await assertFails(addBooking(booking({ date: '' })));
+  await assertFails(addBooking(booking({ date: null })));
+  await assertFails(addBooking(booking({ date: '2026-12-01x' })));
+  await assertFails(addBooking(booking({ date: 'x2026-12-01' })));
+  await assertFails(addBooking(booking({ date: '2026-1-01' })));
+  await assertFails(addBooking(booking({ status: null })));
+  await assertFails(addBooking(booking({ status: 'Pending' })));
+  await assertFails(addBooking(booking({ status: '' })));
+});
+test('bookings: required fields missing one at a time', async () => {
+  for (const k of ['name', 'service', 'date', 'status', 'createdAt'])
+    await assertFails(addBooking(without(booking(), k)));
+});
+test('bookings: limits are inclusive', async () => {
+  await assertSucceeds(addBooking(booking({ name: 'x'.repeat(100) })));
+  await assertSucceeds(addBooking(booking({ service: 'x'.repeat(100) })));
+  await assertSucceeds(addBooking(booking({ email: 'a@b.' + 'c'.repeat(196) })));
+});
+test('bookings: email shapes', async () => {
+  await assertFails(addBooking(booking({ email: '@b.c' })));
+  await assertFails(addBooking(booking({ email: 'a@@b.c' })));
+  await assertFails(addBooking(booking({ email: 'a@bc' })));
+  await assertSucceeds(addBooking(booking({ email: 'a.b+c@d.e.f' })));
+});
+test('testimonials: required fields wrong type or empty', async () => {
+  await assertFails(addTestimonial(testimonial({ name: 7 })));
+  await assertFails(addTestimonial(testimonial({ name: null })));
+  await assertFails(addTestimonial(testimonial({ quote: '' })));
+  await assertFails(addTestimonial(testimonial({ quote: 7 })));
+  await assertFails(addTestimonial(testimonial({ stars: '5' })));
+  await assertFails(addTestimonial(testimonial({ stars: null })));
+  await assertFails(addTestimonial(testimonial({ stars: -1 })));
+  await assertFails(addTestimonial(testimonial({ approved: null })));
+  await assertFails(addTestimonial(testimonial({ approved: 'false' })));
+  await assertFails(addTestimonial(testimonial({ createdAt: null })));
+});
+test('testimonials: missing required fields one at a time', async () => {
+  for (const k of ['name', 'stars', 'approved', 'createdAt'])
+    await assertFails(addTestimonial(without(testimonial(), k)));
+});
+test('testimonials: stars 1 and 5 and name at the limit are accepted', async () => {
+  await assertSucceeds(addTestimonial(testimonial({ stars: 1 })));
+  await assertSucceeds(addTestimonial(testimonial({ stars: 5 })));
+  await assertSucceeds(addTestimonial(testimonial({ name: 'x'.repeat(100) })));
+});
+
+// ── remaining access branches ──
+test('admins: an anonymous visitor cannot read an entry', () =>
+  assertFails(getDoc(doc(anon(), 'admins/boss'))));
+test('config: icalUrl is refused on update and on another doc id', async () => {
+  await assertFails(updateDoc(doc(admin(), 'config/settings'), { icalUrl: 'https://example.test/s.ics' }));
+  await assertFails(setDoc(doc(admin(), 'config/other'), { icalUrl: 'x' }));
+  await assertSucceeds(setDoc(doc(admin(), 'config/other'), { siteName: 'x' }));
+  await assertSucceeds(updateDoc(doc(admin(), 'config/settings'), { siteName: 'Y' }));
+});
+test('config: delete is admin only', async () => {
+  await assertFails(deleteDoc(doc(anon(), 'config/settings')));
+  await assertFails(deleteDoc(doc(user(), 'config/settings')));
+  await assertSucceeds(deleteDoc(doc(admin(), 'config/settings')));
+});
+test('private: anonymous writes and non-admin deletes fail, admin deletes', async () => {
+  await assertFails(setDoc(doc(anon(), 'private/rates'), { a: 1 }));
+  await assertFails(deleteDoc(doc(user(), 'private/calendar')));
+  await assertSucceeds(deleteDoc(doc(admin(), 'private/calendar')));
+});
+test('testimonials: a signed-in non-admin cannot read, and anonymous cannot delete', async () => {
+  await assertFails(getDoc(doc(user(), 'testimonials/t1')));
+  await assertFails(deleteDoc(doc(anon(), 'testimonials/t1')));
+});
+test('bookings and testimonials: a signed-in non-admin can create but not read back', async () => {
+  await assertSucceeds(addDoc(collection(user(), 'bookings'), booking()));
+  await assertSucceeds(addDoc(collection(user(), 'testimonials'), testimonial()));
+  await assertFails(getDoc(doc(user(), 'bookings/b1')));
+});
+test('bookings: a visitor cannot overwrite an existing booking', () =>
+  assertFails(setDoc(doc(anon(), 'bookings/b1'), booking({ status: 'confirmed' }))));
