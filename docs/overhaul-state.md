@@ -16,7 +16,7 @@ Started 2026-11-07. Repo: `F:\dev\groveminder`. The user works in Windows PowerS
 | 4 | Security | done | `overhaul/phase-4` |
 | 5 | Clean-up | done | `overhaul/phase-5` |
 | 6 | UI | done | `overhaul/phase-6` |
-| 7 | Simulation or game balance | todo | |
+| 7 | Simulation or game balance | skipped | not applicable (phase 1: no simulation or game) |
 | 8 | Research | todo | |
 | 9 | Wrap-up | todo | |
 | 10 | Land | todo | |
