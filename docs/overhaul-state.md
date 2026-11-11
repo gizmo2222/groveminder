@@ -19,7 +19,7 @@ Started 2026-11-07. Repo: `F:\dev\groveminder`. The user works in Windows PowerS
 | 7 | Simulation or game balance | skipped | not applicable (phase 1: no simulation or game) |
 | 8 | Research | done | `overhaul/phase-8` |
 | 9 | Wrap-up | done | `overhaul/phase-9` |
-| 10 | Land | todo | |
+| 10 | Land | done | merged into `master` (`d467390`), tag `v1.3.0`; phase branches deleted |
 
 ## Applicability (decided in phase 1)
 
@@ -126,6 +126,57 @@ Started 2026-11-07. Repo: `F:\dev\groveminder`. The user works in Windows PowerS
 - Refreshed every CLAUDE.md doc map range against the code and fixed the drift (helpers added/removed, LF not CRLF, 3 todo, new tokens and utility classes, settings tab order, new docs); tokens copied into `.impeccable.md` (still identical); wrote `docs/overhaul-summary.md` (per phase, what was left, top ten next). Suite on `overhaul/phase-9`: PHP 218/0 (unit 223), CSP current, rules 58/58, pages 286 (283 pass, 3 todo).
 - Choices made without asking: no Workflow (doc-only work, small enough to do directly); `known()` is still in `calendar_unit.php:200` despite the phase 5 note, logged in the summary rather than removed in a docs phase; PHP suite run with `PHP_TEST_PORT=8110`.
 - For phase 10: no code changed in phase 9; repo-1 (SHA pin in `theme-template/deploy.yml:35`) and the M3/L11 live settings are the first items in the summary's top-ten list and need the user's decision.
+
+### Phase 10: Land (done, 2026-11-11)
+
+- User's decisions: fix the three todo bugs now; leave every other item for the backlog; push, deploy and tag
+  `v1.3.0`; delete the phase branches. Fixed a6 (`CONTACT_EMAIL` guard in `index.html` `applyConfig()`), g6
+  (`data-date` on `#b-date` so `validateForm()` checks the format when the browser falls back to text) and the
+  admin `DEFAULTS` aliasing (deep copy in `loadConfig()`) in `6d025b2`, with 3 new mutation entries (133, all killed).
+- Suite on `overhaul/phase-9` at `6d025b2`: PHP 218/0 (unit 223), CSP current, rules 58/58, pages 286 (286 pass, 0 todo).
+  Merged into `master` with `--no-ff` as `d467390` (same tree, so the suite was not re-run). Pushed `master` and tag
+  `v1.3.0` (annotated, on `d467390`); deploy run 43110486996 succeeded.
+- Smoke check of metacrystal.com/groveminder: all static files 200, `mailer.php`/`hp-lib.php` 404 as demo mode
+  intends, the live `index.html` has the phase 10 changes, and both pages render in demo mode in Chrome with no console or CSP errors.
+- Choices made without asking: the three fixes were done directly, not through a workflow or workers, because
+  they were three small edits with tests already written. No worktrees or worker branches existed to clean up.
+
+## Deferred
+
+Chosen by the user on 2026-11-11 to leave for later (pick up with `/backlog`). IDs refer to
+`docs/overhaul-findings.md`; research items to `docs/research.md`.
+
+- **repo-1, pin the theme template to a SHA.** `theme-template/deploy.yml:35` pins the product with
+  `ref: v1.0.0`, a movable tag; the README says to pin a commit SHA. Change it to `v1.3.0`'s commit
+  (`d4673904cc69af5ddde0a93adfd8825aaa78c88c`). It is a deploy file, so it needs the user's yes.
+- **Upgrade holly-poppins to v1.3.0.** Separate repo, still pinned at `b8fb94f` (v1.2.0). Bump its pin
+  to the full SHA of `v1.3.0` and let its deploy run. The README has upgrade notes for v1.1.0 and v1.2.0 but
+  none for v1.3.0 yet; add one (no config changes are needed, only the new pin).
+- **M3 and L11, live settings.** Enforce App Check per site (M3) and restrict the web API key to the site's
+  domains (L11) in the Firebase / Google Cloud console, for the demo and each real site; add both steps
+  to the README setup list. See `docs/security-review-2026-11-06.md`.
+- **tooling-9, `tools/csp-hashes.mjs --check` passes silently** if the CSP `<meta>` stops matching its
+  pattern. Make it fail loudly and add a test; a silent pass would ship a page that blocks its own scripts.
+- **`known()` unused** in `tests/php/calendar_unit.php:200`; the phase 5 note said it was removed, but it is still there. Delete it.
+- **ui-11:** the admin tab bar scrolls sideways at 360 px (Testimonials and FAQ start off screen); a two-row
+  or `<select>` layout is a design choice.
+- **ui-12, "Delete as spam"** on booking cards: a new feature that deletes data; needs a design and a confirm step.
+- **admin-14/15:** `.limit()` on the admin testimonials and bookings queries would cap memory but hide records
+  unless paging is added; needs a UI decision.
+- **ui-13:** the FAQ arrow glyph in `index.html` is about 2.7:1 contrast; decorative only.
+- **Clean-ups held back as risky or tied to mutation entries:** admin-12 (`resetLoginBtn()` helper; retarget
+  mutation b2), php-11 (`$lock` flag in `hp_data_dir()`; retarget its mutation), index-11 (`DEFAULTS` scalars),
+  index-12/13 (merge qa/rates submit handlers; unify the two clocks in the bot check with PHP `elapsed`),
+  shared-1..7 and 9..13 (duplicated helpers across pages, `site-core.js` and `demo-firebase.js`, demo UTC
+  seed dates, rules repetition), php-6..10 (duplicated URL checks, IP helpers in `cal-push.php`, curl and
+  JSON setup), tooling-3/4/8/10 (`mutate.mjs` restores only on SIGINT and on Windows kills only the `npm`
+  wrapper; repeated storage prefix; duplicated inline-script regex). Details per ID in the findings file.
+- **Residual security notes** (summary, "What was left"): who receives the email calendar push, CalDAV on
+  shared hosts, and signal handlers in `mutate.mjs` (same as tooling-3).
+- **c5, c9, e1:** fixed only in a minimal form in phase 2; fuller versions are described in the findings file.
+- **Features 5-10 of the summary's top ten:** one-click confirm/decline with signed links, day-before reminder
+  (needs a scheduler, shared with scheduled iCal import), Google review request, cancellation/deposit note
+  and payment link per service, JSON-LD `LocalBusiness` markup, and a guided `tools/setup.ps1`.
 
 ## Open notes for later phases
 
