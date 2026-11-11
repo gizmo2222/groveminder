@@ -59,16 +59,15 @@ const THEMES = {
 // ── Apply theme ────────────────────────────────────────────────────────────
 // Sets the six theme variables on <html>. `overrides` defaults to the `colors`
 // block in site-config.js, so those survive a theme saved in the admin panel.
+const THEME_VARS = {
+    primary: '--primary', primaryLight: '--primary-light', primaryDark: '--primary-dark',
+    accent: '--accent', accentLight: '--accent-light', bg: '--bg'
+};
 function applyTheme(themeKey, overrides) {
     const theme = THEMES[themeKey] || THEMES[SITE_CONFIG.theme] || THEMES.grove;
     const merged = { ...theme, ...(overrides || SITE_CONFIG.colors || {}) };
     const s = document.documentElement.style;
-    s.setProperty('--primary',       merged.primary);
-    s.setProperty('--primary-light', merged.primaryLight);
-    s.setProperty('--primary-dark',  merged.primaryDark);
-    s.setProperty('--accent',        merged.accent);
-    s.setProperty('--accent-light',  merged.accentLight);
-    s.setProperty('--bg',            merged.bg);
+    for (const [k, v] of Object.entries(THEME_VARS)) s.setProperty(v, merged[k]);
     return merged;
 }
 
@@ -90,6 +89,7 @@ document.title = SITE_CONFIG.siteName || '';
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = size;
     const ctx = canvas.getContext('2d');
+    if (!ctx) return; // no 2d canvas (locked-down browser): keep the default icon
     ctx.fillStyle = SITE_COLORS.primary;
     ctx.fillRect(0, 0, size, size);
     ctx.font = '44px serif';

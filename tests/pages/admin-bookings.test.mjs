@@ -1,0 +1,465 @@
+// admin.html bookings, outbound calls (cal-push.php, mailer.php) and calendar-push settings.
+process.env.TZ = 'America/Chicago';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { toastText, loadPage, fill, click, demoData } from './harness.mjs';
+
+const NOW = '2026-03-15T10:00:00';
+
+// Record every call to the PHP endpoints. `state.reply(url, body)` may return a body object,
+// throw, or return undefined to let demo-firebase answer.
+function netHook(state) {
+    return win => {
+        const prev = win.fetch;
+        win.fetch = async (url, init) => {
+            if (!/(cal-push|mailer)\.php/.test(String(url))) return prev(url, init);
+            const body = JSON.parse(init.body);
+            state.calls.push({ url: String(url), body, headers: init.headers });
+            const r = state.reply ? state.reply(String(url), body) : undefined;
+            if (r === undefined) return prev(url, init);
+            return new win.Response(JSON.stringify(r), { status: 200 });
+        };
+    };
+}
+const mk = (over = {}) => ({ calls: [], ...over });
+const open = async (opts = {}, state = mk()) => {
+    const page = await loadPage('admin.html', { now: NOW, beforeApp: netHook(state), ...opts });
+    await page.settle(20);
+    return { page, state };
+};
+const cal = state => state.calls.filter(c => c.url.includes('cal-push'));
+const mail = state => state.calls.filter(c => c.url.includes('mailer'));
+const B = (id, extra = {}) => ({
+    name: 'Ann', email: 'ann@example.com', phone: '555', service: 'Pruning',
+    date: '2026-04-02', time: '9:00', notes: 'gate code', status: 'pending', createdAt: 1000, ...extra,
+});
+// Make doc.update on `bookings` fail.
+const failUpdates = page => page.eval(`(() => { const o = db.collection.bind(db); db.collection = n => { const c = o(n);
+    if (n === 'bookings') { const d = c.doc; c.doc = id => { const r = d(id); r.update = async () => { throw new Error('nope'); }; return r; }; }
+    return c; }; })()`);
+const col = (page, id) => demoData(page, 'bookings')[id];
+const withEmailCal = bookings => ({ seed: { bookings, private: { calendar: { method: 'email', email: 'me@x.com' } } } });
+
+test('escHtml escapes the five characters and tolerates null', async () => {
+    const { page } = await open();
+    const e = page.window.escHtml;
+    assert.equal(e(`<a href="x" b='y'>&`), '&lt;a href=&quot;x&quot; b=&#39;y&#39;&gt;&amp;');
+    assert.equal(e(null), '');
+    assert.equal(e(undefined), '');
+    assert.equal(e(5), '5');
+    page.close();
+});
+
+test('authHeaders sends the token, or nothing when signed out', async () => {
+    const { page } = await open();
+    assert.deepEqual(JSON.parse(JSON.stringify(await page.window.authHeaders())), { 'X-Firebase-Token': 'demo' });
+    page.eval('auth.currentUser = null');
+    assert.deepEqual(JSON.parse(JSON.stringify(await page.window.authHeaders())), {});
+    page.close();
+});
+
+test('loadBookings splits by status, newest first, and escapes visitor text', async () => {
+    const seed = { bookings: {
+        p1: B('p1', { createdAt: 10, name: 'Old <b>Pend</b>' }),
+        p2: B('p2', { createdAt: 30, name: 'New Pend' }),
+        c1: B('c1', { status: 'confirmed', createdAt: 20, name: 'Conf' }),
+        d1: B('d1', { status: 'declined', createdAt: 5, name: 'Decl' }),
+        odd: B('odd', { status: 'weird', createdAt: 1, name: 'Odd' }),
+    } };
+    const { page } = await open({ seed });
+    await page.window.loadBookings();
+    const names = id => page.$$(`#bookings-${id} .booking-client strong`).map(e => e.textContent);
+    assert.deepEqual(names('pending'), ['New Pend', 'Old <b>Pend</b>', 'Odd']);
+    assert.deepEqual(names('confirmed'), ['Conf']);
+    assert.deepEqual(names('declined'), ['Decl']);
+    assert.equal(page.$('#bookings-pending b'), null, 'visitor html is text, not markup');
+    page.close();
+});
+
+test('c8: a pending request older than the 100 newest still shows, once', async () => {
+    const bookings = { oldPending: B('oldPending', { createdAt: 1, name: 'Ancient Pending' }) };
+    for (let i = 0; i < 105; i++) bookings['c' + i] = B('c' + i, { status: 'confirmed', createdAt: 1000 + i, name: 'C' + i });
+    bookings.recent = B('recent', { createdAt: 5000, name: 'Recent Pending' });
+    const { page } = await open({ seed: { bookings } });
+    await page.window.loadBookings();
+    const pend = page.$$('#bookings-pending .booking-client strong').map(e => e.textContent);
+    assert.deepEqual(pend, ['Recent Pending', 'Ancient Pending'], 'recent pending is not duplicated');
+    assert.equal(page.$$('#bookings-confirmed .booking-card').length, 99, 'the 100 newest rows hold 99 confirmed plus the recent pending');
+    page.close();
+});
+
+test('loadBookings reports a failed load, escaped, in all three lists', async () => {
+    const { page } = await open({ seed: { bookings: { a: B('a') } } });
+    page.eval(`(() => { const o = db.collection.bind(db); db.collection = n => { const c = o(n);
+        if (n === 'bookings') { c.orderBy = () => ({ limit: () => ({ get: async () => { throw new Error('boom <i>x</i>'); } }) }); }
+        return c; }; })()`);
+    await page.window.loadBookings();
+    for (const id of ['pending', 'confirmed', 'declined']) {
+        const el = page.$('#bookings-' + id);
+        assert.match(el.textContent, /Failed to load: boom <i>x<\/i>/);
+        assert.equal(el.querySelector('i'), null);
+    }
+    page.close();
+});
+
+test('loadBookings sorts rows whose createdAt is a Firestore timestamp', async () => {
+    const { page } = await open();
+    page.eval(`(() => { const o = db.collection.bind(db); const ts = ms => ({ toMillis: () => ms });
+        const snap = rows => ({ forEach: fn => rows.forEach(([id, d]) => fn({ id, data: () => d })) });
+        db.collection = n => { const c = o(n);
+            if (n === 'bookings') { c.orderBy = () => ({ limit: () => ({ get: async () => snap([['x', { name: 'Early', status: 'pending', createdAt: ts(5) }], ['y', { name: 'Late', status: 'pending', createdAt: ts(50) }]]) }) });
+                c.where = () => ({ get: async () => snap([]) }); }
+            return c; }; })()`);
+    await page.window.loadBookings();
+    assert.deepEqual(page.$$('#bookings-pending strong').map(e => e.textContent), ['Late', 'Early']);
+    page.close();
+});
+
+test('renderBookingList: empty list, and buttons per list type', async () => {
+    const { page } = await open();
+    const c = page.document.createElement('div');
+    page.window.renderBookingList(c, [], 'pending');
+    assert.equal(c.textContent, 'None.');
+    page.window.renderBookingList(c, [B('z', { phone: '', notes: '', time: '' })], 'pending');
+    assert.ok(c.querySelector('.bk-confirm') && c.querySelector('.bk-decline'));
+    assert.equal(c.querySelector('.booking-when').textContent, '2026-04-02', 'no " at " without a time');
+    assert.equal(c.querySelector('.booking-notes'), null);
+    assert.ok(!c.textContent.includes('📞'));
+    page.window.renderBookingList(c, [B('z')], 'confirmed');
+    assert.equal(c.querySelector('.bk-confirm'), null);
+    assert.ok(c.querySelector('.bk-decline'));
+    assert.match(c.querySelector('.booking-badge').className, /confirmed/);
+    assert.equal(c.querySelector('.booking-when').textContent, '2026-04-02 at 9:00');
+    page.window.renderBookingList(c, [B('z')], 'declined');
+    assert.equal(c.querySelector('.bk-confirm'), null);
+    assert.equal(c.querySelector('.bk-decline'), null);
+    assert.match(c.querySelector('.booking-badge').className, /declined/);
+    page.close();
+});
+
+test('confirm with no calendar method: status saved, mail sent, nothing pushed', async () => {
+    const { page, state } = await open({ seed: { bookings: { p1: B('p1') } } });
+    await page.window.loadBookings();
+    click(page, '#bookings-pending .bk-confirm');
+    await page.settle(20);
+    assert.equal(col(page, 'p1').status, 'confirmed');
+    assert.ok(!('calPushed' in col(page, 'p1')), 'nothing attempted, nothing recorded');
+    assert.equal(cal(state).length, 0);
+    assert.equal(mail(state).length, 1);
+    assert.equal(mail(state)[0].body.form, 'booking_confirmed');
+    assert.deepEqual(mail(state)[0].body.vars, { name: 'Ann', email: 'ann@example.com', phone: '555', service: 'Pruning', date: '2026-04-02', time: '9:00', notes: 'gate code' });
+    assert.equal(mail(state)[0].headers['X-Firebase-Token'], 'demo');
+    assert.equal(page.$$('#bookings-confirmed .booking-card').length, 1, 'list reloaded');
+    page.close();
+});
+
+test('confirm without a visitor email sends no mail', async () => {
+    const { page, state } = await open({ seed: { bookings: { p1: B('p1', { email: '' }) } } });
+    await page.window.loadBookings();
+    click(page, '#bookings-pending .bk-confirm');
+    await page.settle(20);
+    assert.equal(col(page, 'p1').status, 'confirmed');
+    assert.equal(mail(state).length, 0);
+    page.close();
+});
+
+test('c5: a successful push is recorded as calPushed true', async () => {
+    const state = mk({ reply: url => url.includes('cal-push') ? { ok: true } : undefined });
+    const { page } = await open(withEmailCal({ p1: B('p1') }), state);
+    await page.window.loadBookings();
+    click(page, '#bookings-pending .bk-confirm');
+    await page.settle(20);
+    assert.strictEqual(col(page, 'p1').calPushed, true);
+    assert.equal(cal(state).length, 1);
+    assert.equal(mail(state).length, 1);
+    page.close();
+});
+
+test('c5: a failed push is recorded as calPushed false and mail still goes out', async () => {
+    const state = mk({ reply: url => url.includes('cal-push') ? { ok: false, error: 'bad password' } : undefined });
+    const { page } = await open(withEmailCal({ p1: B('p1') }), state);
+    await page.window.confirmBooking({ id: 'p1', ...B('p1') }, null);
+    await page.settle(20);
+    assert.strictEqual(col(page, 'p1').calPushed, false);
+    assert.equal(col(page, 'p1').status, 'confirmed');
+    assert.equal(mail(state).length, 1);
+    page.close();
+});
+
+test('c5: a push the server skips leaves calPushed unset', async () => {
+    const { page, state } = await open(withEmailCal({ p1: B('p1') }));
+    await page.window.confirmBooking({ id: 'p1', ...B('p1') }, null);
+    await page.settle(20);
+    assert.equal(cal(state).length, 1, 'demo answers skipped:true');
+    assert.ok(!('calPushed' in col(page, 'p1')));
+    page.close();
+});
+
+test('c5: a mail failure toast no longer blames the contact email', async () => {
+    const state = mk({ reply: url => url.includes('mailer') ? { ok: false } : undefined });
+    const { page } = await open({}, state);
+    const ok = await page.window.sendMail('booking_confirmed', {});
+    assert.equal(ok, false);
+    assert.equal(toastText(page), 'Email delivery failed — check the server mail setup.');
+    assert.equal(page.$('#toast').className, 'show error');
+    page.close();
+});
+
+test('sendMail returns true on success and false when fetch throws', async () => {
+    const { page, state } = await open();
+    assert.equal(await page.window.sendMail('question_admin', { name: 'x' }), true);
+    assert.deepEqual(mail(state)[0].body, { form: 'question_admin', vars: { name: 'x' } });
+    state.reply = () => { throw new Error('offline'); };
+    assert.equal(await page.window.sendMail('question_admin', {}), false);
+    assert.match(toastText(page), /server mail setup/);
+    page.close();
+});
+
+test('c2: Confirm disables the card buttons at once; a double click acts once', async () => {
+    const state = mk({ reply: url => url.includes('cal-push') ? { ok: true } : undefined });
+    const { page } = await open(withEmailCal({ p1: B('p1') }), state);
+    await page.window.loadBookings();
+    const btn = page.$('#bookings-pending .bk-confirm');
+    const dec = page.$('#bookings-pending .bk-decline');
+    click(page, btn);
+    assert.equal(btn.disabled, true);
+    assert.equal(dec.disabled, true, 'Decline is locked too');
+    btn.click();   // HTMLElement.click() skips disabled buttons, like a real click
+    dec.click();
+    await page.settle(30);
+    assert.equal(cal(state).length, 1, 'one calendar push');
+    assert.equal(mail(state).length, 1, 'one email');
+    assert.equal(col(page, 'p1').status, 'confirmed');
+    page.close();
+});
+
+test('c2: Decline disables the card buttons at once; a double click mails once', async () => {
+    const { page, state } = await open({ seed: { bookings: { p1: B('p1') } } });
+    await page.window.loadBookings();
+    const btn = page.$('#bookings-pending .bk-decline');
+    const conf = page.$('#bookings-pending .bk-confirm');
+    click(page, btn);
+    assert.equal(btn.disabled, true);
+    assert.equal(conf.disabled, true);
+    btn.click();
+    conf.click();
+    await page.settle(30);
+    assert.equal(col(page, 'p1').status, 'declined');
+    assert.deepEqual(mail(state).map(m => m.body.form), ['booking_declined']);
+    assert.equal(cal(state).length, 0);
+    assert.equal(toastText(page), 'Booking declined.');
+    page.close();
+});
+
+test('a failed confirm re-enables the buttons and does nothing else', async () => {
+    const { page, state } = await open(withEmailCal({ p1: B('p1') }));
+    await page.window.loadBookings();
+    failUpdates(page);
+    const btn = page.$('#bookings-pending .bk-confirm');
+    click(page, btn);
+    await page.settle(20);
+    assert.equal(btn.disabled, false);
+    assert.equal(page.$('#bookings-pending .bk-decline').disabled, false);
+    assert.equal(toastText(page), "Couldn't confirm this booking — try again.");
+    assert.equal(col(page, 'p1').status, 'pending');
+    assert.equal(state.calls.length, 0);
+    page.close();
+});
+
+test('a failed decline re-enables the buttons and sends no mail', async () => {
+    const { page, state } = await open({ seed: { bookings: { p1: B('p1') } } });
+    await page.window.loadBookings();
+    failUpdates(page);
+    const btn = page.$('#bookings-pending .bk-decline');
+    click(page, btn);
+    await page.settle(20);
+    assert.equal(btn.disabled, false);
+    assert.equal(toastText(page), "Couldn't decline this booking — try again.");
+    assert.equal(col(page, 'p1').status, 'pending');
+    assert.equal(mail(state).length, 0);
+    page.close();
+});
+
+test('declining a booking without an email sends no mail', async () => {
+    const { page, state } = await open({ seed: { bookings: { p1: B('p1', { email: '' }) } } });
+    await page.window.declineBooking({ id: 'p1', ...B('p1', { email: '' }) }, null);
+    await page.settle(20);
+    assert.equal(col(page, 'p1').status, 'declined');
+    assert.equal(mail(state).length, 0);
+    page.close();
+});
+
+test('buildVars fills blanks for missing fields', async () => {
+    const { page } = await open();
+    assert.deepEqual(JSON.parse(JSON.stringify(page.window.buildVars({}))), { name: '', email: '', phone: '', service: '', date: '', time: '', notes: '' });
+    assert.equal(page.window.buildVars({ name: 'Z', extra: 1 }).name, 'Z');
+    assert.ok(!('extra' in page.window.buildVars({ extra: 1 })));
+    page.close();
+});
+
+test('calPush does nothing for method none', async () => {
+    const { page, state } = await open();
+    assert.strictEqual(await page.window.calPush(B('x')), null);
+    assert.equal(state.calls.length, 0);
+    page.close();
+});
+
+test('calPush email payload: recipient falls back to the contact email, timezone sent', async () => {
+    const { page, state } = await open({ seed: { config: { settings: { email: 'contact@x.com' } } } });
+    page.eval(`calConfig.method = 'email'; calConfig.email = ''`);
+    await page.window.calPush(B('x', { notes: undefined }));
+    const c = cal(state)[0];
+    assert.equal(c.body.method, 'email');
+    assert.equal(c.body.cal.email, 'contact@x.com');
+    assert.equal(c.body.booking.timezone, 'America/Chicago');
+    assert.equal(c.body.booking.notes, '');
+    assert.equal(c.body.booking.name, 'Ann');
+    assert.equal(c.headers['X-Firebase-Token'], 'demo');
+    page.eval(`calConfig.email = 'mine@x.com'`);
+    await page.window.calPush(B('x'));
+    assert.equal(cal(state)[1].body.cal.email, 'mine@x.com');
+    page.close();
+});
+
+test('calPush google payload omits empty credentials and defaults the calendar id', async () => {
+    const { page, state } = await open();
+    page.eval(`calConfig.method = 'google'; calConfig.googleJson = ''; calConfig.googleCalId = ''`);
+    await page.window.calPush(B('x'));
+    assert.deepEqual(cal(state)[0].body.cal, { googleCalId: 'primary' });
+    page.eval(`calConfig.googleJson = '{"a":1}'; calConfig.googleCalId = 'cal@g'`);
+    await page.window.calPush(B('x'));
+    assert.deepEqual(cal(state)[1].body.cal, { googleJson: '{"a":1}', googleCalId: 'cal@g' });
+    page.close();
+});
+
+test('calPush caldav payload prefers the calendar address and omits empty login', async () => {
+    const { page, state } = await open();
+    page.eval(`calConfig.method = 'caldav'; calConfig.caldavUrl = 'https://srv/'; calConfig.caldavCal = ''; calConfig.caldavUser = ''; calConfig.caldavPass = ''`);
+    await page.window.calPush(B('x'));
+    assert.deepEqual(cal(state)[0].body.cal, { caldavUrl: 'https://srv/' });
+    page.eval(`calConfig.caldavCal = 'https://srv/cal1'; calConfig.caldavUser = 'u'; calConfig.caldavPass = 'p'`);
+    await page.window.calPush(B('x'));
+    assert.deepEqual(cal(state)[1].body.cal, { caldavUrl: 'https://srv/cal1', caldavUser: 'u', caldavPass: 'p' });
+    page.close();
+});
+
+test('calPush results: added, skipped, server error, thrown error', async () => {
+    const state = mk();
+    const { page } = await open({}, state);
+    const clear = () => page.eval(`document.getElementById('toast').textContent = ''`);
+    page.eval(`calConfig.method = 'email'; calConfig.email = 'a@b.c'`);
+    state.reply = () => ({ ok: true });
+    assert.strictEqual(await page.window.calPush(B('x')), true);
+    assert.equal(toastText(page), '✓ Added to calendar.');
+    clear();
+    state.reply = () => ({ ok: true, skipped: true });
+    assert.strictEqual(await page.window.calPush(B('x')), null);
+    assert.equal(toastText(page), '');
+    state.reply = () => ({ ok: false });
+    assert.strictEqual(await page.window.calPush(B('x')), false);
+    assert.match(toastText(page), /Couldn't add to calendar/);
+    assert.equal(page.$('#toast').className, 'show error');
+    clear();
+    state.reply = () => { throw new Error('down'); };
+    assert.strictEqual(await page.window.calPush(B('x')), false);
+    assert.match(toastText(page), /Couldn't add to calendar/);
+    page.close();
+});
+
+test('loadCalConfig fills the form from private/calendar; defaults otherwise', async () => {
+    const saved = { method: 'caldav', caldavUser: 'me', caldavPass: 'pw', caldavCal: 'https://c/1', icalUrl: 'https://i/x.ics' };
+    const { page } = await open({ seed: { private: { calendar: saved } } });
+    const v = id => page.$('#' + id).value;
+    assert.equal(v('cal-method'), 'caldav');
+    assert.equal(v('cal-caldav-user'), 'me');
+    assert.equal(v('cal-caldav-pass'), 'pw');
+    assert.equal(v('cal-caldav-cal'), 'https://c/1');
+    assert.equal(v('cfg-ical'), 'https://i/x.ics');
+    assert.equal(v('cal-caldav-url'), 'https://caldav.icloud.com/', 'default fills the gap');
+    assert.equal(v('cal-google-id'), 'primary');
+    assert.equal(page.eval('calLoaded'), true);
+    const { page: p2 } = await open();
+    assert.equal(p2.$('#cal-method').value, 'none');
+    assert.equal(p2.eval('calLoaded'), true, 'a missing doc still counts as loaded');
+    page.close(); p2.close();
+});
+
+test('loadCalConfig failure warns, leaves calLoaded false, and falls back to the legacy iCal url', async () => {
+    const { page } = await open();
+    page.eval(`calLoaded = false; legacyIcalUrl = 'https://old/legacy.ics'; calConfig = { ...CAL_DEFAULTS };
+        (() => { const o = db.collection.bind(db); db.collection = n => { const c = o(n);
+        if (n === 'private') c.doc = () => ({ get: async () => { throw new Error('denied'); } }); return c; }; })()`);
+    await page.window.loadCalConfig();
+    assert.equal(page.eval('calLoaded'), false);
+    assert.equal(toastText(page), "Couldn't load your calendar settings. Reload before saving.");
+    assert.equal(page.$('#cfg-ical').value, 'https://old/legacy.ics');
+    page.close();
+});
+
+test('harvestCalUI trims fields and defaults the Google calendar id', async () => {
+    const { page } = await open();
+    fill(page, '#cal-method', 'google');
+    fill(page, '#cal-email', '  a@b.c ');
+    fill(page, '#cal-google-json', ' {"k":1}\n');
+    fill(page, '#cal-google-id', '   ');
+    fill(page, '#cal-caldav-url', ' https://u/ ');
+    fill(page, '#cal-caldav-user', ' usr ');
+    fill(page, '#cal-caldav-pass', ' pw ');
+    fill(page, '#cal-caldav-cal', ' https://c ');
+    fill(page, '#cfg-ical', ' https://i.ics ');
+    page.window.harvestCalUI();
+    assert.deepEqual(JSON.parse(page.eval('JSON.stringify(calConfig)')), {
+        method: 'google', email: 'a@b.c', googleJson: '{"k":1}', googleCalId: 'primary',
+        caldavUrl: 'https://u/', caldavUser: 'usr', caldavPass: 'pw', caldavCal: 'https://c', icalUrl: 'https://i.ics',
+    });
+    page.close();
+});
+
+test('saveCalConfig refuses before the settings loaded, then writes private/calendar', async () => {
+    const { page } = await open();
+    page.eval('calLoaded = false');
+    await assert.rejects(() => page.window.saveCalConfig(), /not loaded/);
+    assert.equal(demoData(page, 'private').calendar, undefined);
+    page.eval('calLoaded = true');
+    fill(page, '#cal-method', 'email');
+    fill(page, '#cal-email', ' me@x.com ');
+    await page.window.saveCalConfig();
+    const saved = demoData(page, 'private').calendar;
+    assert.equal(saved.method, 'email');
+    assert.equal(saved.email, 'me@x.com');
+    page.close();
+});
+
+test('updateCalFields shows only the fields for the chosen method', async () => {
+    const { page } = await open();
+    const shown = () => ['email', 'google', 'caldav'].filter(k => page.$(`#cal-${k}-fields`).style.display === '');
+    assert.deepEqual(shown(), []);
+    for (const m of ['email', 'google', 'caldav']) {
+        fill(page, '#cal-method', m);   // the change handler calls updateCalFields
+        assert.deepEqual(shown(), [m]);
+    }
+    fill(page, '#cal-method', 'none');
+    assert.deepEqual(shown(), []);
+    page.close();
+});
+
+test('g3: pending testimonials load without a where() (no composite index) and skip approved ones', async () => {
+    const wheres = [];
+    const { page } = await open({
+        seed: { testimonials: {
+            t1: { quote: 'Lovely', name: 'A', approved: false, createdAt: 1, stars: 5 },
+            t2: { quote: 'Newer', name: 'B', approved: false, createdAt: 2, stars: 4 },
+            t3: { quote: 'Done', name: 'C', approved: true, createdAt: 3, stars: 5 },
+        } },
+        beforeApp: win => {
+            const d = win.firebase.firestore(), o = d.collection.bind(d);
+            d.collection = n => { const c = o(n); const w = c.where; c.where = (...a) => { wheres.push([n, ...a]); return w(...a); }; return c; };
+        },
+    });
+    await page.window.loadPendingSubmissions();
+    assert.deepEqual(wheres.filter(w => w[0] === 'testimonials'), []);
+    const txt = page.$('#pending-list').textContent;
+    assert.ok(txt.includes('Lovely') && txt.includes('Newer') && !txt.includes('Done'));
+    assert.ok(txt.indexOf('Newer') < txt.indexOf('Lovely'), 'newest first');
+    page.close();
+});

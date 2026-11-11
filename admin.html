@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-BzdQAsx+4Ps7aRmK2eusUHQ7Im08t/IjMX0VdrKHGto=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-CjCXfjB3/I2ZXEVJfvYnhA3Ku4HsofAzj2rJvvphGg0=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -32,6 +32,8 @@
             --text-light:    #666;
             --success:       #27ae60;
             --danger:        #e74c3c;
+            --line:          color-mix(in srgb, var(--primary) 10%, var(--bg));
+            --line-strong:   color-mix(in srgb, var(--primary) 18%, var(--bg));
         }
 
         body {
@@ -40,6 +42,9 @@
             color: var(--text);
             min-height: 100vh;
         }
+
+        button, input, select, textarea { font-family: inherit; }
+        :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
         /* ── Login ──────────────────────────────────────────── */
         #screen-login {
@@ -57,7 +62,7 @@
             padding: 2.5rem;
             width: 100%;
             max-width: 380px;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            box-shadow: 0 20px 60px color-mix(in srgb, var(--primary-dark) 30%, transparent);
         }
 
         .login-logo {
@@ -96,9 +101,11 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
+            gap: 0.75rem;
             height: 60px;
             position: sticky;
-            top: 0;
+            /* --gm-bar-h is the demo bar's height (demo-firebase.js); 0 on a real site. */
+            top: var(--gm-bar-h, 0px);
             z-index: 50;
             flex-shrink: 0;
         }
@@ -108,28 +115,33 @@
             color: var(--accent);
             font-size: 1.1rem;
             letter-spacing: 0.02em;
+            min-width: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
         .admin-header-right {
             display: flex;
             align-items: center;
             gap: 0.75rem;
+            flex-shrink: 0;
         }
 
         .admin-user {
-            color: rgba(255,255,255,0.5);
+            color: color-mix(in srgb, var(--white) 70%, transparent);
             font-size: 0.78rem;
             margin-right: 0.25rem;
         }
 
         .tab-nav {
             background: var(--white);
-            border-bottom: 2px solid #ece8df;
+            border-bottom: 2px solid var(--line);
             padding: 0 2rem;
             display: flex;
             flex-shrink: 0;
             position: sticky;
-            top: 60px;
+            top: calc(60px + var(--gm-bar-h, 0px));
             z-index: 40;
         }
 
@@ -183,7 +195,7 @@
         .field-group textarea {
             width: 100%;
             padding: 0.7rem 0.9rem;
-            border: 1px solid #ddd;
+            border: 1px solid var(--line-strong);
             border-radius: 4px;
             font-family: 'Lato', sans-serif;
             font-size: 0.9rem;
@@ -208,7 +220,7 @@
         .field-prefix {
             display: flex;
             align-items: center;
-            border: 1px solid #ddd;
+            border: 1px solid var(--line-strong);
             border-radius: 4px;
             overflow: hidden;
             background: var(--bg);
@@ -219,10 +231,10 @@
 
         .field-prefix-label {
             padding: 0.7rem 0.8rem;
-            background: #ece8df;
+            background: var(--line);
             color: var(--text-light);
             font-size: 0.875rem;
-            border-right: 1px solid #ddd;
+            border-right: 1px solid var(--line-strong);
             white-space: nowrap;
             flex-shrink: 0;
         }
@@ -240,10 +252,9 @@
             color: var(--primary);
             margin-bottom: 1.5rem;
             padding-bottom: 0.75rem;
-            border-bottom: 1px solid #ece8df;
+            border-bottom: 1px solid var(--line);
         }
 
-        .section-heading + .section-heading { margin-top: 2.5rem; }
 
         /* ── Calendar ───────────────────────────────────────── */
         .cal-wrap {
@@ -313,7 +324,7 @@
             user-select: none;
         }
 
-        .cal-day:hover { background: #f0ece3; }
+        .cal-day:hover { background: color-mix(in srgb, var(--primary) 6%, var(--bg)); }
         .cal-day.empty { cursor: default; pointer-events: none; }
         .cal-day.today { border: 2px solid var(--primary); color: var(--primary); font-weight: 700; }
 
@@ -331,7 +342,7 @@
             align-items: center;
             margin-top: 1rem;
             padding-top: 0.75rem;
-            border-top: 1px solid #ece8df;
+            border-top: 1px solid var(--line);
             font-size: 0.8rem;
             color: var(--text-light);
         }
@@ -341,7 +352,7 @@
         /* ── Services ───────────────────────────────────────── */
         .service-row {
             background: var(--white);
-            border: 1px solid #ece8df;
+            border: 1px solid var(--line);
             border-radius: 8px;
             padding: 1.1rem 1.25rem;
             margin-bottom: 0.6rem;
@@ -368,7 +379,7 @@
         .toggle-slider {
             position: absolute;
             inset: 0;
-            background: #ccc;
+            background: color-mix(in srgb, var(--text) 25%, var(--white));
             border-radius: 21px;
             cursor: pointer;
             transition: background 0.2s;
@@ -395,7 +406,7 @@
             text-align: center;
             font-size: 1.4rem;
             padding: 0.2rem;
-            border: 1px solid #ddd;
+            border: 1px solid var(--line-strong);
             border-radius: 6px;
             background: var(--bg);
             cursor: text;
@@ -411,7 +422,7 @@
         /* ── Buttons ────────────────────────────────────────── */
         .btn-primary {
             background: var(--accent);
-            color: var(--primary);
+            color: var(--primary-dark);
             padding: 0.65rem 1.5rem;
             border-radius: 4px;
             font-family: 'Lato', sans-serif;
@@ -430,8 +441,8 @@
 
         .btn-ghost {
             background: none;
-            border: 1px solid rgba(255,255,255,0.25);
-            color: rgba(255,255,255,0.75);
+            border: 1px solid color-mix(in srgb, var(--white) 25%, transparent);
+            color: color-mix(in srgb, var(--white) 75%, transparent);
             padding: 0.5rem 1rem;
             border-radius: 4px;
             font-family: 'Lato', sans-serif;
@@ -441,13 +452,13 @@
             white-space: nowrap;
         }
 
-        .btn-ghost:hover { background: rgba(255,255,255,0.1); }
+        .btn-ghost:hover { background: color-mix(in srgb, var(--white) 10%, transparent); }
 
         .btn-sm {
             padding: 0.35rem 0.8rem;
             font-size: 0.75rem;
             background: none;
-            border: 1px solid #ddd;
+            border: 1px solid var(--line-strong);
             border-radius: 4px;
             cursor: pointer;
             color: var(--text-light);
@@ -459,8 +470,8 @@
 
         /* ── Error / Success inline ─────────────────────────── */
         .inline-error {
-            background: #fdf0f0;
-            border: 1px solid #f5c6c6;
+            background: color-mix(in srgb, var(--danger) 8%, var(--white));
+            border: 1px solid color-mix(in srgb, var(--danger) 30%, var(--white));
             color: var(--danger);
             padding: 0.7rem 1rem;
             border-radius: 4px;
@@ -471,7 +482,8 @@
 
         /* ── View site link ─────────────────────────────────── */
         .view-site-link {
-            color: rgba(255,255,255,0.45);
+            color: color-mix(in srgb, var(--white) 70%, transparent);
+            white-space: nowrap;
             font-size: 0.78rem;
             text-decoration: none;
             transition: color 0.2s;
@@ -488,7 +500,7 @@
             border-radius: 8px;
             font-weight: 700;
             font-size: 0.875rem;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+            box-shadow: 0 8px 24px color-mix(in srgb, var(--primary-dark) 15%, transparent);
             opacity: 0;
             transform: translateY(8px);
             transition: opacity 0.3s, transform 0.3s;
@@ -500,23 +512,10 @@
         #toast.success { background: var(--success); color: white; }
         #toast.error   { background: var(--danger);  color: white; }
 
-        /* ── Info box ───────────────────────────────────────── */
-        .info-box {
-            background: #f4f1ea;
-            border-left: 3px solid var(--accent);
-            border-radius: 0 6px 6px 0;
-            padding: 1rem 1.1rem;
-            font-size: 0.875rem;
-            color: var(--text-light);
-            line-height: 1.65;
-        }
-
-        .info-box strong { color: var(--primary); }
-
         /* ── Calendar Sync ──────────────────────────────────── */
         .cal-instructions {
             margin-bottom: 1rem;
-            border: 1px solid #ece8df;
+            border: 1px solid var(--line);
             border-radius: 6px;
             overflow: hidden;
             font-size: 0.85rem;
@@ -528,7 +527,7 @@
             font-weight: 700;
             color: var(--primary);
             user-select: none;
-            background: #f4f1ea;
+            background: color-mix(in srgb, var(--primary) 4%, var(--bg));
             list-style: none;
         }
 
@@ -549,7 +548,7 @@
 
         .sync-result {
             background: var(--bg);
-            border: 1px solid #ece8df;
+            border: 1px solid var(--line);
             border-radius: 8px;
             padding: 1.25rem;
             margin-top: 1rem;
@@ -573,8 +572,8 @@
         }
 
         .chip.more {
-            background: #ece8df;
-            border-color: #ddd;
+            background: var(--line);
+            border-color: var(--line-strong);
             color: var(--text-light);
         }
 
@@ -583,7 +582,7 @@
         /* ── Testimonial admin cards ────────────────────────── */
         .testimonial-admin-card {
             background: var(--white);
-            border: 1px solid #ece8df;
+            border: 1px solid var(--line);
             border-radius: 8px;
             padding: 1.25rem;
             margin-bottom: 0.75rem;
@@ -611,7 +610,7 @@
             gap: 0.75rem;
             align-items: flex-start;
             background: var(--white);
-            border: 1px solid #ece8df;
+            border: 1px solid var(--line);
             border-radius: 8px;
             padding: 1rem 1.1rem;
             margin-bottom: 0.6rem;
@@ -621,7 +620,7 @@
         .rate-section {
             margin-top: 0.6rem;
             padding-top: 0.6rem;
-            border-top: 1px dashed #ece8df;
+            border-top: 1px dashed var(--line);
         }
 
         .rate-row {
@@ -650,7 +649,7 @@
         /* ── Booking cards ──────────────────────────────────── */
         .booking-card {
             background: var(--white);
-            border: 1px solid #ece8df;
+            border: 1px solid var(--line);
             border-radius: 8px;
             padding: 1.1rem 1.25rem;
             margin-bottom: 0.6rem;
@@ -707,8 +706,8 @@
             border-radius: 20px;
         }
 
-        .booking-badge.confirmed { background: rgba(39,174,96,0.12); color: #27ae60; }
-        .booking-badge.declined  { background: rgba(231,76,60,0.1);  color: var(--danger); }
+        .booking-badge.confirmed { background: color-mix(in srgb, var(--success) 12%, transparent); color: var(--success); }
+        .booking-badge.declined  { background: color-mix(in srgb, var(--danger) 10%, transparent);  color: var(--danger); }
 
         /* ── Theme Picker ───────────────────────────────────── */
         .theme-picker {
@@ -720,7 +719,7 @@
 
         .theme-card {
             background: var(--white);
-            border: 2px solid #ece8df;
+            border: 2px solid var(--line);
             border-radius: 10px;
             padding: 0.85rem;
             cursor: pointer;
@@ -761,11 +760,65 @@
 
         /* ── Responsive ─────────────────────────────────────── */
         @media (max-width: 600px) {
-            .admin-header { padding: 0 1rem; }
-            .admin-user { display: none; }
+            .admin-header { padding: 0 1rem; gap: 0.5rem; }
+            .admin-header-right { gap: 0.5rem; }
+            .admin-header .btn-primary { padding: 0.55rem 0.8rem; }
+            .admin-header .btn-ghost { padding: 0.5rem 0.7rem; }
+            .admin-user, .view-site-text { display: none; }
+            .tab-btn { padding: 1rem 0.8rem; }
             .admin-content { padding: 1.5rem 1rem; }
             .tab-nav { padding: 0 1rem; overflow-x: auto; }
         }
+        /* ── Shared utility classes (replace inline styles) ──── */
+        .note { color: var(--text-light); font-size: 0.875rem; }
+        .note.mb-1 { margin-bottom: 1rem; }
+        .note.mb-125 { margin-bottom: 1.25rem; }
+        .note.mb-15 { margin-bottom: 1.5rem; }
+        .note.error { color: var(--danger); }
+        .note.pad { padding: 0.5rem 0; font-size: 0.85rem; }
+        .err-pad { color: var(--danger); padding: 0.75rem 0; }
+        .link-primary { color: var(--primary); }
+        .heading-gap { margin-top: 2.5rem; }
+        .err { color: var(--danger); }
+        .mb-75 { margin-bottom: 0.75rem; }
+        .mt-75 { margin-top: 0.75rem; }
+        .btn-block { width: 100%; margin-top: 0.5rem; }
+        .btn-pad { padding: 0.6rem 1rem; }
+        .btn-danger-outline { color: var(--danger); border-color: var(--danger); }
+        .count-strong { font-weight: 700; color: var(--primary); }
+        .strong-primary { color: var(--primary); }
+        .flex-1 { flex: 1; }
+        .faq-del { align-self: flex-start; flex-shrink: 0; }
+        .row-center { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.5rem; flex-wrap: wrap; }
+        .row-center .url { font-size: 0.72rem; color: var(--text-light); }
+        .stars-row { display: flex; gap: 0.5rem; margin-bottom: 0.5rem; align-items: center; }
+        .stars-label { font-size: 0.75rem; font-weight: 700; color: var(--text-light); text-transform: uppercase; letter-spacing: 0.05em; }
+        .tac-actions.gap-top { margin-top: 0.5rem; }
+        .tmpl-hint { margin-bottom: 0.75rem; font-size: 0.8rem; }
+        .field-group.tight { margin-bottom: 0.5rem; }
+        .field-group label.tiny { font-size: 0.75rem; margin-bottom: 0.3rem; }
+        .svc-delete {
+            background: none; border: none; font-size: 0.75rem; cursor: pointer;
+            color: color-mix(in srgb, var(--text-light) 60%, var(--white));
+            padding: 0.25rem 0; margin-top: 0.3rem; text-align: left;
+        }
+
+        /* Compact form controls used in generated rows and dropdowns */
+        .ctl, .field-group .ctl {
+            width: 100%; padding: 0.5rem 0.75rem; border: 1px solid var(--line-strong);
+            border-radius: 4px; font-family: 'Lato', sans-serif; font-size: 0.875rem;
+            background: var(--bg); color: var(--text);
+        }
+        .ctl.bold { font-weight: 700; }
+        .ctl.fs-85 { font-size: 0.85rem; }
+        .ctl.gap { margin-bottom: 0.5rem; }
+        .ctl.area { resize: vertical; }
+        .ctl.min-60 { min-height: 60px; }
+        .ctl.mono { font-family: monospace; font-size: 0.78rem; padding: 0.7rem 0.9rem; }
+        .ctl.lg { padding: 0.7rem 0.9rem; font-size: 0.9rem; }
+        .field-group .ctl.tmpl { padding: 0.55rem 0.75rem; }
+        .field-group .ctl.pre { white-space: pre; }
+        .ctl.stars { width: auto; padding: 0.25rem 0.5rem; font-size: 0.85rem; }
     </style>
 </head>
 <body>
@@ -787,7 +840,7 @@
                 <label for="login-password">Password</label>
                 <input type="password" id="login-password" required placeholder="••••••••" autocomplete="current-password">
             </div>
-            <button type="submit" class="btn-primary" id="loginBtn" style="width:100%;margin-top:0.5rem">Sign In</button>
+            <button type="submit" class="btn-primary btn-block" id="loginBtn">Sign In</button>
             <div class="inline-error" id="loginError"></div>
         </form>
     </div>
@@ -799,7 +852,7 @@
         <span class="admin-logo" id="adminLogo"></span>
         <div class="admin-header-right">
             <span class="admin-user" id="adminUserEmail"></span>
-            <a href="./" class="view-site-link" target="_blank">View Site ↗</a>
+            <a href="./" class="view-site-link" target="_blank" aria-label="View site (opens in a new tab)"><span class="view-site-text">View Site </span>↗</a>
             <button class="btn-primary" id="saveBtn">Save Changes</button>
             <button class="btn-ghost" id="logoutBtn">Log Out</button>
         </div>
@@ -820,7 +873,7 @@
             <div id="tab-settings" class="tab-panel active">
                 <div id="appearance-section">
                 <h2 class="section-heading">Appearance</h2>
-                <p style="color:var(--text-light);font-size:0.875rem;margin-bottom:1rem">Pick a colour palette for your public site. The change applies immediately for visitors after you save.</p>
+                <p class="note mb-1">Pick a colour palette for your public site. The change applies immediately for visitors after you save.</p>
                 <div id="theme-picker" class="theme-picker"></div>
                 </div>
 
@@ -855,7 +908,7 @@
                 </div>
 
                 <h2 class="section-heading">Import Available Dates</h2>
-                <p style="color:var(--text-light);font-size:0.875rem;margin-bottom:1.25rem">Import your free days from Google Calendar, iCloud, or Outlook as available dates. Re-import whenever your availability changes.</p>
+                <p class="note mb-125">Import your free days from Google Calendar, iCloud, or Outlook as available dates. Re-import whenever your availability changes.</p>
                 <div class="field-group">
                     <label for="cfg-ical">iCal Feed URL</label>
                     <input type="url" id="cfg-ical" placeholder="https://calendar.google.com/calendar/ical/...">
@@ -873,10 +926,10 @@
                 <div id="syncResult" style="display:none"></div>
 
                 <h2 class="section-heading">Auto-add to Calendar</h2>
-                <p style="color:var(--text-light);font-size:0.875rem;margin-bottom:1.25rem">When you confirm a booking in the Calendar tab, it can be added to your calendar automatically. Credentials are stored privately.</p>
+                <p class="note mb-125">When you confirm a booking in the Calendar tab, it can be added to your calendar automatically. Credentials are stored privately.</p>
                 <div class="field-group">
                     <label for="cal-method">Method</label>
-                    <select id="cal-method" style="width:100%;padding:0.7rem 0.9rem;border:1px solid #ddd;border-radius:4px;font-family:Lato,sans-serif;font-size:0.9rem;background:var(--bg);color:var(--text)">
+                    <select id="cal-method" class="ctl lg">
                         <option value="none">None</option>
                         <option value="email">Email — send me a .ics attachment</option>
                         <option value="google">Google Calendar</option>
@@ -895,8 +948,7 @@
                 <div id="cal-google-fields" style="display:none">
                     <div class="field-group">
                         <label for="cal-google-json">Service Account JSON</label>
-                        <textarea id="cal-google-json" rows="5" placeholder='{"type":"service_account","project_id":"...","private_key":"-----BEGIN RSA PRIVATE KEY-----\n...","client_email":"...@....iam.gserviceaccount.com",...}'
-                            style="width:100%;padding:0.7rem 0.9rem;border:1px solid #ddd;border-radius:4px;font-family:monospace;font-size:0.78rem;background:var(--bg);resize:vertical"></textarea>
+                        <textarea id="cal-google-json" class="ctl mono area" rows="5" placeholder='{"type":"service_account","project_id":"...","private_key":"-----BEGIN RSA PRIVATE KEY-----\n...","client_email":"...@....iam.gserviceaccount.com",...}'></textarea>
                         <p class="field-hint">Paste the JSON key downloaded from Google Cloud Console.</p>
                     </div>
                     <div class="field-group">
@@ -931,7 +983,7 @@
                         <input type="password" id="cal-caldav-pass" placeholder="xxxx-xxxx-xxxx-xxxx" autocomplete="off">
                         <p class="field-hint">Generate at <a href="https://appleid.apple.com" target="_blank">appleid.apple.com</a> → Sign-In &amp; Security → App-Specific Passwords.</p>
                     </div>
-                    <button type="button" class="btn-sm" id="findCalendarsBtn" style="margin-bottom:0.75rem">Find my calendars</button>
+                    <button type="button" class="btn-sm mb-75" id="findCalendarsBtn">Find my calendars</button>
                     <div id="cal-discover-result" style="display:none;margin-bottom:1rem;font-size:0.875rem"></div>
                     <div class="field-group">
                         <label for="cal-caldav-cal">Calendar URL</label>
@@ -941,7 +993,7 @@
                 </div>
 
                 <h2 class="section-heading">Email Templates</h2>
-                <p style="color:var(--text-light);font-size:0.875rem;margin-bottom:1.25rem">Customize messages sent automatically. Use <code>{name}</code>, <code>{service}</code>, <code>{date}</code>, <code>{time}</code>, <code>{email}</code>, <code>{siteName}</code> as placeholders.</p>
+                <p class="note mb-125">Customize messages sent automatically. Use <code>{name}</code>, <code>{service}</code>, <code>{date}</code>, <code>{time}</code>, <code>{email}</code>, <code>{siteName}</code> as placeholders.</p>
                 <div id="email-templates-list"></div>
 
             </div>
@@ -950,7 +1002,7 @@
             <div id="tab-calendar" class="tab-panel">
 
                 <h2 class="section-heading">Available Dates</h2>
-                <p style="color:var(--text-light);font-size:0.875rem;margin-bottom:1.25rem">Click any date to mark it available (gold) or unavailable. Highlighted dates show as bookable on the public site. To import from an existing calendar, use Settings → Availability Import.</p>
+                <p class="note mb-125">Click any date to mark it available (gold) or unavailable. Highlighted dates show as bookable on the public site. To import from an existing calendar, use Settings → Availability Import.</p>
                 <div class="cal-wrap">
                     <div class="cal-header">
                         <button class="cal-nav" id="adminCalPrev">&#8249;</button>
@@ -959,7 +1011,7 @@
                     </div>
                     <div class="cal-grid" id="adminCalGrid"></div>
                     <div class="cal-footer">
-                        <span id="calCount" style="font-weight:700;color:var(--primary)">0 dates available</span>
+                        <span id="calCount" class="count-strong">0 dates available</span>
                         <div class="cal-actions">
                             <button class="btn-sm" id="addWeekdaysBtn">Add weekdays</button>
                             <button class="btn-sm" id="clearMonthBtn">Clear month</button>
@@ -967,55 +1019,55 @@
                     </div>
                 </div>
 
-                <h2 class="section-heading" style="margin-top:2.5rem">Booking Requests</h2>
-                <p style="color:var(--text-light);font-size:0.875rem;margin-bottom:1.25rem">Confirm to accept. Confirming pushes the booking to your calendar if you have that set up in Settings → Booking Push.</p>
-                <div id="bookings-pending"><p style="color:var(--text-light);font-size:0.875rem">Loading…</p></div>
+                <h2 class="section-heading heading-gap">Booking Requests</h2>
+                <p class="note mb-125">Confirm to accept. Confirming pushes the booking to your calendar if you have that set up in Settings → Booking Push.</p>
+                <div id="bookings-pending"><p class="note">Loading…</p></div>
 
-                <h2 class="section-heading" style="margin-top:2.5rem">Confirmed</h2>
-                <div id="bookings-confirmed"><p style="color:var(--text-light);font-size:0.875rem">Loading…</p></div>
+                <h2 class="section-heading heading-gap">Confirmed</h2>
+                <div id="bookings-confirmed"><p class="note">Loading…</p></div>
 
-                <h2 class="section-heading" style="margin-top:2.5rem">Declined</h2>
-                <div id="bookings-declined"><p style="color:var(--text-light);font-size:0.875rem">Loading…</p></div>
+                <h2 class="section-heading heading-gap">Declined</h2>
+                <div id="bookings-declined"><p class="note">Loading…</p></div>
 
             </div>
 
             <!-- Services Tab -->
             <div id="tab-services" class="tab-panel">
                 <h2 class="section-heading">Services</h2>
-                <p style="color:var(--text-light);font-size:0.875rem;margin-bottom:1.5rem">
+                <p class="note mb-15">
                     Toggle services on or off, and edit their icon, name, and description.
                     Icons are emoji — paste any single emoji into the icon box.
-                    Pick one from <a href="https://emojipedia.org" target="_blank" style="color:var(--primary)">emojipedia.org</a>,
+                    Pick one from <a href="https://emojipedia.org" target="_blank" class="link-primary">emojipedia.org</a>,
                     or use <strong>Win + .</strong> (Windows) or <strong>Cmd + Ctrl + Space</strong> (Mac) to open your system picker.
                 </p>
                 <div id="services-list"></div>
-                <button type="button" class="btn-sm" id="addServiceBtn" style="margin-top:0.75rem">+ Add service</button>
+                <button type="button" class="btn-sm mt-75" id="addServiceBtn">+ Add service</button>
             </div>
 
             <!-- Testimonials Tab -->
             <div id="tab-testimonials" class="tab-panel">
                 <h2 class="section-heading">Pending Submissions</h2>
-                <p style="color:var(--text-light);font-size:0.875rem;margin-bottom:1.5rem">
+                <p class="note mb-15">
                     Testimonials submitted by visitors. Approve to add to the public site, or dismiss to remove.
                 </p>
-                <div id="pending-list"><p style="color:var(--text-light);font-size:0.875rem">Loading…</p></div>
+                <div id="pending-list"><p class="note">Loading…</p></div>
 
-                <h2 class="section-heading" style="margin-top:2.5rem">Approved Testimonials</h2>
-                <p style="color:var(--text-light);font-size:0.875rem;margin-bottom:1.5rem">
+                <h2 class="section-heading heading-gap">Approved Testimonials</h2>
+                <p class="note mb-15">
                     These are shown on the public site. Edit or remove as needed, then hit Save Changes.
                 </p>
                 <div id="approved-list"></div>
-                <button type="button" class="btn-sm" id="addTestimonialBtn" style="margin-top:0.75rem">+ Add testimonial manually</button>
+                <button type="button" class="btn-sm mt-75" id="addTestimonialBtn">+ Add testimonial manually</button>
             </div>
 
             <!-- FAQ Tab -->
             <div id="tab-faq" class="tab-panel">
                 <h2 class="section-heading">Frequently Asked Questions</h2>
-                <p style="color:var(--text-light);font-size:0.875rem;margin-bottom:1.5rem">
+                <p class="note mb-15">
                     Edit questions and answers shown on the public site. To reorder, remove and re-add items.
                 </p>
                 <div id="faq-list"></div>
-                <button type="button" class="btn-sm" id="addFaqBtn" style="margin-top:0.75rem">+ Add question</button>
+                <button type="button" class="btn-sm mt-75" id="addFaqBtn">+ Add question</button>
             </div>
 
         </div>
@@ -1075,7 +1127,7 @@ let config = JSON.parse(JSON.stringify(DEFAULTS));
 // Being signed in isn't enough: only users listed in admins/{uid} get the panel.
 async function isAdminUser(user) {
     try { return (await db.collection('admins').doc(user.uid).get()).exists; }
-    catch { return false; }
+    catch { return null; }   // could not check (offline, timeout): not the same as "not an admin"
 }
 
 function showLoginError(text) {
@@ -1088,10 +1140,16 @@ function showLoginError(text) {
 }
 
 appCheckReady.then(() => auth.onAuthStateChanged(async user => {
-    if (user && !(await isAdminUser(user))) {
-        try { await auth.signOut(); } catch { /* the login screen shows either way */ }
-        showLoginError("This account isn't an admin.");
-        user = null;
+    if (user) {
+        const admin = await isAdminUser(user);
+        if (admin === null) {
+            showLoginError("Couldn't reach the server. Check your connection and reload the page.");
+            user = null;
+        } else if (!admin) {
+            try { await auth.signOut(); } catch { /* the login screen shows either way */ }
+            showLoginError("This account isn't an admin.");
+            user = null;
+        }
     }
     if (user) {
         document.getElementById('screen-login').style.display = 'none';
@@ -1102,6 +1160,9 @@ appCheckReady.then(() => auth.onAuthStateChanged(async user => {
     } else {
         document.getElementById('screen-login').style.display = 'flex';
         document.getElementById('screen-admin').classList.remove('visible');
+        const loginBtn = document.getElementById('loginBtn');
+        loginBtn.disabled = false;
+        loginBtn.textContent = 'Sign In';
     }
 }));
 
@@ -1117,8 +1178,11 @@ document.getElementById('loginForm').addEventListener('submit', async e => {
             document.getElementById('login-email').value,
             document.getElementById('login-password').value
         );
-    } catch {
-        showLoginError('Incorrect email or password.');
+    } catch (e) {
+        showLoginError(
+            e && e.code === 'auth/network-request-failed' ? "Couldn't reach the server. Check your connection and try again."
+          : e && e.code === 'auth/too-many-requests'      ? 'Too many attempts. Try again later.'
+          : 'Incorrect email or password.');
     }
 });
 
@@ -1128,13 +1192,14 @@ document.getElementById('logoutBtn').addEventListener('click', () => auth.signOu
 async function loadConfig() {
     try {
         const doc = await db.collection('config').doc('settings').get();
-        if (doc.exists) config = { ...DEFAULTS, ...doc.data() };
+        settingsLoaded = true;
+        if (doc.exists) config = { ...JSON.parse(JSON.stringify(DEFAULTS)), ...doc.data() };
         // Older versions saved the secret iCal address in these public settings.
         // Carry it over to private/calendar; the next save removes it from here.
         if (config.icalUrl) legacyIcalUrl = config.icalUrl;
         delete config.icalUrl;
     } catch {
-        showToast("Couldn't load your settings — showing defaults.", 'error');
+        showToast("Couldn't load your settings. Reload before saving.", 'error');
     }
     // Every rate lives in private/rates, keyed by service id; the public settings
     // hold only the rates marked public. Older versions kept hidden rates there
@@ -1151,6 +1216,8 @@ async function loadConfig() {
 }
 
 let ratesLoaded = false;
+let settingsLoaded = false;   // saving before these load would overwrite real data with defaults
+let calLoaded = false;
 
 // The copy of a service that goes in the public settings
 function publicService(s) {
@@ -1163,6 +1230,10 @@ async function saveConfig() {
     // Saving without the private rates would wipe them
     if (!ratesLoaded) {
         showToast("Your private rates didn't load. Reload the page, then save.", 'error');
+        return;
+    }
+    if (!settingsLoaded || !calLoaded) {
+        showToast("Your settings didn't finish loading. Reload the page, then save.", 'error');
         return;
     }
     const btn = document.getElementById('saveBtn');
@@ -1217,7 +1288,7 @@ function harvestUI() {
 // ── Theme Picker ──────────────────────────────────────────────────
 function renderThemePicker() {
     const wrap = document.getElementById('theme-picker');
-    if (!wrap || typeof THEMES === 'undefined') return;
+    if (!wrap) return;
     wrap.innerHTML = '';
     Object.entries(THEMES).forEach(([key, theme]) => {
         const card = document.createElement('div');
@@ -1277,7 +1348,7 @@ function renderAdminCalendar() {
 
     const firstDay    = new Date(year, month, 1).getDay();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const todayStr    = new Date().toISOString().slice(0, 10);
+    const todayStr    = localIso(new Date());
 
     for (let i = 0; i < firstDay; i++) {
         const el = document.createElement('div');
@@ -1286,7 +1357,7 @@ function renderAdminCalendar() {
     }
 
     for (let d = 1; d <= daysInMonth; d++) {
-        const dateStr = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+        const dateStr = localIso(new Date(year, month, d));
         const el = document.createElement('div');
         el.className = 'cal-day';
         el.textContent = d;
@@ -1331,7 +1402,7 @@ function addWeekdays() {
     for (let d = 1; d <= days; d++) {
         const date = new Date(y, m, d);
         if (date.getDay() !== 0 && date.getDay() !== 6) {
-            const str = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+            const str = localIso(date);
             if (!config.availableDates.includes(str)) config.availableDates.push(str);
         }
     }
@@ -1355,11 +1426,9 @@ function renderServicesList() {
             </label>
             <input class="svc-icon-input" type="text" value="${escHtml(svc.icon)}" maxlength="2" title="Icon (emoji)">
             <div class="svc-fields">
-                <input class="svc-name" type="text" value="${escHtml(svc.name)}" placeholder="Service name"
-                    style="border:1px solid #ddd;border-radius:4px;padding:0.5rem 0.75rem;font-family:Lato,sans-serif;font-weight:700;background:var(--bg);width:100%">
-                <textarea class="svc-desc" placeholder="Description"
-                    style="border:1px solid #ddd;border-radius:4px;padding:0.5rem 0.75rem;font-family:Lato,sans-serif;font-size:0.875rem;background:var(--bg);width:100%;resize:vertical;min-height:60px">${escHtml(svc.desc)}</textarea>
-                <button type="button" class="svc-delete" style="background:none;border:none;color:#aaa;font-size:0.75rem;cursor:pointer;padding:0.25rem 0;margin-top:0.3rem;text-align:left">✕ remove</button>
+                <input class="svc-name ctl bold" type="text" value="${escHtml(svc.name)}" placeholder="Service name">
+                <textarea class="svc-desc ctl area min-60" placeholder="Description">${escHtml(svc.desc)}</textarea>
+                <button type="button" class="svc-delete">✕ remove</button>
                 <div class="rate-section">
                     <div class="rate-row">
                         <div class="field-prefix">
@@ -1375,8 +1444,7 @@ function renderServicesList() {
                             Show rate publicly
                         </label>
                     </div>
-                    <textarea class="rate-notes" rows="2" placeholder="Rate notes (e.g. ${escHtml(siteCopy('rateNotesExample'))})"
-                        style="border:1px solid #ddd;border-radius:4px;padding:0.5rem 0.75rem;font-family:Lato,sans-serif;font-size:0.85rem;background:var(--bg);width:100%;resize:vertical">${escHtml(r.notes)}</textarea>
+                    <textarea class="rate-notes ctl fs-85 area" rows="2" placeholder="Rate notes (e.g. ${escHtml(siteCopy('rateNotesExample'))})">${escHtml(r.notes)}</textarea>
                 </div>
             </div>
         `;
@@ -1443,33 +1511,41 @@ async function syncCalendar() {
     result.style.display = 'none';
 
     try {
-        const proxy = `ical-proxy.php?url=${encodeURIComponent(url)}`;
-        const resp = await fetch(proxy, { headers: await authHeaders() });
+        // POST, so the secret feed address stays out of the server's access log
+        const resp = await fetch('ical-proxy.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+            body: JSON.stringify({ url }),
+        });
         if (!resp.ok) throw new Error(await resp.text());
         const dates = parseIcal(await resp.text());
-        const today = new Date().toISOString().slice(0, 10);
+        const recurNote = dates.recurring
+            ? `<p class="note pad">${dates.recurring} recurring event${dates.recurring !== 1 ? 's were' : ' was'} not expanded.</p>`
+            : '';
+        const today = localIso(new Date());
         const future = dates.filter(d => d >= today);
 
         if (future.length === 0) {
-            result.innerHTML = '<p style="color:var(--danger);padding:0.75rem 0">No upcoming events found in this calendar feed.</p>';
+            result.innerHTML = '<p class="err-pad">No upcoming events found in this calendar feed.</p>' + recurNote;
         } else {
             const preview = future.slice(0, 15).map(d => `<span class="chip">${fmtDate(d)}</span>`).join('');
             const more = future.length > 15 ? `<span class="chip more">+${future.length - 15} more</span>` : '';
             result.innerHTML = `
                 <div class="sync-result">
-                    <strong style="color:var(--primary)">Found ${future.length} upcoming date${future.length !== 1 ? 's' : ''}</strong>
+                    <strong class="strong-primary">Found ${future.length} upcoming date${future.length !== 1 ? 's' : ''}</strong>
                     <div class="sync-chips">${preview}${more}</div>
                     <div class="sync-actions">
                         <button class="btn-primary" id="importReplace">Replace all dates</button>
-                        <button class="btn-sm" id="importMerge" style="padding:0.6rem 1rem">Merge with existing</button>
+                        <button class="btn-sm btn-pad" id="importMerge">Merge with existing</button>
                     </div>
+                    ${recurNote}
                 </div>`;
             document.getElementById('importReplace').addEventListener('click', () => importDates(future, false));
             document.getElementById('importMerge').addEventListener('click',   () => importDates(future, true));
         }
         result.style.display = 'block';
     } catch (e) {
-        result.innerHTML = `<p style="color:var(--danger);padding:0.75rem 0">Sync failed: ${escHtml(e.message)}</p>`;
+        result.innerHTML = `<p class="err-pad">Sync failed: ${escHtml(e.message)}</p>`;
         result.style.display = 'block';
     }
     btn.disabled = false;
@@ -1478,38 +1554,63 @@ async function syncCalendar() {
 
 const MAX_EVENT_DAYS = 366;
 
+// Local calendar date as YYYY-MM-DD (toISOString would give the UTC date)
+function localIso(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 function parseIcal(text) {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localIso(new Date());
     text = text.replace(/\r\n[ \t]/g, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
     const dates = new Set();
+    let recurring = 0;
     text.split(/BEGIN:VEVENT/).slice(1).forEach(block => {
+        if (/^RRULE[:;]/m.test(block)) recurring++;
         const s = block.match(/^DTSTART[^\n:]*:([\dTZ ]+)/m);
         const e = block.match(/^DTEND[^\n:]*:([\dTZ ]+)/m);
         if (!s) return;
-        const start = isoDate(s[1].trim());
-        if (!start) return;
+        const startDT = icalDT(s[1].trim());
+        if (!startDT) return;
+        const start = startDT.iso;
         if (e) {
-            const end = isoDate(e[1].trim());
+            const endDT = icalDT(e[1].trim());
+            const end = endDT && endDT.iso;
             if (end && end > start) {
                 // A bad feed can put DTEND centuries after DTSTART. Cap the span,
                 // and start at today: the sync shows only upcoming dates.
                 let cur = new Date((start < today ? today : start) + 'T12:00:00');
                 let fin = new Date(end + 'T12:00:00');
-                const cap = new Date(start + 'T12:00:00');
+                // DTEND is exclusive for all-day events, but a timed event that ends
+                // after midnight occupies its last day too.
+                if (endDT.timed && endDT.hms !== '000000') fin.setDate(fin.getDate() + 1);
+                const cap = new Date(cur);
                 cap.setDate(cap.getDate() + MAX_EVENT_DAYS);
                 if (fin > cap) fin = cap;
-                while (cur < fin) { dates.add(cur.toISOString().slice(0, 10)); cur.setDate(cur.getDate() + 1); }
+                while (cur < fin) { dates.add(localIso(cur)); cur.setDate(cur.getDate() + 1); }
                 return;
             }
         }
         dates.add(start);
     });
-    return Array.from(dates).sort();
+    const out = Array.from(dates).sort();
+    out.recurring = recurring;
+    return out;
 }
 
-function isoDate(val) {
-    const m = val.match(/^(\d{4})(\d{2})(\d{2})/);
-    return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
+// Reads an iCal date or date-time. A UTC time (trailing Z) is converted to the local date.
+function icalDT(val) {
+    const m = val.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?/);
+    if (!m) return null;
+    const pad = n => String(n).padStart(2, '0');
+    const timed = m[4] !== undefined;
+    let y = +m[1], mo = +m[2], d = +m[3];
+    let hms = timed ? m[4] + m[5] + m[6] : '000000';
+    if (timed && m[7]) {
+        const dt = new Date(Date.UTC(y, mo - 1, d, +m[4], +m[5], +m[6]));
+        y = dt.getFullYear(); mo = dt.getMonth() + 1; d = dt.getDate();
+        hms = pad(dt.getHours()) + pad(dt.getMinutes()) + pad(dt.getSeconds());
+    }
+    return { iso: `${y}-${pad(mo)}-${pad(d)}`, timed, hms };
 }
 
 function fmtDate(d) {
@@ -1528,18 +1629,21 @@ function importDates(dates, merge) {
 // ── Testimonials (pending submissions) ────────────────────────────
 async function loadPendingSubmissions() {
     const el = document.getElementById('pending-list');
-    el.innerHTML = '<p style="color:var(--text-light);font-size:0.875rem">Loading…</p>';
+    el.innerHTML = noteHtml('Loading…');
     try {
+        // Every document here is pending (the rules force approved == false and approving
+        // deletes the doc), so no where() is needed; one would require a composite index.
         const snap = await db.collection('testimonials')
-            .where('approved', '==', false)
             .orderBy('createdAt', 'desc')
             .get();
-        if (snap.empty) {
-            el.innerHTML = '<p style="color:var(--text-light);font-size:0.875rem">No pending submissions.</p>';
+        const pendingDocs = [];
+        snap.forEach(doc => { if (doc.data().approved === false) pendingDocs.push(doc); });
+        if (!pendingDocs.length) {
+            el.innerHTML = noteHtml('No pending submissions.');
             return;
         }
         el.innerHTML = '';
-        snap.forEach(doc => {
+        pendingDocs.forEach(doc => {
             const d = doc.data();
             const stars = '★'.repeat(Math.max(1, Math.min(5, d.stars || 5)));
             const card = document.createElement('div');
@@ -1557,34 +1661,50 @@ async function loadPendingSubmissions() {
             el.appendChild(card);
         });
     } catch (e) {
-        el.innerHTML = `<p style="color:var(--danger);font-size:0.875rem">Failed to load: ${escHtml(e.message)}</p>`;
+        el.innerHTML = noteHtml('Failed to load: ' + e.message, true);
     }
 }
 
 async function approvePending(id, data, card) {
+    if (!settingsLoaded) {
+        showToast("Your settings didn't load. Reload the page, then approve.", 'error');
+        return;
+    }
+    const buttons = card.querySelectorAll('button');
+    buttons.forEach(b => { b.disabled = true; });
     try {
-        await db.collection('testimonials').doc(id).delete();
-        config.testimonials = config.testimonials || [];
-        config.testimonials.push({ name: data.name, role: data.role || '', quote: data.quote, stars: data.stars || 5 });
+        // Publish first, field-only so rates and other settings are untouched;
+        // delete the pending entry only once it is safely saved.
+        config.testimonials = readApprovedFromUI();
+        const next = [...config.testimonials, { name: data.name, role: data.role || '', quote: data.quote, stars: data.stars || 5 }];
+        await db.collection('config').doc('settings').set({ testimonials: next }, { merge: true });
+        config.testimonials = next;
         renderApprovedList();
         card.remove();
-        showToast('✓ Approved — click Save Changes to publish.', 'success');
-        if (!document.getElementById('pending-list').querySelector('.testimonial-admin-card')) {
-            document.getElementById('pending-list').innerHTML = '<p style="color:var(--text-light);font-size:0.875rem">No pending submissions.</p>';
-        }
-    } catch (e) { showToast("Couldn't approve this testimonial — try again.", 'error'); }
+        showToast('✓ Approved and published.', 'success');
+        try {
+            await db.collection('testimonials').doc(id).delete();
+        } catch (e) { showToast("Published, but couldn't clear the pending entry. Reload and dismiss it.", 'error'); }
+        showPendingEmptyIfNone();
+    } catch (e) {
+        buttons.forEach(b => { b.disabled = false; });
+        showToast("Couldn't approve this testimonial — try again.", 'error');
+    }
 }
 
 async function rejectPending(id, card) {
     if (!confirm("Remove this testimonial? This can't be undone.")) return;
+    const buttons = card.querySelectorAll('button');
+    buttons.forEach(b => { b.disabled = true; });
     try {
         await db.collection('testimonials').doc(id).delete();
         card.remove();
-        if (!document.getElementById('pending-list').querySelector('.testimonial-admin-card')) {
-            document.getElementById('pending-list').innerHTML = '<p style="color:var(--text-light);font-size:0.875rem">No pending submissions.</p>';
-        }
+        showPendingEmptyIfNone();
         showToast('Testimonial removed.', 'success');
-    } catch (e) { showToast("Couldn't remove this testimonial — try again.", 'error'); }
+    } catch (e) {
+        buttons.forEach(b => { b.disabled = false; });
+        showToast("Couldn't remove this testimonial — try again.", 'error');
+    }
 }
 
 // ── Testimonials (approved / editable) ────────────────────────────
@@ -1595,22 +1715,20 @@ function renderApprovedList() {
         const row = document.createElement('div');
         row.className = 'testimonial-admin-card editable';
         row.innerHTML = `
-            <div style="display:flex;gap:0.5rem;margin-bottom:0.5rem;align-items:center">
-                <span style="font-size:0.75rem;font-weight:700;color:var(--text-light);text-transform:uppercase;letter-spacing:0.05em">Stars</span>
-                <select class="ta-stars" style="border:1px solid #ddd;border-radius:4px;padding:0.25rem 0.5rem;font-size:0.85rem;background:var(--bg)">
+            <div class="stars-row">
+                <span class="stars-label">Stars</span>
+                <select class="ta-stars ctl stars">
                     ${[5,4,3,2,1].map(n => `<option value="${n}"${(t.stars||5)===n?' selected':''}>${'★'.repeat(n)}</option>`).join('')}
                 </select>
             </div>
-            <input class="ta-name" type="text" value="${escHtml(t.name)}" placeholder="Name"
-                style="width:100%;margin-bottom:0.5rem;padding:0.5rem 0.75rem;border:1px solid #ddd;border-radius:4px;font-family:Lato,sans-serif;font-weight:700;background:var(--bg)">
-            <input class="ta-role" type="text" value="${escHtml(t.role)}" placeholder="How they know you (e.g. ${escHtml(siteCopy('roleExample'))})"
-                style="width:100%;margin-bottom:0.5rem;padding:0.5rem 0.75rem;border:1px solid #ddd;border-radius:4px;font-family:Lato,sans-serif;font-size:0.85rem;background:var(--bg)">
-            <textarea class="ta-quote" rows="3" placeholder="Their testimonial"
-                style="width:100%;padding:0.5rem 0.75rem;border:1px solid #ddd;border-radius:4px;font-family:Lato,sans-serif;font-size:0.875rem;background:var(--bg);resize:vertical">${escHtml(t.quote)}</textarea>
-            <div class="tac-actions" style="margin-top:0.5rem">
-                <button class="btn-sm ta-delete" style="color:var(--danger);border-color:var(--danger)">Remove</button>
+            <input class="ta-name ctl bold gap" type="text" value="${escHtml(t.name)}" placeholder="Name">
+            <input class="ta-role ctl fs-85 gap" type="text" value="${escHtml(t.role)}" placeholder="How they know you (e.g. ${escHtml(siteCopy('roleExample'))})">
+            <textarea class="ta-quote ctl area" rows="3" placeholder="Their testimonial">${escHtml(t.quote)}</textarea>
+            <div class="tac-actions gap-top">
+                <button class="btn-sm btn-danger-outline ta-delete">Remove</button>
             </div>`;
         row.querySelector('.ta-delete').addEventListener('click', () => {
+            config.testimonials = readApprovedFromUI();
             config.testimonials.splice(i, 1);
             renderApprovedList();
         });
@@ -1628,7 +1746,7 @@ function readApprovedFromUI() {
 }
 
 document.getElementById('addTestimonialBtn').addEventListener('click', () => {
-    config.testimonials = config.testimonials || [];
+    config.testimonials = readApprovedFromUI();
     config.testimonials.push({ name: '', role: '', quote: '', stars: 5 });
     renderApprovedList();
     document.getElementById('approved-list').lastElementChild?.querySelector('.ta-name')?.focus();
@@ -1642,13 +1760,11 @@ function renderFaqList() {
         const row = document.createElement('div');
         row.className = 'faq-admin-row';
         row.innerHTML = `
-            <div style="flex:1">
-                <input class="faq-q" type="text" value="${escHtml(item.q)}" placeholder="Question"
-                    style="width:100%;margin-bottom:0.5rem;padding:0.5rem 0.75rem;border:1px solid #ddd;border-radius:4px;font-family:Lato,sans-serif;font-weight:700;background:var(--bg)">
-                <textarea class="faq-a" rows="3" placeholder="Answer"
-                    style="width:100%;padding:0.5rem 0.75rem;border:1px solid #ddd;border-radius:4px;font-family:Lato,sans-serif;font-size:0.875rem;background:var(--bg);resize:vertical">${escHtml(item.a)}</textarea>
+            <div class="flex-1">
+                <input class="faq-q ctl bold gap" type="text" value="${escHtml(item.q)}" placeholder="Question">
+                <textarea class="faq-a ctl area" rows="3" placeholder="Answer">${escHtml(item.a)}</textarea>
             </div>
-            <button class="btn-sm faq-del" style="color:var(--danger);border-color:var(--danger);align-self:flex-start;flex-shrink:0">✕</button>`;
+            <button class="btn-sm btn-danger-outline faq-del">✕</button>`;
         row.querySelector('.faq-del').addEventListener('click', () => {
             config.faq = readFaqFromUI();
             config.faq.splice(i, 1);
@@ -1684,8 +1800,11 @@ let legacyIcalUrl = '';
 async function loadCalConfig() {
     try {
         const doc = await db.collection('private').doc('calendar').get();
+        calLoaded = true;
         if (doc.exists) calConfig = { ...CAL_DEFAULTS, ...doc.data() };
-    } catch { /* private collection may not exist yet */ }
+    } catch {
+        showToast("Couldn't load your calendar settings. Reload before saving.", 'error');
+    }
     if (!calConfig.icalUrl && legacyIcalUrl) calConfig.icalUrl = legacyIcalUrl;
     populateCalUI();
 }
@@ -1694,8 +1813,8 @@ function populateCalUI() {
     document.getElementById('cal-method').value      = calConfig.method      || 'none';
     document.getElementById('cal-email').value       = calConfig.email       || '';
     document.getElementById('cal-google-json').value = calConfig.googleJson  || '';
-    document.getElementById('cal-google-id').value   = calConfig.googleCalId || 'primary';
-    document.getElementById('cal-caldav-url').value  = calConfig.caldavUrl   || 'https://caldav.icloud.com/';
+    document.getElementById('cal-google-id').value   = calConfig.googleCalId || CAL_DEFAULTS.googleCalId;
+    document.getElementById('cal-caldav-url').value  = calConfig.caldavUrl   || CAL_DEFAULTS.caldavUrl;
     document.getElementById('cal-caldav-user').value = calConfig.caldavUser  || '';
     document.getElementById('cal-caldav-pass').value = calConfig.caldavPass  || '';
     document.getElementById('cal-caldav-cal').value  = calConfig.caldavCal   || '';
@@ -1707,7 +1826,7 @@ function harvestCalUI() {
     calConfig.method      = document.getElementById('cal-method').value;
     calConfig.email       = document.getElementById('cal-email').value.trim();
     calConfig.googleJson  = document.getElementById('cal-google-json').value.trim();
-    calConfig.googleCalId = document.getElementById('cal-google-id').value.trim() || 'primary';
+    calConfig.googleCalId = document.getElementById('cal-google-id').value.trim() || CAL_DEFAULTS.googleCalId;
     calConfig.caldavUrl   = document.getElementById('cal-caldav-url').value.trim();
     calConfig.caldavUser  = document.getElementById('cal-caldav-user').value.trim();
     calConfig.caldavPass  = document.getElementById('cal-caldav-pass').value.trim();
@@ -1716,6 +1835,7 @@ function harvestCalUI() {
 }
 
 async function saveCalConfig() {
+    if (!calLoaded) throw new Error('Calendar settings were not loaded');
     harvestCalUI();
     await db.collection('private').doc('calendar').set(calConfig);
 }
@@ -1731,7 +1851,7 @@ document.getElementById('cal-method').addEventListener('change', updateCalFields
 
 // ── CalDAV Discovery ──────────────────────────────────────────────
 document.getElementById('findCalendarsBtn').addEventListener('click', async () => {
-    const url  = document.getElementById('cal-caldav-url').value.trim()  || 'https://caldav.icloud.com/';
+    const url  = document.getElementById('cal-caldav-url').value.trim()  || CAL_DEFAULTS.caldavUrl;
     const user = document.getElementById('cal-caldav-user').value.trim();
     const pass = document.getElementById('cal-caldav-pass').value.trim();
     // Empty is fine when the server has a calendar file (groveminder-secrets/calendar.php): it supplies the login.
@@ -1751,13 +1871,13 @@ document.getElementById('findCalendarsBtn').addEventListener('click', async () =
         const data = await resp.json();
         if (!data.ok) throw new Error(data.error || 'Unknown error');
         if (!data.calendars || !data.calendars.length) {
-            result.innerHTML = '<p style="color:var(--danger)">No calendars found for this account.</p>';
+            result.innerHTML = '<p class="err">No calendars found for this account.</p>';
         } else {
             result.innerHTML = data.calendars.map(c =>
-                `<div style="display:flex;align-items:center;gap:0.6rem;margin-bottom:0.5rem;flex-wrap:wrap">
+                `<div class="row-center">
                     <button class="btn-sm use-cal-btn" data-url="${escHtml(c.url)}">Use this</button>
                     <strong>${escHtml(c.name)}</strong>
-                    <span style="font-size:0.72rem;color:var(--text-light)">${escHtml(c.url)}</span>
+                    <span class="url">${escHtml(c.url)}</span>
                 </div>`).join('');
             result.querySelectorAll('.use-cal-btn').forEach(b => {
                 b.addEventListener('click', () => {
@@ -1767,7 +1887,7 @@ document.getElementById('findCalendarsBtn').addEventListener('click', async () =
             });
         }
     } catch (e) {
-        result.innerHTML = `<p style="color:var(--danger)">Discovery failed: ${escHtml(e.message)}</p>`;
+        result.innerHTML = `<p class="err">Discovery failed: ${escHtml(e.message)}</p>`;
     }
     result.style.display = 'block';
     btn.disabled = false;
@@ -1780,17 +1900,26 @@ async function loadBookings() {
     const confEl  = document.getElementById('bookings-confirmed');
     const declEl  = document.getElementById('bookings-declined');
     pendEl.innerHTML = confEl.innerHTML = declEl.innerHTML =
-        '<p style="color:var(--text-light);font-size:0.875rem">Loading…</p>';
+        noteHtml('Loading…');
 
     try {
-        const snap = await db.collection('bookings')
-            .orderBy('createdAt', 'desc')
-            .limit(100)
-            .get();
+        // Pending requests are fetched on their own so an old one never falls off the
+        // 100-newest window. No orderBy here: that would need a composite index.
+        const [snap, pendSnap] = await Promise.all([
+            db.collection('bookings').orderBy('createdAt', 'desc').limit(100).get(),
+            db.collection('bookings').where('status', '==', 'pending').get(),
+        ]);
+        const seen = new Set(), rows = [];
+        [pendSnap, snap].forEach(sn => sn.forEach(doc => {
+            if (seen.has(doc.id)) return;
+            seen.add(doc.id);
+            rows.push({ id: doc.id, ...doc.data() });
+        }));
+        const millis = v => (v && v.toMillis ? v.toMillis() : (+v || 0));
+        rows.sort((a, b) => millis(b.createdAt) - millis(a.createdAt));
 
         const pending = [], confirmed = [], declined = [];
-        snap.forEach(doc => {
-            const d = { id: doc.id, ...doc.data() };
+        rows.forEach(d => {
             if      (d.status === 'confirmed') confirmed.push(d);
             else if (d.status === 'declined')  declined.push(d);
             else                               pending.push(d);
@@ -1800,14 +1929,14 @@ async function loadBookings() {
         renderBookingList(confEl,  confirmed, 'confirmed');
         renderBookingList(declEl,  declined,  'declined');
     } catch (e) {
-        const msg = `<p style="color:var(--danger);font-size:0.875rem">Failed to load: ${escHtml(e.message)}</p>`;
+        const msg = noteHtml('Failed to load: ' + e.message, true);
         pendEl.innerHTML = confEl.innerHTML = declEl.innerHTML = msg;
     }
 }
 
 function renderBookingList(container, bookings, listType) {
     if (!bookings.length) {
-        container.innerHTML = '<p style="color:var(--text-light);font-size:0.875rem">None.</p>';
+        container.innerHTML = noteHtml('None.');
         return;
     }
     container.innerHTML = '';
@@ -1827,14 +1956,23 @@ function renderBookingList(container, bookings, listType) {
             </div>
             <div class="booking-actions">
                 ${listType === 'pending'   ? `<button class="btn-primary bk-confirm" title="Confirm and push to calendar">Confirm</button>` : ''}
-                ${listType !== 'declined'  ? `<button class="btn-sm bk-decline" style="color:var(--danger);border-color:var(--danger)">Decline</button>` : ''}
+                ${listType !== 'declined'  ? `<button class="btn-sm btn-danger-outline bk-decline">Decline</button>` : ''}
                 ${listType === 'confirmed' ? `<span class="booking-badge confirmed">Confirmed</span>` : ''}
                 ${listType === 'declined'  ? `<span class="booking-badge declined">Declined</span>` : ''}
             </div>`;
-        card.querySelector('.bk-confirm')?.addEventListener('click', () => confirmBooking(b));
-        card.querySelector('.bk-decline')?.addEventListener('click', () => declineBooking(b));
+        card.querySelector('.bk-confirm')?.addEventListener('click', () => confirmBooking(b, card));
+        card.querySelector('.bk-decline')?.addEventListener('click', () => declineBooking(b, card));
         container.appendChild(card);
     });
+}
+
+function noteHtml(text, isError) {
+    return `<p class="note${isError ? ' error' : ''}">${escHtml(text)}</p>`;
+}
+
+function showPendingEmptyIfNone() {
+    const el = document.getElementById('pending-list');
+    if (!el.querySelector('.testimonial-admin-card')) el.innerHTML = noteHtml('No pending submissions.');
 }
 
 function escHtml(str) {
@@ -1847,62 +1985,53 @@ async function authHeaders() {
     return user ? { 'X-Firebase-Token': await user.getIdToken() } : {};
 }
 
-async function confirmBooking(booking) {
+async function setBookingStatus(booking, card, status, okText, failText) {
+    const buttons = card ? card.querySelectorAll('button') : [];
+    buttons.forEach(x => { x.disabled = true; });
     try {
-        await db.collection('bookings').doc(booking.id).update({ status: 'confirmed' });
-        showToast('✓ Booking confirmed.', 'success');
-        loadBookings();
-        calPush(booking);
-        if (booking.email) sendMail('booking_confirmed', buildVars(booking));
+        await db.collection('bookings').doc(booking.id).update({ status });
     } catch (e) {
-        showToast("Couldn't confirm this booking — try again.", 'error');
+        buttons.forEach(x => { x.disabled = false; });
+        showToast(failText, 'error');
+        return false;
     }
+    showToast(okText, 'success');
+    loadBookings();
+    return true;
 }
 
-async function declineBooking(booking) {
-    try {
-        await db.collection('bookings').doc(booking.id).update({ status: 'declined' });
-        showToast('Booking declined.', 'success');
-        loadBookings();
-        if (booking.email) sendMail('booking_declined', buildVars(booking));
-    } catch (e) {
-        showToast("Couldn't decline this booking — try again.", 'error');
+async function confirmBooking(booking, card) {
+    if (!await setBookingStatus(booking, card, 'confirmed', '✓ Booking confirmed.', "Couldn't confirm this booking — try again.")) return;
+    const pushed = await calPush(booking);   // true, false, or null when nothing was attempted
+    if (pushed !== null) {
+        try { await db.collection('bookings').doc(booking.id).update({ calPushed: pushed }); } catch { /* the status is already saved */ }
     }
+    if (booking.email) await sendMail('booking_confirmed', buildVars(booking));
 }
 
-async function updateBookingStatus(id, status) {
-    try {
-        await db.collection('bookings').doc(id).update({ status });
-        showToast(status === 'declined' ? 'Booking declined.' : '✓ Status updated.', 'success');
-        loadBookings();
-    } catch (e) {
-        showToast("Couldn't update this booking — try again.", 'error');
-    }
+async function declineBooking(booking, card) {
+    if (!await setBookingStatus(booking, card, 'declined', 'Booking declined.', "Couldn't decline this booking — try again.")) return;
+    if (booking.email) await sendMail('booking_declined', buildVars(booking));
 }
 
+// Resolves true (added), false (failed) or null (nothing to do)
 async function calPush(booking) {
-    if (calConfig.method === 'none') return;
+    if (calConfig.method === 'none') return null;
 
     const payload = {
         method:  calConfig.method,
-        booking: {
-            name:    booking.name    || '',
-            email:   booking.email   || '',
-            phone:   booking.phone   || '',
-            service: booking.service || '',
-            date:    booking.date    || '',
-            time:    booking.time    || '',
-            notes:   booking.notes   || '',
-        },
+        booking: buildVars(booking),
         cal: {},
     };
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (typeof tz === 'string' && tz) payload.booking.timezone = tz;
 
     if (calConfig.method === 'email') {
         payload.cal.email = calConfig.email || config.email;
     } else if (calConfig.method === 'google') {
         // Credentials left empty in Settings are not sent; a server calendar file then supplies them.
         if (calConfig.googleJson) payload.cal.googleJson = calConfig.googleJson;
-        payload.cal.googleCalId = calConfig.googleCalId || 'primary';
+        payload.cal.googleCalId = calConfig.googleCalId || CAL_DEFAULTS.googleCalId;
     } else if (calConfig.method === 'caldav') {
         payload.cal.caldavUrl  = calConfig.caldavCal || calConfig.caldavUrl;
         if (calConfig.caldavUser) payload.cal.caldavUser = calConfig.caldavUser;
@@ -1916,13 +2045,13 @@ async function calPush(booking) {
             body:    JSON.stringify(payload),
         });
         const data = await resp.json();
-        if (data.ok && !data.skipped) {
-            showToast('✓ Added to calendar.', 'success');
-        } else if (!data.ok) {
-            showToast("Couldn't add to calendar — check Settings → Auto-add to Calendar.", 'error');
-        }
+        if (!data.ok) throw new Error(data.error);
+        if (data.skipped) return null;
+        showToast('✓ Added to calendar.', 'success');
+        return true;
     } catch (e) {
         showToast("Couldn't add to calendar — check Settings → Auto-add to Calendar.", 'error');
+        return false;
     }
 }
 
@@ -1955,9 +2084,11 @@ async function sendMail(form, vars) {
             body:    JSON.stringify({ form, vars }),
         });
         const data = await resp.json();
-        if (!data.ok) showToast("Email delivery failed — check your contact email in Settings.", 'error');
+        if (!data.ok) throw new Error(data.error);
+        return true;
     } catch (e) {
-        showToast("Email delivery failed — check your contact email in Settings.", 'error');
+        showToast('Email delivery failed — check the server mail setup.', 'error');
+        return false;
     }
 }
 
@@ -1988,16 +2119,14 @@ function renderTemplateEditor() {
         el.innerHTML = `
             <summary>${t.label}</summary>
             <div class="cal-instructions-body">
-                <p style="margin-bottom:0.75rem;font-size:0.8rem">${escHtml(t.hint)}</p>
-                <div class="field-group" style="margin-bottom:0.5rem">
-                    <label style="font-size:0.75rem;margin-bottom:0.3rem">Subject</label>
-                    <input id="tmpl-subj-${t.key}" type="text" value="${escHtml(subj)}"
-                        style="width:100%;padding:0.55rem 0.75rem;border:1px solid #ddd;border-radius:4px;font-family:Lato,sans-serif;font-size:0.875rem;background:var(--bg)">
+                <p class="tmpl-hint">${escHtml(t.hint)}</p>
+                <div class="field-group tight">
+                    <label class="tiny">Subject</label>
+                    <input id="tmpl-subj-${t.key}" class="ctl tmpl" type="text" value="${escHtml(subj)}">
                 </div>
                 <div class="field-group">
-                    <label style="font-size:0.75rem;margin-bottom:0.3rem">Body</label>
-                    <textarea id="tmpl-body-${t.key}" rows="6"
-                        style="width:100%;padding:0.55rem 0.75rem;border:1px solid #ddd;border-radius:4px;font-family:Lato,sans-serif;font-size:0.85rem;background:var(--bg);resize:vertical;white-space:pre">${escHtml(body)}</textarea>
+                    <label class="tiny">Body</label>
+                    <textarea id="tmpl-body-${t.key}" class="ctl tmpl fs-85 area pre" rows="6">${escHtml(body)}</textarea>
                 </div>
             </div>`;
         list.appendChild(el);

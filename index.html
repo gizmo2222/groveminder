@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-HSiik1YpCkJwt+pyxQ70aTs8nRzMJyV8PqCgnjIoEPU=' 'sha256-RxWMg0qAqB1Cu+YQH+0EwwX4VdJYjiKBuyq4UPfSNag=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-HSiik1YpCkJwt+pyxQ70aTs8nRzMJyV8PqCgnjIoEPU=' 'sha256-2YeXC+yEJz0IDKCyRmB0iUusZSc2Xj+LiMASOQ3yC04=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -31,9 +31,17 @@
             --text:          #2D2D2D;
             --text-light:    #666;
             --danger:        #e74c3c;
+            --line:          color-mix(in srgb, var(--primary) 10%, var(--bg));
+            --on-dark:       color-mix(in srgb, var(--white) 88%, transparent);
+            --on-dark-soft:  color-mix(in srgb, var(--white) 65%, transparent);
+            --glass:         color-mix(in srgb, var(--white) 5%, transparent);
         }
 
-        html { scroll-behavior: smooth; }
+        /* --gm-bar-h is the demo bar's height (demo-firebase.js); 0 on a real site. */
+        html { scroll-behavior: smooth; scroll-padding-top: calc(64px + var(--gm-bar-h, 0px)); }
+
+        button, input, select, textarea { font-family: inherit; }
+        :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
         body {
             font-family: 'Lato', sans-serif;
@@ -45,7 +53,7 @@
         /* ── Navigation ───────────────────────────────────── */
         nav {
             position: fixed;
-            top: 0;
+            top: var(--gm-bar-h, 0px);
             width: 100%;
             background: var(--primary);
             z-index: 100;
@@ -92,9 +100,13 @@
             flex-direction: column;
             gap: 5px;
             cursor: pointer;
+            align-items: center;
+            justify-content: center;
             background: none;
             border: none;
-            padding: 4px;
+            min-width: 44px;
+            min-height: 44px;
+            margin-right: -10px;
         }
 
         .nav-toggle span {
@@ -102,7 +114,6 @@
             width: 24px;
             height: 2px;
             background: var(--white);
-            transition: all 0.3s;
         }
 
         /* ── Hero ─────────────────────────────────────────── */
@@ -128,14 +139,17 @@
 
         .hero-content { position: relative; z-index: 1; }
 
-        .hero-emoji {
-            font-size: clamp(4rem, 9vw, 7rem);
-            line-height: 1;
+        .hero-emoji, .hero-image {
             display: block;
             margin: 0 auto 1.25rem;
             filter: drop-shadow(0 4px 20px color-mix(in srgb, var(--accent) 50%, transparent));
             animation: float 4s ease-in-out infinite;
             will-change: transform;
+        }
+
+        .hero-emoji {
+            font-size: clamp(4rem, 9vw, 7rem);
+            line-height: 1;
             user-select: none;
         }
 
@@ -143,11 +157,6 @@
         .hero-image {
             width: clamp(80px, 12vw, 140px);
             height: auto;
-            display: block;
-            margin: 0 auto 1.25rem;
-            filter: drop-shadow(0 4px 20px color-mix(in srgb, var(--accent) 50%, transparent));
-            animation: float 4s ease-in-out infinite;
-            will-change: transform;
         }
 
         @keyframes float {
@@ -175,7 +184,7 @@
         }
 
         .hero-desc {
-            color: rgba(255,255,255,0.82);
+            color: color-mix(in srgb, var(--white) 82%, transparent);
             max-width: 520px;
             margin: 0 auto 2.5rem;
             font-size: 1.05rem;
@@ -192,7 +201,7 @@
         /* ── Buttons ──────────────────────────────────────── */
         .btn-primary {
             background: var(--accent);
-            color: var(--primary);
+            color: var(--primary-dark);
             padding: 0.8rem 2.25rem;
             border-radius: 4px;
             font-weight: 700;
@@ -233,13 +242,42 @@
 
         .btn-outline:hover {
             background: var(--accent);
-            color: var(--primary);
+            color: var(--primary-dark);
         }
 
         /* ── Sections ─────────────────────────────────────── */
         section { padding: 5.5rem 2rem; }
 
         .section-inner { max-width: 1100px; margin: 0 auto; }
+
+        .legend-dot.available {
+            background: color-mix(in srgb, var(--accent) 40%, transparent);
+            border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+        }
+
+        .legend-dot.selected { background: var(--primary); }
+
+        .btn-block { width: 100%; }
+
+        .section-label.on-dark { color: color-mix(in srgb, var(--accent) 80%, transparent); }
+
+        .ref-prompt { text-align: center; margin: 3.5rem 0 2rem; }
+
+        .ref-prompt-text {
+            font-family: 'Playfair Display', serif;
+            font-style: italic;
+            color: color-mix(in srgb, var(--white) 50%, transparent);
+            font-size: 0.9rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .divider.centered { margin-left: auto; margin-right: auto; }
+
+        .label-hint { font-weight: 400; opacity: 0.6; }
+
+        .form-group textarea.field-tall { min-height: 110px; }
+
+        .footer-copy { margin-top: 0.4rem; font-size: 0.75rem; opacity: 0.6; }
 
         .section-label {
             font-size: 0.75rem;
@@ -277,7 +315,7 @@
         }
 
         .service-card {
-            border: 1px solid #ece8df;
+            border: 1px solid var(--line);
             border-radius: 10px;
             padding: 2rem 1.75rem;
             text-align: center;
@@ -312,7 +350,7 @@
         .service-rate {
             margin-top: 0.9rem;
             padding-top: 0.75rem;
-            border-top: 1px solid #ece8df;
+            border-top: 1px solid var(--line);
             font-size: 0.85rem;
             font-weight: 700;
             color: var(--primary);
@@ -365,7 +403,7 @@
             justify-content: center;
         }
 
-        .cal-nav:hover { background: var(--accent); color: var(--primary); }
+        .cal-nav:hover { background: var(--accent); }
 
         .cal-month {
             font-family: 'Playfair Display', serif;
@@ -465,7 +503,8 @@
 
         .form-group { margin-bottom: 1rem; }
 
-        .form-group label {
+        .form-group label,
+        .form-group .label {
             display: block;
             font-family: 'Playfair Display', serif;
             font-style: italic;
@@ -480,7 +519,7 @@
         .form-group textarea {
             width: 100%;
             padding: 0.65rem 0.85rem;
-            border: 1px solid #ddd;
+            border: 1px solid color-mix(in srgb, var(--text) 15%, var(--white));
             border-radius: 4px;
             font-family: 'Lato', sans-serif;
             font-size: 0.9rem;
@@ -521,19 +560,21 @@
             background: var(--white);
             border-radius: 8px;
             padding: 1.75rem;
-            border: 1px solid #ece8df;
+            border: 1px solid var(--line);
         }
 
         .success-msg {
             display: none;
-            background: #eafaf1;
-            border: 1px solid #27ae60;
+            background: color-mix(in srgb, var(--success) 10%, var(--white));
+            border: 1px solid var(--success);
             border-radius: 4px;
             padding: 1rem;
-            color: #1e8449;
+            color: color-mix(in srgb, var(--success) 75%, var(--primary-dark));
             font-size: 0.875rem;
             margin-top: 1rem;
         }
+
+        .send-error { color: var(--danger); margin-top: 0.75rem; font-size: 0.95rem; }
 
         .field-error {
             font-family: 'Playfair Display', serif;
@@ -547,16 +588,16 @@
         .form-group.is-invalid select,
         .form-group.is-invalid textarea {
             border-color: var(--danger);
-            background: #fff8f8;
+            background: color-mix(in srgb, var(--danger) 4%, var(--white));
         }
 
         .ref-form-wrap .form-group.is-invalid input,
         .ref-form-wrap .form-group.is-invalid textarea {
-            border-color: #e05070;
-            background: rgba(196,30,58,0.12);
+            border-color: color-mix(in srgb, var(--danger) 80%, var(--white));
+            background: color-mix(in srgb, var(--danger) 15%, transparent);
         }
 
-        .ref-form-wrap .field-error { color: #ff8888; }
+        .ref-form-wrap .field-error { color: color-mix(in srgb, var(--danger) 60%, var(--white)); }
 
         /* ── Testimonials ─────────────────────────────────── */
         #testimonials { background: var(--primary); }
@@ -569,7 +610,7 @@
         }
 
         .testimonial-card {
-            background: rgba(255,255,255,0.05);
+            background: var(--glass);
             border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
             border-radius: 10px;
             padding: 1.75rem;
@@ -607,7 +648,7 @@
         .testimonial-quote {
             font-family: 'Playfair Display', serif;
             font-style: italic;
-            color: rgba(255,255,255,0.88);
+            color: var(--on-dark);
             line-height: 1.75;
             margin-bottom: 1.25rem;
             font-size: 0.975rem;
@@ -615,18 +656,18 @@
 
         .testimonial-author {
             font-size: 0.875rem;
-            color: var(--accent);
+            color: var(--accent-light);
             font-weight: 700;
         }
 
         .testimonial-role {
             font-size: 0.78rem;
-            color: rgba(255,255,255,0.65);
+            color: var(--on-dark-soft);
             margin-top: 2px;
         }
 
         .ref-form-wrap {
-            background: rgba(255,255,255,0.05);
+            background: var(--glass);
             border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
             border-radius: 12px;
             padding: 2rem;
@@ -636,28 +677,30 @@
 
         .ref-form-wrap .form-title { color: var(--white); }
 
-        .ref-form-wrap .form-group label { color: rgba(255,255,255,0.88); }
+        .ref-form-wrap .form-group label,
+        .ref-form-wrap .form-group .label { color: var(--on-dark); }
+        .ref-form-wrap .send-error { color: color-mix(in srgb, var(--danger) 40%, var(--white)); }
 
         .ref-form-wrap .form-group input,
         .ref-form-wrap .form-group textarea {
-            background: rgba(255,255,255,0.07);
-            border-color: rgba(255,255,255,0.15);
+            background: color-mix(in srgb, var(--white) 7%, transparent);
+            border-color: color-mix(in srgb, var(--white) 15%, transparent);
             color: var(--white);
         }
 
         .ref-form-wrap .form-group input::placeholder,
-        .ref-form-wrap .form-group textarea::placeholder { color: rgba(255,255,255,0.3); }
+        .ref-form-wrap .form-group textarea::placeholder { color: color-mix(in srgb, var(--white) 30%, transparent); }
 
         .ref-form-wrap .form-group input:focus,
         .ref-form-wrap .form-group textarea:focus {
-            background: rgba(255,255,255,0.1);
+            background: color-mix(in srgb, var(--white) 10%, transparent);
             border-color: var(--accent);
         }
 
         .ref-success {
-            background: rgba(39,174,96,0.15) !important;
-            border-color: rgba(39,174,96,0.4) !important;
-            color: #2ecc71 !important;
+            background: color-mix(in srgb, var(--success) 15%, transparent);
+            border-color: color-mix(in srgb, var(--success) 40%, transparent);
+            color: color-mix(in srgb, var(--success) 70%, var(--white));
         }
 
         /* ── Star picker ──────────────────────────────────── */
@@ -666,7 +709,11 @@
         .star-pick {
             font-size: 1.9rem;
             cursor: pointer;
-            color: rgba(255,255,255,0.2);
+            color: color-mix(in srgb, var(--white) 25%, transparent);
+            background: none;
+            border: 0;
+            padding: 0.15rem;
+            border-radius: 4px;
             line-height: 1;
             transition: color 0.1s;
             user-select: none;
@@ -682,9 +729,7 @@
             align-items: start;
         }
 
-        .faq-list { margin-bottom: 0; }
-
-        .faq-item { border-bottom: 1px solid #ece8df; }
+        .faq-item { border-bottom: 1px solid var(--line); }
 
         .faq-question {
             width: 100%;
@@ -737,8 +782,6 @@
             align-items: center;
         }
 
-        .rates-text .section-title { margin-bottom: 1rem; }
-
         .rates-text p {
             color: var(--text-light);
             margin-bottom: 1rem;
@@ -750,7 +793,7 @@
         #pay { background: var(--primary); text-align: center; }
 
         .pay-desc {
-            color: rgba(255,255,255,0.68);
+            color: color-mix(in srgb, var(--white) 68%, transparent);
             max-width: 480px;
             margin: 0 auto 2.75rem;
             font-size: 0.95rem;
@@ -776,34 +819,24 @@
             transition: border-color 0.2s, color 0.2s, transform 0.2s, box-shadow 0.2s;
             min-width: 190px;
             justify-content: center;
+            background: transparent;
+            border: 1.5px solid color-mix(in srgb, var(--white) 28%, transparent);
+            color: var(--on-dark);
         }
 
         .pay-btn:hover {
             border-color: var(--accent);
             color: var(--accent);
             transform: translateY(-3px);
-            box-shadow: 0 10px 28px rgba(0,0,0,0.18);
+            box-shadow: 0 10px 28px color-mix(in srgb, var(--primary-dark) 18%, transparent);
         }
 
-        .pay-venmo,
-        .pay-cashapp,
-        .pay-zelle {
-            background: transparent;
-            border: 1.5px solid rgba(255,255,255,0.28);
-            color: rgba(255,255,255,0.88);
-        }
         .pay-btn-icon { font-size: 1.3rem; }
-
-        .pay-note {
-            color: rgba(255,255,255,0.35);
-            font-size: 0.78rem;
-            margin-top: 2rem;
-        }
 
         /* ── Footer ───────────────────────────────────────── */
         footer {
             background: color-mix(in srgb, var(--primary-dark) 70%, black);
-            color: rgba(255,255,255,0.4);
+            color: color-mix(in srgb, var(--white) 65%, transparent);
             text-align: center;
             padding: 2rem;
             font-size: 0.85rem;
@@ -899,8 +932,8 @@
                     </div>
                     <div class="cal-grid" id="calGrid"></div>
                     <div class="cal-legend">
-                        <span><span class="legend-dot" style="background:color-mix(in srgb, var(--accent) 40%, transparent);border:1px solid color-mix(in srgb, var(--accent) 60%, transparent)"></span>Available</span>
-                        <span><span class="legend-dot" style="background:var(--primary)"></span>Selected</span>
+                        <span><span class="legend-dot available"></span>Available</span>
+                        <span><span class="legend-dot selected"></span>Selected</span>
                     </div>
                     <p class="cal-hint">Tap a highlighted date to pre-fill the booking form.</p>
                 </div>
@@ -938,7 +971,7 @@
                         <div class="form-row">
                             <div class="form-group">
                                 <label for="b-date">Preferred Date *</label>
-                                <input type="date" id="b-date" name="date" required>
+                                <input type="date" id="b-date" name="date" data-date required>
                             </div>
                             <div class="form-group">
                                 <label for="b-time">Preferred Time</label>
@@ -949,7 +982,7 @@
                             <label for="b-notes">Notes</label>
                             <textarea id="b-notes" maxlength="2000" name="notes"></textarea>
                         </div>
-                        <button type="submit" class="btn-primary" style="width:100%">Send Booking Request</button>
+                        <button type="submit" class="btn-primary btn-block">Send Booking Request</button>
                         <p class="form-note">I'll review your request and get back to you within 24 hours. No commitment until you hear from me.</p>
                         <div class="success-msg" id="bookSuccess">✓ Request sent! I'll be in touch within 24 hours to confirm your booking.</div>
                     </form>
@@ -962,14 +995,14 @@
 <!-- ── Testimonials ───────────────────────────────────────────── -->
 <section id="testimonials">
     <div class="section-inner">
-        <p class="section-label" style="color:color-mix(in srgb, var(--accent) 80%, transparent)">Kind Words</p>
+        <p class="section-label on-dark">Kind Words</p>
         <h2 class="section-title light">Testimonials</h2>
         <div class="divider"></div>
         <div class="testimonials-grid" id="testimonialsGrid"></div>
 
-        <div style="text-align:center;margin:3.5rem 0 2rem">
-            <p style="font-family:'Playfair Display',serif;font-style:italic;color:rgba(255,255,255,0.5);font-size:0.9rem;margin-bottom:0.75rem">Worked with me?</p>
-            <div class="divider" style="margin:0 auto"></div>
+        <div class="ref-prompt">
+            <p class="ref-prompt-text">Worked with me?</p>
+            <div class="divider centered"></div>
         </div>
         <div class="ref-form-wrap">
             <h3 class="form-title">Leave a Testimonial</h3>
@@ -986,17 +1019,17 @@
                     </div>
                 </div>
                 <div class="form-group">
-                    <label for="r-email">Email <span style="font-weight:400;opacity:0.6">(optional — for a thank-you note)</span></label>
+                    <label for="r-email">Email <span class="label-hint">(optional — for a thank-you note)</span></label>
                     <input type="email" id="r-email" maxlength="200" placeholder="your@email.com">
                 </div>
                 <div class="form-group">
-                    <label>How did I do?</label>
-                    <div class="star-pick-wrap" id="refStars">
-                        <span class="star-pick" data-val="1">★</span>
-                        <span class="star-pick" data-val="2">★</span>
-                        <span class="star-pick" data-val="3">★</span>
-                        <span class="star-pick" data-val="4">★</span>
-                        <span class="star-pick" data-val="5">★</span>
+                    <span class="label" id="refStarsLabel">How did I do?</span>
+                    <div class="star-pick-wrap" id="refStars" role="group" aria-labelledby="refStarsLabel">
+                        <button type="button" class="star-pick" data-val="1" aria-label="1 star">★</button>
+                        <button type="button" class="star-pick" data-val="2" aria-label="2 stars">★</button>
+                        <button type="button" class="star-pick" data-val="3" aria-label="3 stars">★</button>
+                        <button type="button" class="star-pick" data-val="4" aria-label="4 stars">★</button>
+                        <button type="button" class="star-pick" data-val="5" aria-label="5 stars">★</button>
                     </div>
                 </div>
                 <div class="form-group">
@@ -1035,9 +1068,9 @@
                         </div>
                         <div class="form-group">
                             <label for="q-question">Your Question *</label>
-                            <textarea id="q-question" maxlength="2000" name="question" required style="min-height:110px" placeholder="What would you like to know?"></textarea>
+                            <textarea id="q-question" maxlength="2000" name="question" required class="field-tall" placeholder="What would you like to know?"></textarea>
                         </div>
-                        <button type="submit" class="btn-primary" style="width:100%">Ask Away</button>
+                        <button type="submit" class="btn-primary btn-block">Ask Away</button>
                         <div class="success-msg" id="qaSuccess">✓ Question received! I'll reply to your email within 24 hours.</div>
                     </form>
                 </div>
@@ -1082,7 +1115,7 @@
                             <label for="ra-details">Details</label>
                             <textarea id="ra-details" maxlength="2000" name="details"></textarea>
                         </div>
-                        <button type="submit" class="btn-primary" style="width:100%">Request Rate Info</button>
+                        <button type="submit" class="btn-primary btn-block">Request Rate Info</button>
                         <div class="success-msg" id="ratesSuccess">✓ Got it! I'll send rate details to your email shortly.</div>
                     </form>
                 </div>
@@ -1095,7 +1128,7 @@
 <section id="pay">
     <div class="section-inner">
         <h2 class="section-title light">Pay Securely</h2>
-        <div class="divider" style="margin-left:auto;margin-right:auto"></div>
+        <div class="divider centered"></div>
         <p class="pay-desc">Please include your name and the date of service in the payment note — thank you!</p>
         <div class="pay-buttons">
             <a href="#" class="pay-btn pay-venmo" target="_blank" rel="noopener" id="venmoLink">
@@ -1114,7 +1147,7 @@
 <!-- ── Footer ─────────────────────────────────────────────────── -->
 <footer>
     <p><span id="footerSiteName"></span> <span id="footerEmailWrap" hidden> &nbsp;·&nbsp; <a id="footerEmail"></a></span></p>
-    <p style="margin-top:0.4rem;font-size:0.75rem;opacity:0.6">© <span id="footerYear"></span> <span id="footerCopyright"></span>. All rights reserved.</p>
+    <p class="footer-copy">© <span id="footerYear"></span> <span id="footerCopyright"></span>. All rights reserved.</p>
 </footer>
 
 <script>
@@ -1181,6 +1214,12 @@ const DEFAULTS = {
 };
 
 let AVAILABLE_DATES = [];
+let CONTACT_EMAIL = '';
+
+// Local calendar date as YYYY-MM-DD (toISOString would give the UTC date).
+function localIso(d) {
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
 
 async function loadConfig() {
     let cfg = DEFAULTS;
@@ -1188,7 +1227,7 @@ async function loadConfig() {
         const doc = await db.collection('config').doc('settings').get();
         if (doc.exists) cfg = { ...DEFAULTS, ...doc.data() };
     } catch { /* use defaults */ }
-    applyConfig(cfg);
+    try { applyConfig(cfg); } catch (err) { console.error('applyConfig failed', err); }
 }
 
 function applyConfig(cfg) {
@@ -1197,10 +1236,15 @@ function applyConfig(cfg) {
     // `colors` overrides in site-config.js stay on top either way
     applyTheme(siteTheme(cfg.theme));
 
+    // A hand-edited settings document can hold the wrong shape; fall back to the
+    // defaults rather than aborting the rest of the page.
+    const arr = v => Array.isArray(v) ? v.filter(Boolean) : null;
+    CONTACT_EMAIL = typeof cfg.email === 'string' ? cfg.email : '';
+
     // Email
-    if (cfg.email) {
-        document.getElementById('footerEmail').href = `mailto:${cfg.email}`;
-        document.getElementById('footerEmail').textContent = cfg.email;
+    if (CONTACT_EMAIL) {
+        document.getElementById('footerEmail').href = `mailto:${CONTACT_EMAIL}`;
+        document.getElementById('footerEmail').textContent = CONTACT_EMAIL;
         document.getElementById('footerEmailWrap').hidden = false;
     }
 
@@ -1216,7 +1260,7 @@ function applyConfig(cfg) {
     else                     zelleEl.style.display = 'none';
 
     // Services grid
-    const active = (cfg.services || DEFAULTS.services).filter(s => s.active !== false);
+    const active = (arr(cfg.services) || arr(DEFAULTS.services) || []).filter(s => s.active !== false);
     document.getElementById('servicesGrid').innerHTML = active.map(s => {
         const r = s.rate;
         const rateHtml = (r && r.public && r.base)
@@ -1240,11 +1284,11 @@ function applyConfig(cfg) {
     document.getElementById('ra-service').innerHTML = opts;
 
     // Calendar
-    AVAILABLE_DATES = cfg.availableDates || [];
+    AVAILABLE_DATES = arr(cfg.availableDates) || [];
     renderCalendar();
 
     // Testimonials
-    const approved = (cfg.testimonials || DEFAULTS.testimonials).filter(t => t.quote && t.name);
+    const approved = (arr(cfg.testimonials) || arr(DEFAULTS.testimonials) || []).filter(t => t.quote && t.name);
     document.getElementById('testimonialsGrid').innerHTML = approved.length
         ? approved.map(t => `
         <div class="testimonial-card">
@@ -1256,7 +1300,7 @@ function applyConfig(cfg) {
         : `<p class="testimonials-empty">${esc(siteCopy('testimonialsEmpty'))}</p>`;
 
     // FAQ
-    document.getElementById('faqList').innerHTML = (cfg.faq || DEFAULTS.faq).map(item => `
+    document.getElementById('faqList').innerHTML = (arr(cfg.faq) || arr(DEFAULTS.faq) || []).map(item => `
         <div class="faq-item">
             <button class="faq-question">${esc(item.q)} <span class="arrow">▾</span></button>
             <div class="faq-answer"><div class="faq-answer-inner">${esc(item.a)}</div></div>
@@ -1271,11 +1315,32 @@ function notify(form, vars) {
     // The server repeats the spam checks: it ignores a request that fills the hidden
     // "website" field or arrives within 3 seconds (elapsed, in ms since the page loaded).
     const trap = document.querySelector('input[name="website"][data-notify="' + form + '"]');
-    fetch('mailer.php', {
+    return fetch('mailer.php', {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify({ form, vars, website: trap ? trap.value : '', elapsed: Math.round(performance.now()) }),
-    }).catch(() => {});
+    }).then(async res => {
+        let data = null;
+        try { data = await res.json(); } catch { /* not JSON */ }
+        if (!res.ok || !data || data.ok === false) throw new Error('mail failed');
+    });
+}
+
+// Replaces the success message with an error under the form.
+function showSendError(form, successId) {
+    document.getElementById(successId).style.display = 'none';
+    let el = form.querySelector('.send-error');
+    if (!el) {
+        el = document.createElement('p');
+        el.className = 'send-error';
+        el.setAttribute('role', 'alert');
+        form.appendChild(el);
+    }
+    el.textContent = 'Sorry, that did not go through.' +
+        (CONTACT_EMAIL ? ' Please email ' + CONTACT_EMAIL + ' directly.' : ' Please try again later.');
+}
+function clearSendError(form) {
+    form.querySelector('.send-error')?.remove();
 }
 
 function esc(str) {
@@ -1300,6 +1365,8 @@ function validateForm(form) {
         let msg = '';
         if (!field.value.trim()) {
             msg = 'This field is required.';
+        } else if ((field.type === 'date' || field.hasAttribute('data-date')) && !/^\d{4}-\d{2}-\d{2}$/.test(field.value.trim())) {
+            msg = 'Please pick a date from the calendar.';
         } else if (field.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(field.value.trim())) {
             msg = 'Please enter a valid email address.';
         }
@@ -1320,6 +1387,13 @@ function validateForm(form) {
 const MONTHS = ['January','February','March','April','May','June',
                 'July','August','September','October','November','December'];
 let calDate = new Date();
+calDate.setDate(1); // day 1 so stepping months never overflows (31st -> next month)
+
+(function() {
+    const d = document.getElementById('b-date'), t = new Date();
+    d.min = localIso(t);
+    d.max = localIso(new Date(t.getFullYear() + 2, t.getMonth(), t.getDate()));
+})();
 
 function renderCalendar() {
     const year  = calDate.getFullYear();
@@ -1338,13 +1412,13 @@ function renderCalendar() {
 
     const firstDay    = new Date(year, month, 1).getDay();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const todayStr    = new Date().toISOString().slice(0, 10);
+    const todayStr    = localIso(new Date());
     const selected    = document.getElementById('b-date').value;
 
     for (let i = 0; i < firstDay; i++) grid.appendChild(document.createElement('div'));
 
     for (let d = 1; d <= daysInMonth; d++) {
-        const dateStr = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+        const dateStr = localIso(new Date(year, month, d));
         const el = document.createElement('div');
         el.className = 'cal-day';
         el.textContent = d;
@@ -1397,19 +1471,25 @@ document.getElementById('bookingForm').addEventListener('submit', async e => {
     const date    = document.getElementById('b-date').value;
     const time    = document.getElementById('b-time').value;
     const notes   = document.getElementById('b-notes').value.trim();
-    if (looksLikeBot(form)) { form.reset(); document.getElementById('bookSuccess').style.display = 'block'; return; }
+    if (looksLikeBot(form)) { form.reset(); renderCalendar(); document.getElementById('bookSuccess').style.display = 'block'; return; }
+    const label = btn.textContent;
     btn.disabled = true;
     btn.textContent = 'Sending…';
+    clearSendError(form);
+    let saved = false;
     try {
         await db.collection('bookings').add({ name, email, phone, service, date, time, notes, status: 'pending', createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+        saved = true;
         form.reset();
-    } catch { /* show success regardless */ }
-    document.getElementById('bookSuccess').style.display = 'block';
+        renderCalendar();
+    } catch { /* reported below */ }
     btn.disabled = false;
-    btn.textContent = 'Send Booking Request';
-    notify('booking', { name, email, phone, service, date, time, notes });
+    btn.textContent = label;
+    if (!saved) { showSendError(form, 'bookSuccess'); return; }
+    document.getElementById('bookSuccess').style.display = 'block';
+    notify('booking', { name, email, phone, service, date, time, notes }).catch(() => {});
 });
-document.getElementById('qaForm').addEventListener('submit', e => {
+document.getElementById('qaForm').addEventListener('submit', async e => {
     e.preventDefault();
     const form     = e.target;
     if (!validateForm(form)) return;
@@ -1418,14 +1498,18 @@ document.getElementById('qaForm').addEventListener('submit', e => {
     const question = document.getElementById('q-question').value.trim();
     const bot = looksLikeBot(form);
     const btn = form.querySelector('button[type=submit]');
+    const label = btn.textContent;
     btn.disabled = true; btn.textContent = 'Sending…';
+    clearSendError(form);
+    let sent = true;
+    if (!bot) { try { await notify('question', { name, email, question }); } catch { sent = false; } }
+    btn.disabled = false; btn.textContent = label;
+    if (!sent) { showSendError(form, 'qaSuccess'); return; }
     form.reset();
     document.getElementById('qaSuccess').style.display = 'block';
-    btn.disabled = false; btn.textContent = 'Ask Away';
-    if (!bot) notify('question', { name, email, question });
 });
 
-document.getElementById('ratesForm').addEventListener('submit', e => {
+document.getElementById('ratesForm').addEventListener('submit', async e => {
     e.preventDefault();
     const form    = e.target;
     if (!validateForm(form)) return;
@@ -1435,37 +1519,50 @@ document.getElementById('ratesForm').addEventListener('submit', e => {
     const details = document.getElementById('ra-details').value.trim();
     const bot = looksLikeBot(form);
     const btn = form.querySelector('button[type=submit]');
+    const label = btn.textContent;
     btn.disabled = true; btn.textContent = 'Sending…';
+    clearSendError(form);
+    let sent = true;
+    if (!bot) { try { await notify('rates', { name, email, service, details }); } catch { sent = false; } }
+    btn.disabled = false; btn.textContent = label;
+    if (!sent) { showSendError(form, 'ratesSuccess'); return; }
     form.reset();
     document.getElementById('ratesSuccess').style.display = 'block';
-    btn.disabled = false; btn.textContent = 'Request Rate Info';
-    if (!bot) notify('rates', { name, email, service, details });
 });
 
 // ── Zelle button ───────────────────────────────────────────────
-document.getElementById('zelleBtn').addEventListener('click', function() {
-    const handle = this.dataset.handle;
-    navigator.clipboard.writeText(handle).then(() => {
-        const orig = this.innerHTML;
-        this.innerHTML = '✓ Copied!';
-        setTimeout(() => { this.innerHTML = orig; }, 2000);
+(function() {
+    const btn = document.getElementById('zelleBtn');
+    const orig = btn.innerHTML;
+    let timer = null;
+    function flash(text) {
+        clearTimeout(timer);
+        btn.textContent = text;
+        timer = setTimeout(() => { btn.innerHTML = orig; }, 2000);
+    }
+    btn.addEventListener('click', function() {
+        const handle = this.dataset.handle;
+        const failed = () => flash('Zelle: ' + handle);
+        try {
+            navigator.clipboard.writeText(handle).then(() => flash('✓ Copied!'), failed);
+        } catch { failed(); }
     });
-});
+})();
 
 // ── Star picker ────────────────────────────────────────────────
 let refStarValue = 5;
-(function() {
-    const stars = document.querySelectorAll('#refStars .star-pick');
-    function highlight(n) {
-        stars.forEach((s, i) => s.style.color = i < n ? 'var(--accent)' : 'rgba(255,255,255,0.2)');
-    }
-    highlight(refStarValue);
-    stars.forEach(s => {
-        s.addEventListener('mouseenter', () => highlight(+s.dataset.val));
-        s.addEventListener('mouseleave', () => highlight(refStarValue));
-        s.addEventListener('click', () => { refStarValue = +s.dataset.val; highlight(refStarValue); });
+function highlightStars(n) {
+    document.querySelectorAll('#refStars .star-pick').forEach((s, i) => {
+        s.style.color = i < n ? 'var(--accent)' : '';
+        s.setAttribute('aria-pressed', String(+s.dataset.val === refStarValue));
     });
-})();
+}
+highlightStars(refStarValue);
+document.querySelectorAll('#refStars .star-pick').forEach(s => {
+    s.addEventListener('mouseenter', () => highlightStars(+s.dataset.val));
+    s.addEventListener('mouseleave', () => highlightStars(refStarValue));
+    s.addEventListener('click', () => { refStarValue = +s.dataset.val; highlightStars(refStarValue); });
+});
 
 // ── Reference form → Firestore ─────────────────────────────────
 document.getElementById('refForm').addEventListener('submit', async e => {
@@ -1476,8 +1573,11 @@ document.getElementById('refForm').addEventListener('submit', async e => {
     const rName  = document.getElementById('r-name').value.trim();
     const rEmail = document.getElementById('r-email').value.trim();
     if (looksLikeBot(form)) { form.reset(); document.getElementById('refSuccess').style.display = 'block'; return; }
+    const label = btn.textContent;
     btn.disabled = true;
     btn.textContent = 'Submitting…';
+    clearSendError(form);
+    let saved = false;
     try {
         await db.collection('testimonials').add({
             name:      rName,
@@ -1487,15 +1587,16 @@ document.getElementById('refForm').addEventListener('submit', async e => {
             approved:  false,
             createdAt: firebase.firestore.FieldValue.serverTimestamp(),
         });
+        saved = true;
         form.reset();
         refStarValue = 5;
-        document.querySelectorAll('#refStars .star-pick').forEach((s, i) =>
-            s.style.color = i < 5 ? 'var(--accent)' : 'rgba(255,255,255,0.2)');
-    } catch { /* show success anyway */ }
-    document.getElementById('refSuccess').style.display = 'block';
+        highlightStars(refStarValue);
+    } catch { /* reported below */ }
     btn.disabled = false;
-    btn.textContent = 'Submit Reference';
-    if (rEmail) notify('reference', { name: rName, email: rEmail });
+    btn.textContent = label;
+    if (!saved) { showSendError(form, 'refSuccess'); return; }
+    document.getElementById('refSuccess').style.display = 'block';
+    if (rEmail) notify('reference', { name: rName, email: rEmail }).catch(() => {});
 });
 
 // ── FAQ ────────────────────────────────────────────────────────

@@ -1,3 +1,242 @@
+# GroveMinder
+
+A reusable, themable template for a personal booking and availability site: a public page where
+visitors check availability and send a booking, question, rate or reference form, and a
+password-protected admin panel where the operator manages it all. Static HTML/CSS/JS with no build
+step, Firebase (Firestore + Auth) behind the admin panel, and four small PHP endpoints for email,
+calendar push and iCal sync. A real site is a small "theme" repo (`site-config.js` plus images) laid
+over this product at deploy time; this repo itself deploys the demo ("Wren's Garden Care") to
+metacrystal.com/groveminder. Released as tags `v1.0.0` and `v1.2.0`.
+
+The user works in **Windows PowerShell 5.1**, never bash or WSL. Commands in docs use that syntax
+(no `&&`, no `export`, no `~/`). The only exception is the PHP test runner, which is a bash script
+run through Git Bash, as shown below.
+
+## Build, run, test
+
+There is no build. The pages load `site-config.js` and `site-core.js` from `<head>` and talk to
+Firebase directly.
+
+Preview the demo locally (Python serves a temporary copy at `http://localhost:8080/`; admin at
+`/admin.html`, no login needed, nothing leaves the browser):
+
+```powershell
+.\tools\preview.ps1
+```
+
+Preview a theme repo laid over the product, or this folder's own `site-config.js`:
+
+```powershell
+.\tools\preview.ps1 -Theme ..\my-site
+```
+
+```powershell
+.\tools\preview.ps1 -Site
+```
+
+PHP is never run in the preview, so emails and calendar sync do not work there.
+
+### Tests (all four pass on `master` after the phase 10 merge, 2026-11-11)
+
+| Suite | Command (repo root) | Needs | Covers |
+|---|---|---|---|
+| PHP checks (218, plus 223 unit checks) | `bash tests/php/run.sh` | PHP, Python, curl, Git Bash | All four endpoints under `php -S`, Firestore pointed at a closed port, mail to a local SMTP sink |
+| CSP hashes | `Set-Location tests; npm run test:csp; Set-Location ..` | Node | The sha256 hash list in each page's CSP `<meta>` matches its inline `<script>` blocks |
+| Firestore rules (58) | `Set-Location tests; npm run test:rules; Set-Location ..` | Node, Firebase CLI, a JDK | Every rule in `firestore.rules` under the emulator, a pass and a fail case each, plus empty-string and wrong-type optional fields |
+| Pages (286) | `Set-Location tests; npm run test:pages; Set-Location ..` | Node | `index.html` and `admin.html` in jsdom, demo mode, no network; a `todo` test would mark a known bug not yet fixed (none left since phase 10) |
+
+Page function coverage: `npm run coverage:pages` in `tests` (lists functions no test reaches).
+Mutation check: `npm run test:mutations` in `tests` applies each entry of `tests/mutations.json`
+(page ones to a scratch copy, rules and PHP ones in place and restored) and fails if a suite still
+passes. It needs everything the suites need and takes a long time; `MUT_JOBS` sets the parallel page
+runs. If port 8099 or 2525 is busy, set `$env:PHP_TEST_PORT` / `$env:SMTP_PORT` before `run.sh`.
+
+Before the rules tests, once per shell (`npm install` in `tests` the first time):
+
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-21.0.13.9-hotspot"
+```
+
+After editing any inline `<script>` in `index.html` or `admin.html`, rewrite the CSP hashes, or the
+page refuses to run its own scripts:
+
+```powershell
+node tools/csp-hashes.mjs
+```
+
+Unit checks for the calendar helpers (`php tests/php/calendar_unit.php .`) run as part of
+`run.sh`. The rules tests use the `demo-groveminder` project id against the emulator on port 8085
+(`firebase.json`); nothing reaches a live project.
+
+### Deploy
+
+Push to `master` runs `.github/workflows/deploy.yml`, which calls `tools/deploy.sh` in demo mode
+(uploads `site-config.demo.js` as `site-config.js`, removes the PHP from the server). Theme repos
+copy `theme-template/deploy.yml`, pin this repo at a commit SHA, and run the same script in site
+mode. Do not change the deploy files or GitHub secrets as part of routine work.
+
+## Doc map
+
+Line numbers were refreshed against the code in overhaul phase 9 (branch `overhaul/phase-9`,
+2026-11-11). Search for the symbol if a range has drifted since.
+
+### Configuration and shared logic
+
+| File | Lines | What is there |
+|---|---|---|
+| `site-config.js` | 1-96 | `SITE_CONFIG`: the one data file a site edits. `firebase` 11-18, `appCheckSiteKey` 23, identity (`siteName`, `navEmoji`, `tagline`, `heroDesc`) 26-29, `mailDomain` 35, `heroImage` 39, `theme` 45, `colors` overrides 49, `themePicker` 60, `copy` overrides 65, `defaultServices` 81, `defaultTestimonials` 89, `defaultFaq` 91 |
+| `site-config.demo.js` | 1-83 | The demo's `SITE_CONFIG` with `demo: true` (27); deployed as `site-config.js` by this repo |
+| `site-core.js` | 11-60 | `THEMES`: the five presets (grove, coastal, lavender, slate, terracotta), six colours each |
+| | 62-82 | `THEME_VARS` 62 (theme key to CSS variable name), `applyTheme(themeKey, overrides)` 66 sets the CSS variables, `siteTheme(savedKey)` 76 picks preset vs. saved |
+| | 83-112 | `SITE_COLORS` 83, document title, generated favicon (canvas, `navEmoji` on `--primary`) |
+| | 113-147 | `startAppCheck()`: optional Firebase App Check with reCAPTCHA v3; resolves either way |
+| | 148-162 | `COPY_DEFAULTS` 148 and `siteCopy(key)` 159: default UI wording, overridable from `SITE_CONFIG.copy` |
+| `demo-firebase.js` | 1-258 | Offline Firebase stand-in, active only when `SITE_CONFIG.demo`. `localStorage` store (`load`/`save` 19-26, `newId` 26), `seed()` 29, `resetDemo()` 75, fake Firestore (`docSnap` 83, `querySnap` 87, `resolve` 94, `docRef` 100, `query` 123), `db`/`auth` objects 144-169, `fetch` override that answers the PHP endpoints 172-198, demo bar CSS 200, `note()` 216, `addBanner()` 232 (sets `--gm-bar-h`) |
+| `email-templates.json` | 1-11 | Default subject/body for the nine mail types (`booking_visitor`, `booking_admin`, `booking_confirmed`, `booking_declined`, `reference_visitor`, `question_*`, `rates_*`); `{placeholders}` filled by `mailer.php` |
+
+### Public site: `index.html` (1631 lines)
+
+| Lines | What is there |
+|---|---|
+| 1-17 | Head: CSP `<meta>` with hashed inline scripts, fonts, `site-config.js`, `site-core.js` |
+| 18-874 | All CSS. Theme variables 24-33, shared tokens `--line` 34, `--on-dark` 35, `--on-dark-soft` 36, `--glass` 37, `--gm-bar-h` note 40; nav 53, hero 119 (`.hero-image` 157), buttons 201, sections 248, services 308, booking calendar 367, booking form 489, Q&A form 550, rates form 558, testimonials 602 (placeholder 619, honeypot `.website` 633), star picker 706, Q&A 722, rates 775, pay 792, footer 836, mobile 848 |
+| 879-894 | `<nav>` with `#navLinks`, `#navBook`, `#navAsk` |
+| 897-908 | `#hero` (`#heroTitle`, tagline, floating emoji or hero image) |
+| 911-917 | `#services` cards |
+| 920-993 | `#book`: availability calendar and `#bookingForm` 946 |
+| 996-1044 | `#testimonials` and `#refForm` 1009 (reference submission, keyboard star picker) |
+| 1047-1080 | `#qa`: FAQ accordion and `#qaForm` 1059 |
+| 1083-1125 | `#rates` and `#ratesForm` 1095 |
+| 1128-1145 | `#pay` (Venmo, Cash App, Zelle handles) |
+| 1148-1151 | Footer |
+| 1153-1189 | Inline script 1, `applyMeta()`: brand, hero and labels from `SITE_CONFIG` before Firebase loads |
+| 1192-1197 | Firebase compat scripts (app, firestore) with SRI, then `demo-firebase.js` |
+| 1198-1629 | Inline script 2: `appCheckReady` 1201, `db` 1202, `DEFAULTS` 1205, `localIso()` 1220; `loadConfig()` 1224 reads `config/settings`; `applyConfig(cfg)` 1233 renders services, rates, testimonials, FAQ, pay; `notify(form, vars)` 1314 posts to `mailer.php`, `showSendError()` 1330, `clearSendError()` 1342; `esc()` 1346; `looksLikeBot()` 1353 and `validateForm()` 1358; `renderCalendar()` 1398 (month grid; prev/next 1446); mobile nav 1454; booking, Q&A and rates submits 1462, 1492, 1512; Zelle copy button 1533; `highlightStars()` 1554; reference form submit 1568; `initFaqAccordion()` 1603 |
+
+### Admin panel: `admin.html` (2156 lines)
+
+| Lines | What is there |
+|---|---|
+| 1-17 | Head: CSP `<meta>`, fonts, `site-config.js`, `site-core.js` |
+| 18-822 | All CSS. Theme variables 24-34, shared tokens `--line` 35 and `--line-strong` 36, `--gm-bar-h` note 107; login 49, admin layout 89, form elements 181, calendar grid 259, services 352, toggle switch 369, buttons 422, inline error/success 471, toast 494, calendar sync 515, testimonial cards 582, FAQ rows 607, rates 619, booking cards 649, theme picker 712, responsive 761. Utility classes from 772 that replaced inline styles: `.note` 773 (hint text), `.ctl` 807 (form control, with `bold`, `fs-85`, `gap`, `area`, `min-60`, `mono`, `lg`, `stars` variants), plus `.btn-block`, `.btn-danger-outline`, `.err`, `.field-group`, `.flex-1`, `.row-center`, `.tmpl-hint` and similar one-liners |
+| 827-847 | `#screen-login` with `#loginForm` 834 |
+| 850-867 | `#screen-admin` header and `.tab-nav` 861 (settings, calendar, services, testimonials, faq) |
+| 873-1001 | `#tab-settings`, in page order: `#appearance-section` theme picker 874, contact email, payment handles, import available dates (iCal URL), auto-add to calendar (push method and credentials), email template editor |
+| 1002-1034 | `#tab-calendar`: availability grid, "Sync from Calendar", booking requests |
+| 1035-1047 | `#tab-services` (services and rates) |
+| 1048-1063 | `#tab-testimonials` (pending and approved) |
+| 1064-1074 | `#tab-faq` |
+| 1079-1092 | Inline script 1, `applyMeta()`: brand on the login screen; hides the theme picker when `themePicker: false` (1090) |
+| 1095-1102 | Firebase compat scripts (app, auth, firestore) with SRI, then `demo-firebase.js` |
+| 1104-1191 | Inline script 2 start: Firebase init 1108, `DEFAULTS` 1112, `config` state 1124; auth: `isAdminUser()` 1128 (checks `admins/{uid}`), `showLoginError()` 1133, `onAuthStateChanged` 1142 (signs out non-admins), login 1169 and logout 1189 handlers |
+| 1192-1288 | Config: `loadConfig()` 1192 (merges `config/settings` with `private/rates`), `publicService()` 1223, `saveConfig()` 1229 (splits hidden rates into `private/rates`), `populateUI()` 1262, `harvestUI()` 1276 |
+| 1289-1317 | Appearance: `renderThemePicker()` 1289, `selectTheme()` 1310 |
+| 1318-1413 | Availability calendar: `renderAdminCalendar()` 1334, `toggleDate()` 1373, `updateCalCount()` 1386, `clearMonth()` 1391, `addWeekdays()` 1398 |
+| 1414-1499 | Services and rates: `renderServicesList()` 1414, `readServicesFromUI()` 1465; tab switching 1488 |
+| 1500-1629 | iCal sync: `syncCalendar()` 1503 (via `ical-proxy.php`), `MAX_EVENT_DAYS` 1555 (366-day cap per event), `localIso()` 1558, `parseIcal()` 1562, `icalDT()` 1601, `fmtDate()` 1616, `importDates()` 1620 |
+| 1630-1755 | Testimonials: `loadPendingSubmissions()` 1630, `approvePending()` 1668, `rejectPending()` 1695, `renderApprovedList()` 1711, `readApprovedFromUI()` 1739 |
+| 1756-1790 | FAQ: `renderFaqList()` 1756, `readFaqFromUI()` 1777 |
+| 1791-1896 | Calendar push settings in `private/calendar`: `loadCalConfig()` 1800, `populateCalUI()` 1812, `harvestCalUI()` 1825, `saveCalConfig()` 1837, `updateCalFields()` 1843; CalDAV "Find my calendar" handler 1852 |
+| 1897-2017 | Bookings: `loadBookings()` 1898, `renderBookingList()` 1937, `noteHtml()` 1969, `showPendingEmptyIfNone()` 1973, `escHtml()` 1978, `authHeaders()` 1983 (`X-Firebase-Token`), `setBookingStatus()` 1988, `confirmBooking()` 2003, `declineBooking()` 2012 |
+| 2018-2106 | `calPush(booking)` 2018 posts to `cal-push.php`; `sendMail(form, vars)` 2079 posts to `mailer.php`; `buildVars()` 2095 |
+| 2107-2146 | Email templates: `renderTemplateEditor()` 2107, `readTemplatesFromUI()` 2136 |
+| 2147-2154 | `showToast()` |
+
+### PHP endpoints
+
+| File | Lines | What is there |
+|---|---|---|
+| `hp-lib.php` | 1-25 | Direct-access guard 6; `hp_site_config()` 11: reads `siteName`, `mailDomain`, Firebase project id out of `site-config.js` |
+| | 26-59 | `hp_json()` 27, `hp_require_post()` 35, `hp_input()` 39 (64 KB JSON body cap), `hp_one_line()` 47, `hp_multi_line()` 53 |
+| | 60-69 | `hp_mail_from()`: `noreply@` + `mailDomain` |
+| | 70-123 | `hp_http()` 70 (curl), Firestore REST helpers `hp_fs_value()` 88, `hp_fs_fields()` 101, `hp_fs_get()` 109 |
+| | 124-153 | `hp_public_settings()` 124 (`config/settings`), `hp_require_admin()` 136 (reads `admins/{uid}` with the caller's token; Firestore verifies the signature) |
+| | 154-198 | `hp_data_dir()` 154 (private `groveminder-data` folder next to the web root) and `hp_rate_limit()` 174 (file buckets, site-wide buckets fail closed) |
+| | 199-246 | Shared address checks: `gm_ip_is_public()` 199, `gm_resolve_host()` 236 (used by `ical-proxy.php` and the CalDAV code) |
+| `mailer.php` | 1-19 | Design note and setup; input 18 |
+| | 20-49 | `FORMS` map 20 (which types go to admin, visitor, or need admin); server-side bot checks 35-42 (`website`, `elapsed` >= 3 s); rate limits 45-48: 5/h per IP, 100/day site-wide |
+| | 50-80 | Template variables, sanitised; settings and default templates 67 |
+| | 81-144 | `visitor_copy_vars()` 81 (no visitor text in visitor copies), `admin_copy_vars()` 96, `recipient_key()` 105, `fill()` 112, `send_template()` 116; visitor send 130 with per-recipient quota 2/day and 50/day visitor copies in all (133-134); admin send 140 |
+| `cal-push.php` | 1-22 | Admin only; rate limit 11; sanitises `booking`, reads `method` and `cal` 13 |
+| | 23-96 | `b64url()` 23, `icalText()` 28, `bookingEnd()` 34, `makeIcal()` 40, `pushEmail()` 70 (.ics attachment) |
+| | 97-296 | CalDAV: size and redirect caps 97-98, `caldavRequest()` 105, `xpathFor()` 171, `xpathQuery()` 180, `caldavStepError()` 185, `caldavRegistrableDomain()` 193, `caldavHostAllowed()` 203, `absoluteUrl()` 215, `discoverCaldav()` 232 / `discoverCaldavSteps()` 243, `pushCaldav()` 284 |
+| | 297-399 | Google: `googleTokenRequest()` 297, `getGoogleToken()` 313 (service-account JWT), `googleEventBody()` 338, `pushGoogle()` 364 |
+| | 400-425 | Server-side secrets: `calendarSecretsFile()` 400 (`../groveminder-secrets/calendar.php`), `loadCalendarSecrets()` 405, `applyCalendarSecrets()` 416 |
+| | 426-470 | Main: apply secrets, pin the CalDAV host, dispatch on `method` at 451 (email, caldav, caldav_discover, google) |
+| `ical-proxy.php` | 1-25 | Admin only, HTTPS only, SSRF guard notes; `fail()` 14, 5 MB and 3-redirect caps 21-22 |
+| | 26-57 | `gm_check_url()` 26, `gm_redirect_target()` 44 (the address helpers live in `hp-lib.php`) |
+| | 58-117 | `gm_make_writer()` 58 (size cap), `gm_curl_fetch()` 69 (pins the resolved IP), `gm_fetch_following()` 100 (manual redirects, re-checked each hop) |
+| | 118-130 | Main: validate `url`, fetch, require `BEGIN:VCALENDAR`, echo as `text/calendar` |
+| `groveminder-secrets/calendar.php.example` | 1-23 | Template for the server-side calendar credentials file (git-ignored when copied) |
+
+### Firestore
+
+| File | Lines | What is there |
+|---|---|---|
+| `firestore.rules` | 12-26 | `isAdmin()`, `isText()`, `hasText()` |
+| | 27-34 | `admins/{uid}`: own entry readable, never writable from a client |
+| | 35-41 | `config/{doc}`: public read, admin write, `icalUrl` refused |
+| | 42-47 | `private/{doc}` (`calendar`, `rates`): admin only |
+| | 48-61 | `testimonials/{doc}`: anyone creates a well-formed pending entry, admin reads/updates/deletes |
+| | 62-78 | `bookings/{doc}`: same shape rules, `status` must start `pending` |
+| | 79-83 | Catch-all deny |
+| `firebase.json` | 1-7 | Rules path and the emulator port (8085) for the tests |
+
+Data model: `config/settings` (public: contact email, payment handles, `availableDates`,
+`services` with public rates, `testimonials`, `faq`, `theme`, `emailTemplates`), `private/rates`
+(hidden rates), `private/calendar` (iCal URL, push method, credentials unless the server file
+exists), `bookings` and `testimonials` collections, `admins/{uid}` allow-list.
+
+### Tests and tools
+
+| File | Lines | What is there |
+|---|---|---|
+| `tests/php/run.sh` | 1-39 | Scratch copy of the site under two `php -S` servers (one with the admin check stubbed), SMTP sink 17, `check` 26 / `refute` 30 / `post` 35 / `jwt` 36 helpers |
+| | 40-96 | Method and size 40, admin-only 46, private addresses 62, `calendar_unit.php` run at 70, server calendar file end to end at 73 |
+| | 97-307 | Mailer: settings copy 97, bot checks 112, visitor-copy content 129, quotas 163, `mailDomain` 204, private rate-limit folder 220, header injection 247, phase 2 fixes d1/d3/d4 270-307 |
+| | 308-520 | Coverage pass: CalDAV/Google push and discovery branches, mailer recipients and Reply-To 353, operator forms 394, 5/h limit at 514 |
+| `tests/php/calendar_unit.php` | 1-406 | Loads helpers out of the PHP files by name (`load` 15); address checks 32, redirect hops 50, size cap 93, CalDAV hosts 102, secrets file 121, phase 2 fixes e1-e5 139-198, coverage pass 199-406 (`known()` at 200 is unused) |
+| `tests/php/ratelimit_file.php` | 1-15 | CLI helper to find and exercise a rate-limit bucket |
+| `tests/php/smtp_sink.py`, `mail_to.py` | | Local SMTP sink and a reader for its log |
+| `tests/rules.test.js` | 15-58 | Emulator setup, `anon`/`user`/`admin` contexts, fixtures |
+| | 60-304 | 58 tests grouped by collection (admins, config, private, testimonials, bookings, catch-all); optional fields as empty strings and wrong types 183; remaining access branches 276 |
+| `tests/pages/harness.mjs` | 1-168 | `loadPage(page, {now, config, storage, seed, beforeApp, fetch})` 47 in jsdom, fixed clock, CDN scripts stubbed; `fill` 142, `toastText` 151, `submit` 153, `click` 157, `demoData` 165; `GM_ROOT` (30) points it at another copy of the product |
+| `tests/pages/*.test.mjs` | | `smoke`, `index-calendar` (a1, a2, a5), `index-forms` (a3, a4, a6, g6), `admin-config` (b1-b7), `admin-bookings` (c2, c5, c8, g3), `admin-calendar` (c3, c4, c6, c7, c9), `admin-content`, `demo-core` (f1, f4, `site-core.js`). |
+| `tests/pages/coverage.mjs` | 1-84 | V8 function coverage of the page scripts, inline blocks included |
+| `tests/mutate.mjs` | 1-112 | Mutation runner for `tests/mutations.json` (133 entries, `{file, find, replace, run, why}`) |
+| `tests/package.json` | 1-21 | `test:rules`, `test:csp`, `test:pages`, `coverage:pages`, `test:mutations`; dev dependencies only |
+| `tools/csp-hashes.mjs` | 1-32 | Rewrites or checks the CSP hash lists (line endings normalised) |
+| `tools/preview.ps1` | 1-66 | Local preview builder and server |
+| `tools/deploy.sh` | 1-119 | SFTP upload used by both deploy workflows; env-driven, pinned host key |
+| `.github/workflows/deploy.yml` | 1-33 | Demo deploy on push to `master` |
+| `theme-template/deploy.yml` | 1-49 | Deploy workflow for a theme repo (four `CHANGE` values; the product pin at 35 is still the tag `v1.0.0`, see repo-1 in the findings file) |
+
+### Docs
+
+| File | What is there |
+|---|---|
+| `README.md` | Stack, demo, new-site setup (Firebase, admin user, rules, theme repo, deploy key, secrets, push), file table, admin features, security, upgrade notes for v1.1.0 and v1.2.0, tests |
+| `docs/security-review-2026-11-06.md` | 17 findings (1 high, 4 medium, 12 low), all fixed in code except two live settings (M3 App Check enforcement, L11 API key restriction) |
+| `docs/overhaul-state.md` | Ledger for the ten-session overhaul; read first, update last |
+| `docs/overhaul-findings.md` | Per-phase findings: refuted, deferred and risky items not applied, logged UI issues |
+| `docs/overhaul-summary.md` | What the overhaul changed per phase, what was left, and the top ten next steps |
+| `docs/research.md` | Comparable tools, pricing, where GroveMinder is ahead, 17 ranked features, cited sources |
+| `.impeccable.md` | Same text as the Design Context below (kept in step by hand) |
+
+### Conventions worth knowing
+
+- Visitor text is escaped before rendering (`esc()` in `index.html`, `escHtml()` in `admin.html`).
+- The browser never chooses mail recipients; `mailer.php` does, from the saved settings.
+- The admin pages send the Firebase ID token in `X-Firebase-Token`; PHP verifies it by reading
+  `admins/{uid}` through Firestore with that token.
+- Demo mode (`SITE_CONFIG.demo`) swaps Firebase and `fetch` for `demo-firebase.js`; nothing else
+  branches on it.
+- Both pages are LF in the checkout, as on the server; the CSP hash tool normalises line endings
+  anyway, so a CRLF checkout would still hash the same.
+- Component CSS uses the theme variables and the shared tokens (`--line`, `--on-dark`, ...), not
+  hex or `rgba()`; admin markup uses the utility classes (`.ctl`, `.note`, ...) instead of inline
+  `style=` attributes, except the `display:none` ones that scripts toggle.
+
 ## Design Context
 
 ### Project
@@ -38,6 +277,12 @@ The template should feel personal rather than corporate, considered rather than 
 --text-light:    #666666 (secondary text, hints, metadata)
 --danger:        #e74c3c
 --success:       #27ae60
+--line:          color-mix(in srgb, var(--primary) 10%, var(--bg)) (hairline borders, dividers)
+--line-strong:   color-mix(in srgb, var(--primary) 18%, var(--bg)) (admin: stronger borders)
+--on-dark:       color-mix(in srgb, var(--white) 88%, transparent) (public: text on dark sections)
+--on-dark-soft:  color-mix(in srgb, var(--white) 65%, transparent) (public: secondary text on dark)
+--glass:         color-mix(in srgb, var(--white) 5%, transparent) (public: card fill on dark)
+--gm-bar-h:      demo bar height, set by demo-firebase.js; unset (0) on a real site
 
 Font stack: 'Playfair Display' (headings), 'Lato' (body/UI)
 Border radius: 4px (inputs/buttons), 8–10px (cards), 12px (prominent cards)

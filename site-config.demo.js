@@ -8,8 +8,7 @@
 const SITE_CONFIG = {
 
     // ── Firebase ──────────────────────────────────────────────────────────────
-    // Create a project at https://console.firebase.google.com and paste your
-    // web app config object here.
+    // Unused in demo mode: demo-firebase.js stands in for Firebase. Kept so the keys match site-config.js.
     firebase: {
         apiKey:            "YOUR_API_KEY",
         authDomain:        "your-project.firebaseapp.com",
@@ -33,10 +32,7 @@ const SITE_CONFIG = {
     tagline:  "Gardens tended like they're my own",
     heroDesc: "Garden upkeep, seasonal planting and plant-sitting for busy households — one careful gardener, booked when it suits you.",
 
-    // The domain the site's emails are sent from (noreply@ this domain). Use the
-    // domain the site is served from, so the mail passes SPF and DMARC. Every theme
-    // must set it. Left empty, the server's own name is used, which on some hosts
-    // comes from the visitor's request and can be forged.
+    // Unused in the demo (the demo deploy removes the PHP). Kept for tests/php/run.sh.
     mailDomain: "",
 
     // ── Theme ─────────────────────────────────────────────────────────────────
