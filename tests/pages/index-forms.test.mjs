@@ -310,9 +310,15 @@ test('a6: a non-string email does not break the contact-email text of a send err
     page.close();
 });
 
-test('a6: a non-string email is not shown as a footer mailto link', { todo: 'bug: applyConfig tests truthiness of cfg.email, so a number or object is rendered as the footer email' }, async () => {
-    const page = await load({ email: 12345 });
-    assert.equal(page.$('#footerEmailWrap').hidden, true);
+test('a6: a non-string email is not shown as a footer mailto link', async () => {
+    for (const email of [12345, { a: 1 }, ['x@y.z']]) {
+        const page = await load({ email });
+        assert.equal(page.$('#footerEmailWrap').hidden, true, JSON.stringify(email));
+        page.close();
+    }
+    const page = await load({ email: 'ann@x.org' });
+    assert.equal(page.$('#footerEmailWrap').hidden, false);
+    assert.equal(page.$('#footerEmail').getAttribute('href'), 'mailto:ann@x.org');
     page.close();
 });
 
@@ -418,13 +424,16 @@ test('g6: a submit with a non-ISO date writes no booking and shows no success', 
     page.close();
 });
 
-test('g6: where the browser has no date picker (type falls back to text) a typed date is still refused', { todo: 'bug: validateForm only checks field.type === "date", which is "text" exactly in the browsers the fix is for' }, async () => {
+test('g6: where the browser has no date picker (type falls back to text) a typed date is still refused', async () => {
     const page = await load();
     fillBooking(page);
     const el = page.$('#b-date');
     el.type = 'text';
     el.value = '12/1/2026';
     assert.equal(page.window.validateForm(page.$('#bookingForm')), false);
+    assert.equal(el.closest('.form-group').querySelector('.field-error').textContent, 'Please pick a date from the calendar.');
+    el.value = '2026-12-01';
+    assert.equal(page.window.validateForm(page.$('#bookingForm')), true);
     page.close();
 });
 

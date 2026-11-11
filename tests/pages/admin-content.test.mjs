@@ -316,10 +316,12 @@ test('editing services and FAQ in the panel never changes the DEFAULTS arrays', 
     page.close();
 });
 
-test('config built from saved settings does not alias the DEFAULTS arrays', { todo: 'bug: {...DEFAULTS, ...doc.data()} leaves config.faq/testimonials/services pointing at the same arrays as DEFAULTS' }, async () => {
+test('config built from saved settings does not alias the DEFAULTS arrays', async () => {
     const page = await open({ seed: { config: { settings: { email: 'a@b.c', availableDates: [] } } } });
-    assert.notEqual(page.eval('config.faq === DEFAULTS.faq'), true);
-    assert.notEqual(page.eval('config.testimonials === DEFAULTS.testimonials'), true);
+    assert.equal(page.eval('config.faq === DEFAULTS.faq'), false);
+    assert.equal(page.eval('config.testimonials === DEFAULTS.testimonials'), false);
+    assert.equal(page.eval('config.services === DEFAULTS.services'), false);
+    assert.equal(page.eval('JSON.stringify(config.faq) === JSON.stringify(DEFAULTS.faq)'), true, 'same content');
     page.close();
 });
 

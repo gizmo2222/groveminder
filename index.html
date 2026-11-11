@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-HSiik1YpCkJwt+pyxQ70aTs8nRzMJyV8PqCgnjIoEPU=' 'sha256-H6f11kn/jS8anGKEewt5V99lUYe2LyH6gwnEmR1QBG0=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-HSiik1YpCkJwt+pyxQ70aTs8nRzMJyV8PqCgnjIoEPU=' 'sha256-2YeXC+yEJz0IDKCyRmB0iUusZSc2Xj+LiMASOQ3yC04=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -971,7 +971,7 @@
                         <div class="form-row">
                             <div class="form-group">
                                 <label for="b-date">Preferred Date *</label>
-                                <input type="date" id="b-date" name="date" required>
+                                <input type="date" id="b-date" name="date" data-date required>
                             </div>
                             <div class="form-group">
                                 <label for="b-time">Preferred Time</label>
@@ -1242,9 +1242,9 @@ function applyConfig(cfg) {
     CONTACT_EMAIL = typeof cfg.email === 'string' ? cfg.email : '';
 
     // Email
-    if (cfg.email) {
-        document.getElementById('footerEmail').href = `mailto:${cfg.email}`;
-        document.getElementById('footerEmail').textContent = cfg.email;
+    if (CONTACT_EMAIL) {
+        document.getElementById('footerEmail').href = `mailto:${CONTACT_EMAIL}`;
+        document.getElementById('footerEmail').textContent = CONTACT_EMAIL;
         document.getElementById('footerEmailWrap').hidden = false;
     }
 
@@ -1365,7 +1365,7 @@ function validateForm(form) {
         let msg = '';
         if (!field.value.trim()) {
             msg = 'This field is required.';
-        } else if (field.type === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(field.value.trim())) {
+        } else if ((field.type === 'date' || field.hasAttribute('data-date')) && !/^\d{4}-\d{2}-\d{2}$/.test(field.value.trim())) {
             msg = 'Please pick a date from the calendar.';
         } else if (field.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(field.value.trim())) {
             msg = 'Please enter a valid email address.';

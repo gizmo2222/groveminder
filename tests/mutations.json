@@ -722,10 +722,31 @@
  },
  {
   "file": "index.html",
-  "find": "field.type === 'date' && !/^\\d{4}-\\d{2}-\\d{2}$/.test(field.value.trim())",
+  "find": "(field.type === 'date' || field.hasAttribute('data-date')) && !/^\\d{4}-\\d{2}-\\d{2}$/.test(field.value.trim())",
   "replace": "false",
   "run": "pages/index-forms.test.mjs",
   "why": "g6: a non-ISO date must be refused"
+ },
+ {
+  "file": "index.html",
+  "find": "field.type === 'date' || field.hasAttribute('data-date')",
+  "replace": "field.type === 'date'",
+  "run": "pages/index-forms.test.mjs",
+  "why": "g6: a date field that fell back to type=text must still be checked"
+ },
+ {
+  "file": "index.html",
+  "find": "    if (CONTACT_EMAIL) {",
+  "replace": "    if (cfg.email) {",
+  "run": "pages/index-forms.test.mjs",
+  "why": "a6: a non-string email must not show the footer link"
+ },
+ {
+  "file": "admin.html",
+  "find": "config = { ...JSON.parse(JSON.stringify(DEFAULTS)), ...doc.data() }",
+  "replace": "config = { ...DEFAULTS, ...doc.data() }",
+  "run": "pages/admin-content.test.mjs",
+  "why": "the config loaded from settings must not alias the DEFAULTS arrays"
  },
  {
   "file": "admin.html",
