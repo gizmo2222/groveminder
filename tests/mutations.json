@@ -638,8 +638,8 @@
  },
  {
   "file": "mailer.php",
-  "find": "\" at {$time}\"",
-  "replace": "\"{$time}\"",
+  "find": "$time !== '' ? \" at {$time}\"",
+  "replace": "$time !== '' ? \"{$time}\"",
   "run": "php",
   "why": "booking time loses its at prefix"
  },

@@ -4,7 +4,7 @@ process.env.TZ = 'America/Chicago';
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadPage, fill, click, demoData } from './harness.mjs';
+import { submit, loadPage, fill, click, demoData } from './harness.mjs';
 
 const NOW = '2026-03-15T10:00:00';
 
@@ -43,11 +43,6 @@ function spyMail(page, handler) {
     return calls;
 }
 const reply = (page, status, body) => new page.window.Response(typeof body === 'string' ? body : JSON.stringify(body), { status });
-
-function submit(page, sel) {
-    const f = page.$(sel);
-    f.dispatchEvent(new page.window.Event('submit', { bubbles: true, cancelable: true }));
-}
 
 // Make Firestore writes to one collection fail.
 function failWrites(collectionName) {

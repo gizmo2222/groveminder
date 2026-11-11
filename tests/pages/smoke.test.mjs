@@ -7,7 +7,7 @@ test('index.html loads in demo mode and renders the calendar', async () => {
     const page = await loadPage('index.html', { now: '2026-03-15T10:00:00' });
     assert.deepEqual(page.errors.map(e => e.message), []);
     assert.equal(typeof page.window.renderCalendar, 'function');
-    assert.ok(page.$('#calDays, .cal-grid, #calendar'), 'calendar container');
+    assert.ok(page.$('#calGrid'), 'calendar container');
     page.close();
 });
 

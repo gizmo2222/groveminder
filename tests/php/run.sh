@@ -48,24 +48,24 @@ check 'admin form without a token' 'HTTP401' "$(post -d '{"form":"booking_confir
 check 'admin form with a junk token' 'HTTP401' "$(post -H 'X-Firebase-Token: junk' -d '{"form":"booking_confirmed"}' $U/mailer.php)"
 check 'admin form with a path in the uid' 'HTTP401' "$(post -H "X-Firebase-Token: $(jwt '{"sub":"../config/settings"}')" -d '{"form":"booking_confirmed"}' $U/mailer.php)"
 check 'admin form with a forged token is refused' 'HTTP403' "$(post -H "X-Firebase-Token: $(jwt '{"sub":"boss"}')" -d '{"form":"booking_confirmed"}' $U/mailer.php)"
-check 'ical-proxy without a token' 'HTTP401' "$(curl -s -w ' HTTP%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"url":"https://example.test/a.ics"}' "$U/ical-proxy.php")"
+check 'ical-proxy without a token' 'HTTP401' "$(post -d '{"url":"https://example.test/a.ics"}' "$U/ical-proxy.php")"
 check 'cal-push without a token' 'HTTP401' "$(post -d '{}' $U/cal-push.php)"
 check 'cal-push refuses GET' 'HTTP405' "$(curl -s -w ' HTTP%{http_code}' $U/cal-push.php)"
 
 # ical-proxy input checks (admin check skipped in this copy)
-check 'ical-proxy refuses http://' 'HTTP400' "$(curl -s -w ' HTTP%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"url":"http://127.0.0.1:$PORT/"}' "$A/ical-proxy.php")"
-check 'ical-proxy refuses file://' 'HTTP400' "$(curl -s -w ' HTTP%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"url":"file:///etc/passwd"}' "$A/ical-proxy.php")"
+check 'ical-proxy refuses http://' 'HTTP400' "$(post -d '{"url":"http://127.0.0.1:$PORT/"}' "$A/ical-proxy.php")"
+check 'ical-proxy refuses file://' 'HTTP400' "$(post -d '{"url":"file:///etc/passwd"}' "$A/ical-proxy.php")"
 check 'icalproxy-1: ical-proxy refuses GET with 405' 'HTTP405' "$(curl -s -w ' HTTP%{http_code}' "$A/ical-proxy.php?url=https://example.test/a.ics")"
 check 'icalproxy-1: ical-proxy ignores a url in the query string' 'HTTP405' "$(curl -s -w ' HTTP%{http_code}' "$A/ical-proxy.php?url=https://93.184.216.34/")"
-check 'ical-proxy refuses a non-string url' 'HTTP400' "$(curl -s -w ' HTTP%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"url":["https://example.test/"]}' "$A/ical-proxy.php")"
-check 'ical-proxy refuses a missing url' 'HTTP400' "$(curl -s -w ' HTTP%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "$A/ical-proxy.php")"
+check 'ical-proxy refuses a non-string url' 'HTTP400' "$(post -d '{"url":["https://example.test/"]}' "$A/ical-proxy.php")"
+check 'ical-proxy refuses a missing url' 'HTTP400' "$(post -d '{}' "$A/ical-proxy.php")"
 # Private and internal addresses are refused before any request is made (400, not 502 = nothing connected out)
-check 'ical-proxy refuses an https loopback URL' 'HTTP400' "$(curl -s -w ' HTTP%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"url":"https://127.0.0.1:9/"}' "$A/ical-proxy.php")"
-check 'ical-proxy says why' 'private or internal' "$(curl -s -X POST -H 'Content-Type: application/json' -d '{"url":"https://127.0.0.1:9/"}' "$A/ical-proxy.php")"
-check 'ical-proxy refuses a name that resolves to loopback' 'HTTP400' "$(curl -s -w ' HTTP%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"url":"https://localhost:9/"}' "$A/ical-proxy.php")"
-check 'ical-proxy refuses the metadata address' 'HTTP400' "$(curl -s -w ' HTTP%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"url":"https://169.254.169.254/latest/"}' "$A/ical-proxy.php")"
-check 'ical-proxy refuses an IPv6 loopback URL' 'HTTP400' "$(curl -s -w ' HTTP%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"url":"https://[::1]:9/"}' "$A/ical-proxy.php")"
-check 'ical-proxy refuses a private address' 'HTTP400' "$(curl -s -w ' HTTP%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"url":"https://10.0.0.1/"}' "$A/ical-proxy.php")"
+check 'ical-proxy refuses an https loopback URL' 'HTTP400' "$(post -d '{"url":"https://127.0.0.1:9/"}' "$A/ical-proxy.php")"
+check 'ical-proxy says why' 'private or internal' "$(post -d '{"url":"https://127.0.0.1:9/"}' "$A/ical-proxy.php")"
+check 'ical-proxy refuses a name that resolves to loopback' 'HTTP400' "$(post -d '{"url":"https://localhost:9/"}' "$A/ical-proxy.php")"
+check 'ical-proxy refuses the metadata address' 'HTTP400' "$(post -d '{"url":"https://169.254.169.254/latest/"}' "$A/ical-proxy.php")"
+check 'ical-proxy refuses an IPv6 loopback URL' 'HTTP400' "$(post -d '{"url":"https://[::1]:9/"}' "$A/ical-proxy.php")"
+check 'ical-proxy refuses a private address' 'HTTP400' "$(post -d '{"url":"https://10.0.0.1/"}' "$A/ical-proxy.php")"
 # Address ranges, redirect hops (loopback, http, 4th redirect), the 5 MB cap, the CalDAV host check and the secrets file
 UNIT=$(php "$ROOT/tests/php/calendar_unit.php" "$ROOT" 2>&1); echo "$UNIT" | grep -v '^ok'
 check 'calendar unit checks (L2, L3, L4, L12)' 'fail 0' "$UNIT"
@@ -82,7 +82,7 @@ check 'e6: the no-login message names the server calendar file' 'in the server c
 refute 'e6: ...and does not say to add a login in Settings' 'Add them in Settings' "$r"
 printf '<?php return ["caldavUser" => "srv", "caldavPass" => "pw"];' > "$SEC"
 check 'calpush-2: a server password with no caldavUrl is refused (discover)' 'Set caldavUrl in the server calendar file' "$(dis '{"caldavUrl":"https://evil.example/"}')"
-check 'calpush-2: ...with HTTP400' 'HTTP400' "$(post -w ' HTTP%{http_code}' -d '{"method":"caldav_discover","cal":{"caldavUrl":"https://evil.example/"}}' $A/cal-push.php)"
+check 'calpush-2: ...with HTTP400' 'HTTP400' "$(post -d '{"method":"caldav_discover","cal":{"caldavUrl":"https://evil.example/"}}' $A/cal-push.php)"
 check 'calpush-2: ...and for a push' 'Set caldavUrl in the server calendar file' "$(post -d '{"method":"caldav","cal":{"caldavUrl":"https://evil.example/"}}' $A/cal-push.php)"
 check 'calpush-2: ...but email pushes still work' 'ok' "$(post -d '{"method":"none","cal":{}}' $A/cal-push.php)"
 printf '<?php return ["caldavUser" => "srv", "caldavPass" => "pw", "caldavUrl" => "http://127.0.0.1:9/"];' > "$SEC"
@@ -338,18 +338,17 @@ check 'hp_mail_from: the fallback is the server name with www. dropped and bad c
 check 'hp_mail_from: an empty domain is localhost' 'noreply@localhost' "$(mf '')"
 
 # hp_require_admin: which claim names the user, and how long a uid may be
-tok() { jwt "$1"; }
 check 'admin check: a token whose payload is not JSON is 401' 'HTTP401' "$(post -H "X-Firebase-Token: e30.bm90IGpzb24.sig" -d '{}' $U/cal-push.php)"
 check 'admin check: an empty payload is 401' 'HTTP401' "$(post -H "X-Firebase-Token: e30..sig" -d '{}' $U/cal-push.php)"
 check 'admin check: a token with no payload part is 401' 'HTTP401' "$(post -H "X-Firebase-Token: onlyone" -d '{}' $U/cal-push.php)"
-check 'admin check: a payload with no user id is 401' 'HTTP401' "$(post -H "X-Firebase-Token: $(tok '{"aud":"x"}')" -d '{}' $U/cal-push.php)"
-check 'admin check: a uid of 128 characters is looked up (403, Firestore is down)' 'HTTP403' "$(post -H "X-Firebase-Token: $(tok '{"sub":"'$(printf 'a%.0s' $(seq 1 128))'"}')" -d '{}' $U/cal-push.php)"
-check 'admin check: a uid of 129 characters is refused before any lookup (401)' 'HTTP401' "$(post -H "X-Firebase-Token: $(tok '{"sub":"'$(printf 'a%.0s' $(seq 1 129))'"}')" -d '{}' $U/cal-push.php)"
-check 'admin check: a uid with a slash is refused (401)' 'HTTP401' "$(post -H "X-Firebase-Token: $(tok '{"sub":"a/b"}')" -d '{}' $U/cal-push.php)"
-check 'mailer-4: a uid that is an array is refused (401), not a PHP error' 'HTTP401' "$(post -H "X-Firebase-Token: $(tok '{"sub":["a"]}')" -d '{}' $U/cal-push.php)"
-check 'mailer-4: a token payload that is not an object is refused (401)' 'HTTP401' "$(post -H "X-Firebase-Token: $(tok '"abc"')" -d '{}' $U/cal-push.php)"
-check 'admin check: user_id is read when sub is missing (403, looked up)' 'HTTP403' "$(post -H "X-Firebase-Token: $(tok '{"user_id":"abc"}')" -d '{}' $U/cal-push.php)"
-check 'admin check: user_id wins over a bad sub (403, not 401)' 'HTTP403' "$(post -H "X-Firebase-Token: $(tok '{"user_id":"abc","sub":"a/b"}')" -d '{}' $U/cal-push.php)"
+check 'admin check: a payload with no user id is 401' 'HTTP401' "$(post -H "X-Firebase-Token: $(jwt '{"aud":"x"}')" -d '{}' $U/cal-push.php)"
+check 'admin check: a uid of 128 characters is looked up (403, Firestore is down)' 'HTTP403' "$(post -H "X-Firebase-Token: $(jwt '{"sub":"'$(printf 'a%.0s' $(seq 1 128))'"}')" -d '{}' $U/cal-push.php)"
+check 'admin check: a uid of 129 characters is refused before any lookup (401)' 'HTTP401' "$(post -H "X-Firebase-Token: $(jwt '{"sub":"'$(printf 'a%.0s' $(seq 1 129))'"}')" -d '{}' $U/cal-push.php)"
+check 'admin check: a uid with a slash is refused (401)' 'HTTP401' "$(post -H "X-Firebase-Token: $(jwt '{"sub":"a/b"}')" -d '{}' $U/cal-push.php)"
+check 'mailer-4: a uid that is an array is refused (401), not a PHP error' 'HTTP401' "$(post -H "X-Firebase-Token: $(jwt '{"sub":["a"]}')" -d '{}' $U/cal-push.php)"
+check 'mailer-4: a token payload that is not an object is refused (401)' 'HTTP401' "$(post -H "X-Firebase-Token: $(jwt '"abc"')" -d '{}' $U/cal-push.php)"
+check 'admin check: user_id is read when sub is missing (403, looked up)' 'HTTP403' "$(post -H "X-Firebase-Token: $(jwt '{"user_id":"abc"}')" -d '{}' $U/cal-push.php)"
+check 'admin check: user_id wins over a bad sub (403, not 401)' 'HTTP403' "$(post -H "X-Firebase-Token: $(jwt '{"user_id":"abc","sub":"a/b"}')" -d '{}' $U/cal-push.php)"
 
 # Mailer: recipients, Reply-To and the pieces of a message, on the copy with saved settings
 cat > "$WORK/admin/settings.json" <<'EOF'
@@ -417,7 +416,7 @@ check 'an admin-only form is not exempt from the admin check on the live copy' '
 
 # mail() failing: a third server whose SMTP port is closed
 mkdir -p "$WORK/fail"; cp "$WORK/admin"/* "$WORK/fail/"
-php -d SMTP=127.0.0.1 -d smtp_port=$((SMTP+50)) -d sendmail_from=sink@localhost -d sys_temp_dir="$TMPDIR_PHP" -S 127.0.0.1:$((PORT+2)) -t "$WORK/fail" >/dev/null 2>&1 & PHPF=$!
+php "${PHPOPTS[@]}" -d smtp_port=$((SMTP+50)) -S 127.0.0.1:$((PORT+2)) -t "$WORK/fail" >/dev/null 2>&1 & PHPF=$!
 sleep 2
 F=http://127.0.0.1:$((PORT+2))
 rm -f "$(RL "$WORK/fail" file mail 127.0.0.1)"
@@ -466,9 +465,9 @@ rm -rf "$WORK/groveminder-secrets"
 
 # calpush-4: 60 pushes a day site-wide, counted after the admin check
 CPB="$(RL "$WORK/admin" file cal-push '*')"; rm -f "$CPB"
-check 'calpush-4: a push under the cap is answered' 'HTTP200' "$(post -w ' HTTP%{http_code}' -d '{"method":"none"}' $A/cal-push.php)"
+check 'calpush-4: a push under the cap is answered' 'HTTP200' "$(post -d '{"method":"none"}' $A/cal-push.php)"
 python -I -c "import time,json;print(json.dumps([int(time.time())]*60))" > "$CPB"
-check 'calpush-4: the 61st push in a day is 429' 'HTTP429' "$(post -w ' HTTP%{http_code}' -d '{"method":"none"}' $A/cal-push.php)"
+check 'calpush-4: the 61st push in a day is 429' 'HTTP429' "$(post -d '{"method":"none"}' $A/cal-push.php)"
 check 'calpush-4: ...and says why' 'Too many calendar pushes' "$(post -d '{"method":"none"}' $A/cal-push.php)"
 rm -f "$CPB"
 
@@ -506,10 +505,10 @@ check 'ical-proxy: a 404 from the feed is 502' 'HTTP502' "$(ipx 404)"
 check 'ical-proxy: a transport error is 502 and says why' 'Connection timed out' "$(ipx err)"
 check 'ical-proxy: a feed over the size cap is 502' 'larger than 5 MB' "$(ipx big)"
 check 'ical-proxy: a redirect to loopback is 400' 'HTTP400' "$(ipx redir)"
-check 'ical-proxy: a URL with a login is 400' 'HTTP400' "$(curl -s -w ' HTTP%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"url":"https://user:pw@93.184.216.34/a.ics"}' "$I/ical-proxy.php?mode=ok")"
-check 'ical-proxy: a URL with a space in the host is 400' 'HTTP400' "$(curl -s -w ' HTTP%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"url":"https://bad%20host/a.ics"}' "$I/ical-proxy.php?mode=ok")"
-check 'ical-proxy: an explicit port is accepted' 'HTTP200' "$(curl -s -w ' HTTP%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"url":"https://93.184.216.34:8443/a.ics"}' "$I/ical-proxy.php?mode=ok")"
-check 'ical-proxy: an IPv6 literal is accepted' 'HTTP200' "$(curl -s -g -w ' HTTP%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"url":"https://[2606:4700:4700::1111]/a.ics"}' "$I/ical-proxy.php?mode=ok")"
+check 'ical-proxy: a URL with a login is 400' 'HTTP400' "$(post -d '{"url":"https://user:pw@93.184.216.34/a.ics"}' "$I/ical-proxy.php?mode=ok")"
+check 'ical-proxy: a URL with a space in the host is 400' 'HTTP400' "$(post -d '{"url":"https://bad%20host/a.ics"}' "$I/ical-proxy.php?mode=ok")"
+check 'ical-proxy: an explicit port is accepted' 'HTTP200' "$(post -d '{"url":"https://93.184.216.34:8443/a.ics"}' "$I/ical-proxy.php?mode=ok")"
+check 'ical-proxy: an IPv6 literal is accepted' 'HTTP200' "$(post -g -d '{"url":"https://[2606:4700:4700::1111]/a.ics"}' "$I/ical-proxy.php?mode=ok")"
 kill $PHPI 2>/dev/null
 
 # Rate limit: 5 per hour per IP

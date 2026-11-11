@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-MazDgI8vwEJ6Azsi09psfUxqiBnVy2B8U3/A1ovs5mE=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-mR7CTq4+ex9xH7Oxrq74fbEahfBYP+EqS1LUMb9HvQE=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -243,7 +243,6 @@
             border-bottom: 1px solid #ece8df;
         }
 
-        .section-heading + .section-heading { margin-top: 2.5rem; }
 
         /* ── Calendar ───────────────────────────────────────── */
         .cal-wrap {
@@ -499,19 +498,6 @@
         #toast.show { opacity: 1; transform: translateY(0); }
         #toast.success { background: var(--success); color: white; }
         #toast.error   { background: var(--danger);  color: white; }
-
-        /* ── Info box ───────────────────────────────────────── */
-        .info-box {
-            background: #f4f1ea;
-            border-left: 3px solid var(--accent);
-            border-radius: 0 6px 6px 0;
-            padding: 1rem 1.1rem;
-            font-size: 0.875rem;
-            color: var(--text-light);
-            line-height: 1.65;
-        }
-
-        .info-box strong { color: var(--primary); }
 
         /* ── Calendar Sync ──────────────────────────────────── */
         .cal-instructions {
@@ -1236,7 +1222,7 @@ function harvestUI() {
 // ── Theme Picker ──────────────────────────────────────────────────
 function renderThemePicker() {
     const wrap = document.getElementById('theme-picker');
-    if (!wrap || typeof THEMES === 'undefined') return;
+    if (!wrap) return;
     wrap.innerHTML = '';
     Object.entries(THEMES).forEach(([key, theme]) => {
         const card = document.createElement('div');
@@ -1305,7 +1291,7 @@ function renderAdminCalendar() {
     }
 
     for (let d = 1; d <= daysInMonth; d++) {
-        const dateStr = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+        const dateStr = localIso(new Date(year, month, d));
         const el = document.createElement('div');
         el.className = 'cal-day';
         el.textContent = d;
@@ -1350,7 +1336,7 @@ function addWeekdays() {
     for (let d = 1; d <= days; d++) {
         const date = new Date(y, m, d);
         if (date.getDay() !== 0 && date.getDay() !== 6) {
-            const str = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+            const str = localIso(date);
             if (!config.availableDates.includes(str)) config.availableDates.push(str);
         }
     }
@@ -1580,7 +1566,7 @@ function importDates(dates, merge) {
 // ── Testimonials (pending submissions) ────────────────────────────
 async function loadPendingSubmissions() {
     const el = document.getElementById('pending-list');
-    el.innerHTML = '<p style="color:var(--text-light);font-size:0.875rem">Loading…</p>';
+    el.innerHTML = noteHtml('Loading…');
     try {
         // Every document here is pending (the rules force approved == false and approving
         // deletes the doc), so no where() is needed; one would require a composite index.
@@ -1590,7 +1576,7 @@ async function loadPendingSubmissions() {
         const pendingDocs = [];
         snap.forEach(doc => { if (doc.data().approved === false) pendingDocs.push(doc); });
         if (!pendingDocs.length) {
-            el.innerHTML = '<p style="color:var(--text-light);font-size:0.875rem">No pending submissions.</p>';
+            el.innerHTML = noteHtml('No pending submissions.');
             return;
         }
         el.innerHTML = '';
@@ -1612,7 +1598,7 @@ async function loadPendingSubmissions() {
             el.appendChild(card);
         });
     } catch (e) {
-        el.innerHTML = `<p style="color:var(--danger);font-size:0.875rem">Failed to load: ${escHtml(e.message)}</p>`;
+        el.innerHTML = noteHtml('Failed to load: ' + e.message, true);
     }
 }
 
@@ -1636,9 +1622,7 @@ async function approvePending(id, data, card) {
         try {
             await db.collection('testimonials').doc(id).delete();
         } catch (e) { showToast("Published, but couldn't clear the pending entry. Reload and dismiss it.", 'error'); }
-        if (!document.getElementById('pending-list').querySelector('.testimonial-admin-card')) {
-            document.getElementById('pending-list').innerHTML = '<p style="color:var(--text-light);font-size:0.875rem">No pending submissions.</p>';
-        }
+        showPendingEmptyIfNone();
     } catch (e) {
         buttons.forEach(b => { b.disabled = false; });
         showToast("Couldn't approve this testimonial — try again.", 'error');
@@ -1652,9 +1636,7 @@ async function rejectPending(id, card) {
     try {
         await db.collection('testimonials').doc(id).delete();
         card.remove();
-        if (!document.getElementById('pending-list').querySelector('.testimonial-admin-card')) {
-            document.getElementById('pending-list').innerHTML = '<p style="color:var(--text-light);font-size:0.875rem">No pending submissions.</p>';
-        }
+        showPendingEmptyIfNone();
         showToast('Testimonial removed.', 'success');
     } catch (e) {
         buttons.forEach(b => { b.disabled = false; });
@@ -1773,8 +1755,8 @@ function populateCalUI() {
     document.getElementById('cal-method').value      = calConfig.method      || 'none';
     document.getElementById('cal-email').value       = calConfig.email       || '';
     document.getElementById('cal-google-json').value = calConfig.googleJson  || '';
-    document.getElementById('cal-google-id').value   = calConfig.googleCalId || 'primary';
-    document.getElementById('cal-caldav-url').value  = calConfig.caldavUrl   || 'https://caldav.icloud.com/';
+    document.getElementById('cal-google-id').value   = calConfig.googleCalId || CAL_DEFAULTS.googleCalId;
+    document.getElementById('cal-caldav-url').value  = calConfig.caldavUrl   || CAL_DEFAULTS.caldavUrl;
     document.getElementById('cal-caldav-user').value = calConfig.caldavUser  || '';
     document.getElementById('cal-caldav-pass').value = calConfig.caldavPass  || '';
     document.getElementById('cal-caldav-cal').value  = calConfig.caldavCal   || '';
@@ -1786,7 +1768,7 @@ function harvestCalUI() {
     calConfig.method      = document.getElementById('cal-method').value;
     calConfig.email       = document.getElementById('cal-email').value.trim();
     calConfig.googleJson  = document.getElementById('cal-google-json').value.trim();
-    calConfig.googleCalId = document.getElementById('cal-google-id').value.trim() || 'primary';
+    calConfig.googleCalId = document.getElementById('cal-google-id').value.trim() || CAL_DEFAULTS.googleCalId;
     calConfig.caldavUrl   = document.getElementById('cal-caldav-url').value.trim();
     calConfig.caldavUser  = document.getElementById('cal-caldav-user').value.trim();
     calConfig.caldavPass  = document.getElementById('cal-caldav-pass').value.trim();
@@ -1811,7 +1793,7 @@ document.getElementById('cal-method').addEventListener('change', updateCalFields
 
 // ── CalDAV Discovery ──────────────────────────────────────────────
 document.getElementById('findCalendarsBtn').addEventListener('click', async () => {
-    const url  = document.getElementById('cal-caldav-url').value.trim()  || 'https://caldav.icloud.com/';
+    const url  = document.getElementById('cal-caldav-url').value.trim()  || CAL_DEFAULTS.caldavUrl;
     const user = document.getElementById('cal-caldav-user').value.trim();
     const pass = document.getElementById('cal-caldav-pass').value.trim();
     // Empty is fine when the server has a calendar file (groveminder-secrets/calendar.php): it supplies the login.
@@ -1860,7 +1842,7 @@ async function loadBookings() {
     const confEl  = document.getElementById('bookings-confirmed');
     const declEl  = document.getElementById('bookings-declined');
     pendEl.innerHTML = confEl.innerHTML = declEl.innerHTML =
-        '<p style="color:var(--text-light);font-size:0.875rem">Loading…</p>';
+        noteHtml('Loading…');
 
     try {
         // Pending requests are fetched on their own so an old one never falls off the
@@ -1889,14 +1871,14 @@ async function loadBookings() {
         renderBookingList(confEl,  confirmed, 'confirmed');
         renderBookingList(declEl,  declined,  'declined');
     } catch (e) {
-        const msg = `<p style="color:var(--danger);font-size:0.875rem">Failed to load: ${escHtml(e.message)}</p>`;
+        const msg = noteHtml('Failed to load: ' + e.message, true);
         pendEl.innerHTML = confEl.innerHTML = declEl.innerHTML = msg;
     }
 }
 
 function renderBookingList(container, bookings, listType) {
     if (!bookings.length) {
-        container.innerHTML = '<p style="color:var(--text-light);font-size:0.875rem">None.</p>';
+        container.innerHTML = noteHtml('None.');
         return;
     }
     container.innerHTML = '';
@@ -1926,6 +1908,15 @@ function renderBookingList(container, bookings, listType) {
     });
 }
 
+function noteHtml(text, isError) {
+    return `<p style="color:var(--${isError ? 'danger' : 'text-light'});font-size:0.875rem">${escHtml(text)}</p>`;
+}
+
+function showPendingEmptyIfNone() {
+    const el = document.getElementById('pending-list');
+    if (!el.querySelector('.testimonial-admin-card')) el.innerHTML = noteHtml('No pending submissions.');
+}
+
 function escHtml(str) {
     return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
@@ -1936,18 +1927,23 @@ async function authHeaders() {
     return user ? { 'X-Firebase-Token': await user.getIdToken() } : {};
 }
 
-async function confirmBooking(booking, card) {
+async function setBookingStatus(booking, card, status, okText, failText) {
     const buttons = card ? card.querySelectorAll('button') : [];
     buttons.forEach(x => { x.disabled = true; });
     try {
-        await db.collection('bookings').doc(booking.id).update({ status: 'confirmed' });
+        await db.collection('bookings').doc(booking.id).update({ status });
     } catch (e) {
         buttons.forEach(x => { x.disabled = false; });
-        showToast("Couldn't confirm this booking — try again.", 'error');
-        return;
+        showToast(failText, 'error');
+        return false;
     }
-    showToast('✓ Booking confirmed.', 'success');
+    showToast(okText, 'success');
     loadBookings();
+    return true;
+}
+
+async function confirmBooking(booking, card) {
+    if (!await setBookingStatus(booking, card, 'confirmed', '✓ Booking confirmed.', "Couldn't confirm this booking — try again.")) return;
     const pushed = await calPush(booking);   // true, false, or null when nothing was attempted
     if (pushed !== null) {
         try { await db.collection('bookings').doc(booking.id).update({ calPushed: pushed }); } catch { /* the status is already saved */ }
@@ -1956,28 +1952,8 @@ async function confirmBooking(booking, card) {
 }
 
 async function declineBooking(booking, card) {
-    const buttons = card ? card.querySelectorAll('button') : [];
-    buttons.forEach(x => { x.disabled = true; });
-    try {
-        await db.collection('bookings').doc(booking.id).update({ status: 'declined' });
-    } catch (e) {
-        buttons.forEach(x => { x.disabled = false; });
-        showToast("Couldn't decline this booking — try again.", 'error');
-        return;
-    }
-    showToast('Booking declined.', 'success');
-    loadBookings();
+    if (!await setBookingStatus(booking, card, 'declined', 'Booking declined.', "Couldn't decline this booking — try again.")) return;
     if (booking.email) await sendMail('booking_declined', buildVars(booking));
-}
-
-async function updateBookingStatus(id, status) {
-    try {
-        await db.collection('bookings').doc(id).update({ status });
-        showToast(status === 'declined' ? 'Booking declined.' : '✓ Status updated.', 'success');
-        loadBookings();
-    } catch (e) {
-        showToast("Couldn't update this booking — try again.", 'error');
-    }
 }
 
 // Resolves true (added), false (failed) or null (nothing to do)
@@ -1986,15 +1962,7 @@ async function calPush(booking) {
 
     const payload = {
         method:  calConfig.method,
-        booking: {
-            name:    booking.name    || '',
-            email:   booking.email   || '',
-            phone:   booking.phone   || '',
-            service: booking.service || '',
-            date:    booking.date    || '',
-            time:    booking.time    || '',
-            notes:   booking.notes   || '',
-        },
+        booking: buildVars(booking),
         cal: {},
     };
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -2005,7 +1973,7 @@ async function calPush(booking) {
     } else if (calConfig.method === 'google') {
         // Credentials left empty in Settings are not sent; a server calendar file then supplies them.
         if (calConfig.googleJson) payload.cal.googleJson = calConfig.googleJson;
-        payload.cal.googleCalId = calConfig.googleCalId || 'primary';
+        payload.cal.googleCalId = calConfig.googleCalId || CAL_DEFAULTS.googleCalId;
     } else if (calConfig.method === 'caldav') {
         payload.cal.caldavUrl  = calConfig.caldavCal || calConfig.caldavUrl;
         if (calConfig.caldavUser) payload.cal.caldavUser = calConfig.caldavUser;
@@ -2019,14 +1987,10 @@ async function calPush(booking) {
             body:    JSON.stringify(payload),
         });
         const data = await resp.json();
-        if (data.ok && !data.skipped) {
-            showToast('✓ Added to calendar.', 'success');
-            return true;
-        } else if (!data.ok) {
-            showToast("Couldn't add to calendar — check Settings → Auto-add to Calendar.", 'error');
-            return false;
-        }
-        return null;
+        if (!data.ok) throw new Error(data.error);
+        if (data.skipped) return null;
+        showToast('✓ Added to calendar.', 'success');
+        return true;
     } catch (e) {
         showToast("Couldn't add to calendar — check Settings → Auto-add to Calendar.", 'error');
         return false;
@@ -2062,7 +2026,7 @@ async function sendMail(form, vars) {
             body:    JSON.stringify({ form, vars }),
         });
         const data = await resp.json();
-        if (!data.ok) { showToast('Email delivery failed — check the server mail setup.', 'error'); return false; }
+        if (!data.ok) throw new Error(data.error);
         return true;
     } catch (e) {
         showToast('Email delivery failed — check the server mail setup.', 'error');

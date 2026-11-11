@@ -132,3 +132,52 @@ settings on the live Firebase project, not code.
   hosting domains (a provider that gives each customer a subdomain) would pass; the operator sets the
   CalDAV URL, so this needs a mistake as well as an attacker.
 - Hardening, not fixes: `.limit()` on admin queries, signal handlers in `mutate.mjs`.
+
+## Phase 5: Clean-up (2026-11-11)
+
+Five area finders (index, admin, shared, PHP, tooling), each followed by a skeptic, then one fixer per
+area. 34 safe items applied (14 files, 81 lines fewer); the items below were not applied.
+
+### Deferred (safe, but each would need a mutation entry retargeted)
+
+| Id | Where | What |
+|---|---|---|
+| admin-12 | `admin.html` login handler | A `resetLoginBtn()` helper would remove the line mutation entry b2 finds (`loginBtn.disabled = false;`). |
+| php-11 | `hp-lib.php` `hp_data_dir()` | The `$lock` flag is always true; dropping it breaks the find `'/groveminder-data', true]`. |
+| index-11 | `index.html` `DEFAULTS` | Scalar keys that `loadConfig()` always overwrites; kept as documentation of the shape. |
+
+### Risky, logged not applied
+
+| Id | Where | What, and why not now |
+|---|---|---|
+| index-4 | `index.html` `#refForm` | **Behaviour bug.** The submit label drifts ("Submit Testimonial" vs "Submit Reference"), and `notify('reference')` has no `.catch`. A fix changes copy; phase 6. |
+| index-12 | `index.html` qa and rates handlers | Near-identical submit handlers; merging them touches two forms' error paths. |
+| index-13 | `index.html` bot check | The 3-second bot check reads two different clocks; unify it together with the PHP `elapsed` check. |
+| index-14, admin-13 | both pages | Inline `style=` attributes (about 13 in the admin repeat one style). Move to classes in phase 6. |
+| admin-14, admin-15 | `admin.html` testimonials and bookings queries | `.limit()` would cap memory but could hide records without paging. Needs a UI decision. |
+| shared-1, 2, 4 | both pages | `esc()`/`escHtml()`, `localIso()` and the `DEFAULTS` objects are duplicated. Sharing them needs a new deployed file (or `site-core.js`) and CSP review. |
+| shared-3 | `demo-firebase.js` seed | Duplicates the admin's `publicService()`; same cross-file issue. |
+| shared-5 | `site-core.js` | Sets `document.title`, which the pages overwrite later; harmless, but theme repos may rely on it. |
+| shared-6 | `site-core.js` `applyTheme()` | The `overrides` parameter is unused by callers; it is public API for theme repos. |
+| shared-7 | `demo-firebase.js` `day(n)` | Builds seed dates in UTC; near midnight the demo's dates shift by one. Behaviour change. |
+| shared-9, 13 | `demo-firebase.js` | A placeholder that does nothing and an `addBanner` `DOMContentLoaded` fallback that never runs. Low value; demo only. |
+| shared-10, 11 | `firestore.rules` | Explicit deny lines and repeated `request.resource.data`; rules edits are security-sensitive for no gain. |
+| php-6 | `ical-proxy.php` main | The URL is checked twice (main and `gm_fetch_following()`); the second is the real guard. |
+| php-7 | `cal-push.php` `caldavRequest()` | Inlines copies of the ical-proxy IP helpers now in `hp-lib.php`; switching changes the SSRF path. |
+| php-8 | `mailer.php` | Contact lines built three times. |
+| php-9, php-10 | PHP endpoints | Content-Type/JSON handling and curl setup duplicated across files. |
+| tooling-3 | `tests/mutate.mjs` | Restores files only on SIGINT; SIGTERM, SIGHUP, SIGBREAK and uncaught errors leave mutated files and `gm-mut` scratch folders. Hardening. |
+| tooling-4 | `tests/mutate.mjs` | On Windows a timeout kills the `npm` cmd wrapper, not the process tree. |
+| tooling-8 | tests and `demo-firebase.js` | The `groveminder-demo:` storage prefix is repeated. |
+| tooling-9 | `tools/csp-hashes.mjs` | `--check` passes silently if the CSP `<meta>` stops matching its pattern. Worth a fix with a test. |
+| tooling-10 | `tools/csp-hashes.mjs`, `tests/pages/coverage.mjs` | The inline-script regex is duplicated. |
+
+### Refuted
+
+- shared-12: "the demo API parts are unused". The pages and tests call them.
+- tooling-5: outdated dependencies. `npm outdated` in `tests` reports none.
+
+### Also fixed
+
+- Mutation entry #91 (`mailer.php`) matched twice since phase 4, so the runner skipped it. Its find is
+  now unique.

@@ -4,7 +4,7 @@
 process.env.TZ = 'America/Chicago';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadPage, fill, click, demoData } from './harness.mjs';
+import { submit, loadPage, fill, click, demoData } from './harness.mjs';
 
 const seedDates = dates => ({ config: { settings: { availableDates: dates } } });
 const monthLabel = p => p.$('#calMonth').textContent;
@@ -208,14 +208,12 @@ function fillBooking(p) {
     p.$('#b-service').innerHTML = '<option value="">Select...</option><option>Weeding</option>';
     fill(p, '#b-service', 'Weeding');
 }
-const submit = p => p.$('#bookingForm').dispatchEvent(new p.window.Event('submit', { bubbles: true, cancelable: true }));
-
 test('a5: a bot-path submit resets the form and clears the highlighted day', async () => {
     const p = await load('2026-10-10T12:00:00', ['2026-10-20']);
     click(p, cell(p, 20));
     fillBooking(p);
     fill(p, '.hp-field input', 'http://spam.example');
-    submit(p);
+    submit(p, '#bookingForm');
     await p.settle();
     assert.equal(p.$('#b-date').value, '');
     assert.equal(p.$$('#calGrid .cal-day.selected').length, 0);
@@ -229,7 +227,7 @@ test('a5: a saved booking resets the form and clears the highlighted day', async
     click(p, cell(p, 20));
     fillBooking(p);
     await p.settle(3200); // looksLikeBot() treats submits in the first 3 s as bots
-    submit(p);
+    submit(p, '#bookingForm');
     await p.settle(50);
     assert.equal(p.$('#bookSuccess').style.display, 'block');
     const saved = Object.values(demoData(p, 'bookings'));
@@ -249,7 +247,7 @@ test('a failed save keeps the form and the highlighted day', async () => {
     fillBooking(p);
     p.eval("db.collection = () => ({ add: () => Promise.reject(new Error('offline')) })");
     await p.settle(3200);
-    submit(p);
+    submit(p, '#bookingForm');
     await p.settle(50);
     assert.equal(p.$('#b-date').value, '2026-10-20');
     assert.deepEqual(p.$$('#calGrid .cal-day.selected').map(c => c.textContent), ['20']);
@@ -260,7 +258,7 @@ test('a failed save keeps the form and the highlighted day', async () => {
 test('submitting without a date reports it and leaves the calendar alone', async () => {
     const p = await load('2026-10-10T12:00:00', ['2026-10-20']);
     fillBooking(p);
-    submit(p);
+    submit(p, '#bookingForm');
     await p.settle();
     assert.ok(p.$('#b-date').closest('.form-group').classList.contains('is-invalid'));
     assert.equal(p.$$('#calGrid .cal-day.selected').length, 0);

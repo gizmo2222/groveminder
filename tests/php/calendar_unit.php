@@ -12,19 +12,19 @@ function t($name, $ok) {
 }
 
 // Evaluates the named top-level functions and constants from a source file.
-function load($file, $names) {
+function load($file, $names, $rename = []) {
     $src = str_replace("\r\n", "\n", file_get_contents($file));
     foreach ($names as $n) {
         if (!preg_match('/^(function ' . preg_quote($n, '/') . '\(.*?^\})/ms', $src, $m)
             && !preg_match('/^(const ' . preg_quote($n, '/') . '\s*=[^;]*;)/m', $src, $m)) { echo "FAIL could not find $n in $file\n"; exit(1); }
-        eval($m[1]);
+        eval(isset($rename[$n]) ? str_replace("function $n(", "function {$rename[$n]}(", $m[1]) : $m[1]);
     }
 }
 
 load("$root/ical-proxy.php", ['GM_ICAL_MAX_BYTES', 'GM_ICAL_MAX_REDIRECTS', 'gm_check_url',
     'gm_redirect_target', 'gm_make_writer', 'gm_fetch_following']);
 load("$root/cal-push.php", ['CALDAV_MAX_BYTES', 'CALDAV_MAX_REDIRECTS', 'caldavRegistrableDomain', 'caldavHostAllowed', 'absoluteUrl', 'loadCalendarSecrets', 'applyCalendarSecrets',
-    'icalText', 'bookingEnd', 'makeIcal', 'googleEventBody', 'b64url', 'getGoogleToken', 'xpathQuery', 'discoverCaldav', 'discoverCaldavSteps',
+    'icalText', 'bookingEnd', 'makeIcal', 'googleEventBody', 'b64url', 'getGoogleToken', 'xpathFor', 'xpathQuery', 'caldavStepError', 'discoverCaldav', 'discoverCaldavSteps',
     'pushCaldav', 'pushGoogle']);
 load("$root/hp-lib.php", ['gm_ip_is_public', 'gm_resolve_host', 'hp_one_line', 'hp_multi_line', 'hp_fs_value', 'hp_fs_fields']);
 function hp_mail_from() { return 'noreply@example.test'; }   // makeIcal reads it; the real one lives in hp-lib.php
@@ -392,9 +392,7 @@ t('icloud: p42-caldav.icloud.com is allowed for caldav.icloud.com', caldavHostAl
 
 // calpush-3: CalDAV requests never go to a private address
 // the real caldavRequest, loaded under another name (the e2 checks above replace it with a stub)
-$src = file_get_contents("$root/cal-push.php");
-preg_match("/^function caldavRequest\(.*?^\}/ms", str_replace(chr(13), "", $src), $m) or exit(1);
-eval(str_replace('function caldavRequest(', 'function caldavRequestReal(', $m[0]));
+load("$root/cal-push.php", ['caldavRequest'], ['caldavRequest' => 'caldavRequestReal']);
 $r = caldavRequestReal('PROPFIND', 'https://localhost/', 'u', 'p');
 t('caldavRequest refuses a name that resolves to loopback', $r['code'] === 0 && strpos($r['error'], 'private or internal') !== false);
 $r = caldavRequestReal('PROPFIND', 'https://127.0.0.1:9/', 'u', 'p');

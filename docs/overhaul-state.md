@@ -14,7 +14,7 @@ Started 2026-11-07. Repo: `F:\dev\groveminder`. The user works in Windows PowerS
 | 2 | Bug hunt | done | `overhaul/phase-2` |
 | 3 | Tests | done | `overhaul/phase-3` |
 | 4 | Security | done | `overhaul/phase-4` |
-| 5 | Clean-up | todo | |
+| 5 | Clean-up | done | `overhaul/phase-5` |
 | 6 | UI | todo | |
 | 7 | Simulation or game balance | todo | |
 | 8 | Research | todo | |
@@ -97,6 +97,16 @@ Started 2026-11-07. Repo: `F:\dev\groveminder`. The user works in Windows PowerS
   entries added (130 in all), every one killed. No mutation for the UTF-8 fix (an invalid byte cannot be written in JSON).
 - For phase 5: `known()` in `calendar_unit.php` is now unused; `gm_ip_is_public()`/`gm_resolve_host()`
   live in `hp-lib.php`. Optional hardening logged: `.limit()` on admin queries, signal handlers in `mutate.mjs`.
+
+### Phase 5: Clean-up (done, 2026-11-11)
+
+- Five area finders, a skeptic and a Sonnet fixer each (15 agents): 34 safe simplifications applied over 14 files
+  (dead CSS and functions incl. `updateBookingStatus()` and `known()`, helpers `setBookingStatus()`, `noteHtml()`,
+  `showPendingEmptyIfNone()`, `xpathFor()`, `caldavStepError()`, `THEME_VARS`). Suite: PHP 218/0, CSP current, rules 58/58, pages 285 (4 todo; one test went with `updateBookingStatus()`).
+- Choices made without asking: fixers could not edit `tests/mutations.json`, so items that would retarget an entry
+  (admin-12, php-11) were deferred; entry #91, skipped since phase 4 as it matched twice, now matches once (130 apply).
+- For phase 6: index-4 (ref form label drift, no `.catch`) and the inline `style=` attributes are logged in the findings
+  file. For phase 9: CLAUDE.md still lists `updateBookingStatus()` and lacks the new helpers; the page test count is 285.
 
 ## Open notes for later phases
 

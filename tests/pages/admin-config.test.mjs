@@ -2,7 +2,7 @@
 process.env.TZ = 'America/Chicago';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadPage, fill, click, demoData } from './harness.mjs';
+import { submit, toastText, loadPage, fill, click, demoData } from './harness.mjs';
 
 const NOW = '2026-03-15T10:00:00';
 
@@ -50,7 +50,6 @@ async function open({ hook, pre, ...rest } = {}) {
     return page;
 }
 
-const toast = page => page.$('#toast').textContent;
 const cfg = page => page.eval('config');
 const failWhen = (op, col, id) => (o, c, i) => { if (o === op && c === col && (id === undefined || i === id)) throw new Error('boom'); };
 const SAMPLE = [
@@ -137,7 +136,7 @@ test('b7: login errors are told apart by error code', async () => {
     ];
     for (const [err, text] of cases) {
         auth.signInWithEmailAndPassword = async () => { throw err; };
-        page.$('#loginForm').dispatchEvent(new page.window.Event('submit', { bubbles: true, cancelable: true }));
+        submit(page, '#loginForm');
         await page.settle();
         assert.equal(page.$('#loginError').textContent, text);
         assert.equal(page.$('#loginBtn').disabled, false);
@@ -153,7 +152,7 @@ test('submitting the login form shows a busy button and hides the old error', as
     auth.signInWithEmailAndPassword = () => new Promise(r => { release = r; });
     page.$('#loginError').style.display = 'block';
     fill(page, '#login-email', 'a@b.c');
-    page.$('#loginForm').dispatchEvent(new page.window.Event('submit', { bubbles: true, cancelable: true }));
+    submit(page, '#loginForm');
     assert.equal(page.$('#loginBtn').disabled, true);
     assert.equal(page.$('#loginBtn').textContent, 'Signing in…');
     assert.equal(page.$('#loginError').style.display, 'none');
@@ -165,7 +164,7 @@ test('b2: after logout the Sign In button is enabled again', async () => {
     const page = await open();
     fill(page, '#login-email', 'demo@groveminder.example');
     fill(page, '#login-password', 'pw');
-    page.$('#loginForm').dispatchEvent(new page.window.Event('submit', { bubbles: true, cancelable: true }));
+    submit(page, '#loginForm');
     assert.equal(page.$('#loginBtn').disabled, true, 'busy while signing in');
     await page.settle();
     assert.ok(page.$('#screen-admin').classList.contains('visible'));
@@ -285,7 +284,7 @@ test('saveConfig writes settings without hidden rates, and every rate to private
     await page.settle(20);
     assert.equal(page.$('#saveBtn').disabled, false);
     assert.equal(page.$('#saveBtn').textContent, 'Save Changes');
-    assert.match(toast(page), /Saved/);
+    assert.match(toastText(page), /Saved/);
     const settings = demoData(page, 'config').settings;
     assert.equal(settings.email, 'new@x.org');
     const byId = Object.fromEntries(settings.services.map(s => [s.id, s]));
@@ -315,10 +314,10 @@ test('saveConfig refuses when the private rates did not load', async () => {
     const page = await open({
         hook: (op, c, i) => { if (op === 'get' && c === 'private' && i === 'rates') throw new Error('boom'); if (op === 'set') writes.push(c + '/' + i); },
     });
-    assert.match(toast(page), /private rates/);
+    assert.match(toastText(page), /private rates/);
     click(page, '#saveBtn');
     await page.settle(20);
-    assert.match(toast(page), /private rates didn't load/);
+    assert.match(toastText(page), /private rates didn't load/);
     assert.deepEqual(writes, []);
     page.close();
 });
@@ -332,7 +331,7 @@ test('b3: saveConfig refuses when config/settings did not load, leaving the stor
     assert.equal(page.eval('ratesLoaded'), true, 'rates guard alone would pass');
     click(page, '#saveBtn');
     await page.settle(20);
-    assert.match(toast(page), /didn't finish loading/);
+    assert.match(toastText(page), /didn't finish loading/);
     assert.deepEqual(writes, []);
     assert.equal(demoData(page, 'config').settings.email, 'hello@example.com');
     page.close();
@@ -344,10 +343,10 @@ test('b4: saveConfig refuses when private/calendar did not load, leaving it alon
         pre: w => { const p = getStore(w, 'private'); p.calendar = { method: 'caldav', caldavPass: 'secret', icalUrl: 'https://real/x.ics' }; setStore(w, 'private', p); },
         hook: (op, c, i) => { if (op === 'get' && c === 'private' && i === 'calendar') throw new Error('boom'); if (op === 'set') writes.push(c + '/' + i); },
     });
-    assert.match(toast(page), /calendar settings/);
+    assert.match(toastText(page), /calendar settings/);
     click(page, '#saveBtn');
     await page.settle(20);
-    assert.match(toast(page), /didn't finish loading/);
+    assert.match(toastText(page), /didn't finish loading/);
     assert.deepEqual(writes, []);
     assert.equal(demoData(page, 'private').calendar.caldavPass, 'secret');
     page.close();
@@ -358,7 +357,7 @@ test('saveConfig reports a failed write and re-enables the button; nothing publi
     fill(page, '#cfg-email', 'changed@x.org');
     click(page, '#saveBtn');
     await page.settle(20);
-    assert.match(toast(page), /Save failed/);
+    assert.match(toastText(page), /Save failed/);
     assert.equal(page.$('#saveBtn').disabled, false);
     assert.equal(page.$('#saveBtn').textContent, 'Save Changes');
     assert.equal(demoData(page, 'config').settings.email, 'hello@example.com');
@@ -423,7 +422,7 @@ test('approvePending publishes into config/settings, then deletes the pending do
     assert.equal(demoData(page, 'testimonials').p1, undefined);
     assert.equal(page.$$('#approved-list .testimonial-admin-card').length, 4);
     assert.match(page.$('#pending-list').textContent, /No pending submissions/);
-    assert.match(toast(page), /Approved and published/);
+    assert.match(toastText(page), /Approved and published/);
     page.close();
 });
 
@@ -438,7 +437,7 @@ test('b1: if publishing fails the pending testimonial is kept and the buttons co
     await page.settle(20);
     assert.ok(demoData(page, 'testimonials').p1, 'pending doc still stored');
     assert.equal(cfg(page).testimonials.length, before);
-    assert.match(toast(page), /Couldn't approve/);
+    assert.match(toastText(page), /Couldn't approve/);
     const btns = page.$$('#pending-list button');
     assert.equal(btns.length, 2);
     assert.ok(btns.every(b => !b.disabled));
@@ -455,7 +454,7 @@ test('b1: if only clearing the pending doc fails, the testimonial is still publi
     click(page, '#pending-list .tac-approve');
     await page.settle(20);
     assert.equal(demoData(page, 'config').settings.testimonials.at(-1).name, 'Pat');
-    assert.match(toast(page), /couldn't clear the pending entry/);
+    assert.match(toastText(page), /couldn't clear the pending entry/);
     page.close();
 });
 
@@ -468,7 +467,7 @@ test('approvePending refuses when settings never loaded', async () => {
     await page.window.loadPendingSubmissions();
     click(page, '#pending-list .tac-approve');
     await page.settle(20);
-    assert.match(toast(page), /settings didn't load/);
+    assert.match(toastText(page), /settings didn't load/);
     assert.deepEqual(writes, []);
     assert.ok(demoData(page, 'testimonials').p1);
     page.close();
@@ -525,7 +524,7 @@ test('rejectPending: cancelled confirm does nothing; confirmed deletes the doc a
     await page.settle(20);
     assert.equal(Object.keys(demoData(page, 'testimonials')).length, 1);
     assert.equal(page.$$('#pending-list .testimonial-admin-card').length, 1);
-    assert.match(toast(page), /Testimonial removed/);
+    assert.match(toastText(page), /Testimonial removed/);
     click(page, '#pending-list .tac-reject');
     await page.settle(20);
     assert.match(page.$('#pending-list').textContent, /No pending submissions/);
@@ -541,7 +540,7 @@ test('rejectPending failure keeps the doc and re-enables the buttons', async () 
     click(page, '#pending-list .tac-reject');
     await page.settle(20);
     assert.ok(demoData(page, 'testimonials').p1);
-    assert.match(toast(page), /Couldn't remove/);
+    assert.match(toastText(page), /Couldn't remove/);
     assert.ok(page.$$('#pending-list button').every(b => !b.disabled));
     page.close();
 });

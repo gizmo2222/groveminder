@@ -168,13 +168,25 @@ function caldavRequest($method, $url, $user, $pass, $body = null, $extraHeaders 
     return ['body'=>'', 'code'=>0, 'error'=>'The CalDAV server redirected too many times.'];
 }
 
-function xpathQuery($xml, $ns, $query) {
+function xpathFor($xml, $ns) {
     libxml_use_internal_errors(true);
     $dom = new DOMDocument();
     $dom->loadXML((string)$xml !== '' ? $xml : '<x/>');   // a failed request has no body
     $xpath = new DOMXPath($dom);
     foreach ($ns as $prefix => $uri) $xpath->registerNamespace($prefix, $uri);
-    return $xpath->query($query);
+    return $xpath;
+}
+
+function xpathQuery($xml, $ns, $query) {
+    return xpathFor($xml, $ns)->query($query);
+}
+
+// Checks a PROPFIND response; returns an error result, or null when it is fine.
+function caldavStepError($resp) {
+    if ($resp['error'])    return ['ok'=>false,'error'=>$resp['error']];
+    if ($resp['code']==401) return ['ok'=>false,'error'=>'Unauthorized — check your username and password'];
+    if ($resp['code'] < 200 || $resp['code'] >= 400) return ['ok'=>false,'error'=>"Server returned HTTP {$resp['code']}"];
+    return null;
 }
 
 // The last two labels of a host name (caldav.icloud.com → icloud.com).
@@ -235,9 +247,7 @@ function discoverCaldavSteps($url, $user, $pass) {
     // Step 1 — find principal
     $xml  = '<?xml version="1.0"?><D:propfind xmlns:D="DAV:"><D:prop><D:current-user-principal/></D:prop></D:propfind>';
     $resp = caldavRequest('PROPFIND', $url, $user, $pass, $xml, ['Depth: 0']);
-    if ($resp['error'])    return ['ok'=>false,'error'=>$resp['error']];
-    if ($resp['code']==401) return ['ok'=>false,'error'=>'Unauthorized — check your username and password'];
-    if ($resp['code'] < 200 || $resp['code'] >= 400) return ['ok'=>false,'error'=>"Server returned HTTP {$resp['code']}"];
+    if ($e = caldavStepError($resp)) return $e;
 
     $nodes = xpathQuery($resp['body'], $ns, '//D:current-user-principal/D:href');
     if (!$nodes->length) return ['ok'=>false,'error'=>'Could not find principal in server response'];
@@ -246,9 +256,7 @@ function discoverCaldavSteps($url, $user, $pass) {
     // Step 2 — find calendar home
     $xml  = '<?xml version="1.0"?><D:propfind xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:prop><C:calendar-home-set/></D:prop></D:propfind>';
     $resp = caldavRequest('PROPFIND', $principalUrl, $user, $pass, $xml, ['Depth: 0']);
-    if ($resp['error'])    return ['ok'=>false,'error'=>$resp['error']];
-    if ($resp['code']==401) return ['ok'=>false,'error'=>'Unauthorized — check your username and password'];
-    if ($resp['code'] < 200 || $resp['code'] >= 400) return ['ok'=>false,'error'=>"Server returned HTTP {$resp['code']}"];
+    if ($e = caldavStepError($resp)) return $e;
     $nodes = xpathQuery($resp['body'], $ns, '//C:calendar-home-set/D:href');
     if (!$nodes->length) return ['ok'=>false,'error'=>'Could not find calendar home'];
     $homeUrl = absoluteUrl(trim($nodes->item(0)->textContent), $url);
@@ -256,14 +264,9 @@ function discoverCaldavSteps($url, $user, $pass) {
     // Step 3 — list calendars
     $xml  = '<?xml version="1.0"?><D:propfind xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:prop><D:displayname/><D:resourcetype/></D:prop></D:propfind>';
     $resp = caldavRequest('PROPFIND', $homeUrl, $user, $pass, $xml, ['Depth: 1']);
-    if ($resp['error'])    return ['ok'=>false,'error'=>$resp['error']];
-    if ($resp['code']==401) return ['ok'=>false,'error'=>'Unauthorized — check your username and password'];
-    if ($resp['code'] < 200 || $resp['code'] >= 400) return ['ok'=>false,'error'=>"Server returned HTTP {$resp['code']}"];
+    if ($e = caldavStepError($resp)) return $e;
 
-    libxml_use_internal_errors(true);
-    $dom = new DOMDocument(); $dom->loadXML((string)$resp['body'] !== '' ? $resp['body'] : '<x/>');
-    $xpath = new DOMXPath($dom);
-    foreach ($ns as $p => $u) $xpath->registerNamespace($p, $u);
+    $xpath = xpathFor($resp['body'], $ns);
 
     $calendars = [];
     foreach ($xpath->query('//D:response') as $r) {

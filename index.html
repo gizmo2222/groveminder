@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-HSiik1YpCkJwt+pyxQ70aTs8nRzMJyV8PqCgnjIoEPU=' 'sha256-qF86UGVpEiDHLaIH9h2+daThXRK+erw+DBzj7BjAA8g=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-HSiik1YpCkJwt+pyxQ70aTs8nRzMJyV8PqCgnjIoEPU=' 'sha256-RcPP9ImGE0Rd+cX5iboEdYV/fO/LJJmXS9iW+uhqFZQ=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -102,7 +102,6 @@
             width: 24px;
             height: 2px;
             background: var(--white);
-            transition: all 0.3s;
         }
 
         /* ── Hero ─────────────────────────────────────────── */
@@ -128,14 +127,17 @@
 
         .hero-content { position: relative; z-index: 1; }
 
-        .hero-emoji {
-            font-size: clamp(4rem, 9vw, 7rem);
-            line-height: 1;
+        .hero-emoji, .hero-image {
             display: block;
             margin: 0 auto 1.25rem;
             filter: drop-shadow(0 4px 20px color-mix(in srgb, var(--accent) 50%, transparent));
             animation: float 4s ease-in-out infinite;
             will-change: transform;
+        }
+
+        .hero-emoji {
+            font-size: clamp(4rem, 9vw, 7rem);
+            line-height: 1;
             user-select: none;
         }
 
@@ -143,11 +145,6 @@
         .hero-image {
             width: clamp(80px, 12vw, 140px);
             height: auto;
-            display: block;
-            margin: 0 auto 1.25rem;
-            filter: drop-shadow(0 4px 20px color-mix(in srgb, var(--accent) 50%, transparent));
-            animation: float 4s ease-in-out infinite;
-            will-change: transform;
         }
 
         @keyframes float {
@@ -365,7 +362,7 @@
             justify-content: center;
         }
 
-        .cal-nav:hover { background: var(--accent); color: var(--primary); }
+        .cal-nav:hover { background: var(--accent); }
 
         .cal-month {
             font-family: 'Playfair Display', serif;
@@ -535,6 +532,8 @@
             margin-top: 1rem;
         }
 
+        .send-error { color: var(--danger); margin-top: 0.75rem; font-size: 0.95rem; }
+
         .field-error {
             font-family: 'Playfair Display', serif;
             font-style: italic;
@@ -655,9 +654,9 @@
         }
 
         .ref-success {
-            background: rgba(39,174,96,0.15) !important;
-            border-color: rgba(39,174,96,0.4) !important;
-            color: #2ecc71 !important;
+            background: rgba(39,174,96,0.15);
+            border-color: rgba(39,174,96,0.4);
+            color: #2ecc71;
         }
 
         /* ── Star picker ──────────────────────────────────── */
@@ -681,8 +680,6 @@
             gap: 4rem;
             align-items: start;
         }
-
-        .faq-list { margin-bottom: 0; }
 
         .faq-item { border-bottom: 1px solid #ece8df; }
 
@@ -737,8 +734,6 @@
             align-items: center;
         }
 
-        .rates-text .section-title { margin-bottom: 1rem; }
-
         .rates-text p {
             color: var(--text-light);
             margin-bottom: 1rem;
@@ -776,6 +771,9 @@
             transition: border-color 0.2s, color 0.2s, transform 0.2s, box-shadow 0.2s;
             min-width: 190px;
             justify-content: center;
+            background: transparent;
+            border: 1.5px solid rgba(255,255,255,0.28);
+            color: rgba(255,255,255,0.88);
         }
 
         .pay-btn:hover {
@@ -785,20 +783,7 @@
             box-shadow: 0 10px 28px rgba(0,0,0,0.18);
         }
 
-        .pay-venmo,
-        .pay-cashapp,
-        .pay-zelle {
-            background: transparent;
-            border: 1.5px solid rgba(255,255,255,0.28);
-            color: rgba(255,255,255,0.88);
-        }
         .pay-btn-icon { font-size: 1.3rem; }
-
-        .pay-note {
-            color: rgba(255,255,255,0.35);
-            font-size: 0.78rem;
-            margin-top: 2rem;
-        }
 
         /* ── Footer ───────────────────────────────────────── */
         footer {
@@ -1301,7 +1286,6 @@ function showSendError(form, successId) {
         el = document.createElement('p');
         el.className = 'send-error';
         el.setAttribute('role', 'alert');
-        el.style.cssText = 'color:var(--danger,#e74c3c);margin-top:0.75rem;font-size:0.95rem';
         form.appendChild(el);
     }
     el.textContent = 'Sorry, that did not go through.' +
@@ -1440,6 +1424,7 @@ document.getElementById('bookingForm').addEventListener('submit', async e => {
     const time    = document.getElementById('b-time').value;
     const notes   = document.getElementById('b-notes').value.trim();
     if (looksLikeBot(form)) { form.reset(); renderCalendar(); document.getElementById('bookSuccess').style.display = 'block'; return; }
+    const label = btn.textContent;
     btn.disabled = true;
     btn.textContent = 'Sending…';
     clearSendError(form);
@@ -1451,7 +1436,7 @@ document.getElementById('bookingForm').addEventListener('submit', async e => {
         renderCalendar();
     } catch { /* reported below */ }
     btn.disabled = false;
-    btn.textContent = 'Send Booking Request';
+    btn.textContent = label;
     if (!saved) { showSendError(form, 'bookSuccess'); return; }
     document.getElementById('bookSuccess').style.display = 'block';
     notify('booking', { name, email, phone, service, date, time, notes }).catch(() => {});
@@ -1465,11 +1450,12 @@ document.getElementById('qaForm').addEventListener('submit', async e => {
     const question = document.getElementById('q-question').value.trim();
     const bot = looksLikeBot(form);
     const btn = form.querySelector('button[type=submit]');
+    const label = btn.textContent;
     btn.disabled = true; btn.textContent = 'Sending…';
     clearSendError(form);
     let sent = true;
     if (!bot) { try { await notify('question', { name, email, question }); } catch { sent = false; } }
-    btn.disabled = false; btn.textContent = 'Ask Away';
+    btn.disabled = false; btn.textContent = label;
     if (!sent) { showSendError(form, 'qaSuccess'); return; }
     form.reset();
     document.getElementById('qaSuccess').style.display = 'block';
@@ -1485,11 +1471,12 @@ document.getElementById('ratesForm').addEventListener('submit', async e => {
     const details = document.getElementById('ra-details').value.trim();
     const bot = looksLikeBot(form);
     const btn = form.querySelector('button[type=submit]');
+    const label = btn.textContent;
     btn.disabled = true; btn.textContent = 'Sending…';
     clearSendError(form);
     let sent = true;
     if (!bot) { try { await notify('rates', { name, email, service, details }); } catch { sent = false; } }
-    btn.disabled = false; btn.textContent = 'Request Rate Info';
+    btn.disabled = false; btn.textContent = label;
     if (!sent) { showSendError(form, 'ratesSuccess'); return; }
     form.reset();
     document.getElementById('ratesSuccess').style.display = 'block';
@@ -1516,18 +1503,16 @@ document.getElementById('ratesForm').addEventListener('submit', async e => {
 
 // ── Star picker ────────────────────────────────────────────────
 let refStarValue = 5;
-(function() {
-    const stars = document.querySelectorAll('#refStars .star-pick');
-    function highlight(n) {
-        stars.forEach((s, i) => s.style.color = i < n ? 'var(--accent)' : 'rgba(255,255,255,0.2)');
-    }
-    highlight(refStarValue);
-    stars.forEach(s => {
-        s.addEventListener('mouseenter', () => highlight(+s.dataset.val));
-        s.addEventListener('mouseleave', () => highlight(refStarValue));
-        s.addEventListener('click', () => { refStarValue = +s.dataset.val; highlight(refStarValue); });
-    });
-})();
+function highlightStars(n) {
+    document.querySelectorAll('#refStars .star-pick').forEach((s, i) =>
+        s.style.color = i < n ? 'var(--accent)' : 'rgba(255,255,255,0.2)');
+}
+highlightStars(refStarValue);
+document.querySelectorAll('#refStars .star-pick').forEach(s => {
+    s.addEventListener('mouseenter', () => highlightStars(+s.dataset.val));
+    s.addEventListener('mouseleave', () => highlightStars(refStarValue));
+    s.addEventListener('click', () => { refStarValue = +s.dataset.val; highlightStars(refStarValue); });
+});
 
 // ── Reference form → Firestore ─────────────────────────────────
 document.getElementById('refForm').addEventListener('submit', async e => {
@@ -1551,8 +1536,7 @@ document.getElementById('refForm').addEventListener('submit', async e => {
         });
         form.reset();
         refStarValue = 5;
-        document.querySelectorAll('#refStars .star-pick').forEach((s, i) =>
-            s.style.color = i < 5 ? 'var(--accent)' : 'rgba(255,255,255,0.2)');
+        highlightStars(refStarValue);
     } catch { /* show success anyway */ }
     document.getElementById('refSuccess').style.display = 'block';
     btn.disabled = false;

@@ -2,7 +2,7 @@
 process.env.TZ = 'America/Chicago';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadPage, fill, click, demoData } from './harness.mjs';
+import { toastText, loadPage, fill, click, demoData } from './harness.mjs';
 
 const NOW = '2026-03-15T10:00:00';
 
@@ -27,7 +27,6 @@ const open = async (opts = {}, state = mk()) => {
     await page.settle(20);
     return { page, state };
 };
-const toast = page => page.$('#toast').textContent;
 const cal = state => state.calls.filter(c => c.url.includes('cal-push'));
 const mail = state => state.calls.filter(c => c.url.includes('mailer'));
 const B = (id, extra = {}) => ({
@@ -201,7 +200,7 @@ test('c5: a mail failure toast no longer blames the contact email', async () => 
     const { page } = await open({}, state);
     const ok = await page.window.sendMail('booking_confirmed', {});
     assert.equal(ok, false);
-    assert.equal(toast(page), 'Email delivery failed — check the server mail setup.');
+    assert.equal(toastText(page), 'Email delivery failed — check the server mail setup.');
     assert.equal(page.$('#toast').className, 'show error');
     page.close();
 });
@@ -212,7 +211,7 @@ test('sendMail returns true on success and false when fetch throws', async () =>
     assert.deepEqual(mail(state)[0].body, { form: 'question_admin', vars: { name: 'x' } });
     state.reply = () => { throw new Error('offline'); };
     assert.equal(await page.window.sendMail('question_admin', {}), false);
-    assert.match(toast(page), /server mail setup/);
+    assert.match(toastText(page), /server mail setup/);
     page.close();
 });
 
@@ -248,7 +247,7 @@ test('c2: Decline disables the card buttons at once; a double click mails once',
     assert.equal(col(page, 'p1').status, 'declined');
     assert.deepEqual(mail(state).map(m => m.body.form), ['booking_declined']);
     assert.equal(cal(state).length, 0);
-    assert.equal(toast(page), 'Booking declined.');
+    assert.equal(toastText(page), 'Booking declined.');
     page.close();
 });
 
@@ -261,7 +260,7 @@ test('a failed confirm re-enables the buttons and does nothing else', async () =
     await page.settle(20);
     assert.equal(btn.disabled, false);
     assert.equal(page.$('#bookings-pending .bk-decline').disabled, false);
-    assert.equal(toast(page), "Couldn't confirm this booking — try again.");
+    assert.equal(toastText(page), "Couldn't confirm this booking — try again.");
     assert.equal(col(page, 'p1').status, 'pending');
     assert.equal(state.calls.length, 0);
     page.close();
@@ -275,7 +274,7 @@ test('a failed decline re-enables the buttons and sends no mail', async () => {
     click(page, btn);
     await page.settle(20);
     assert.equal(btn.disabled, false);
-    assert.equal(toast(page), "Couldn't decline this booking — try again.");
+    assert.equal(toastText(page), "Couldn't decline this booking — try again.");
     assert.equal(col(page, 'p1').status, 'pending');
     assert.equal(mail(state).length, 0);
     page.close();
@@ -287,19 +286,6 @@ test('declining a booking without an email sends no mail', async () => {
     await page.settle(20);
     assert.equal(col(page, 'p1').status, 'declined');
     assert.equal(mail(state).length, 0);
-    page.close();
-});
-
-test('updateBookingStatus toasts per status and reports failure', async () => {
-    const { page } = await open({ seed: { bookings: { p1: B('p1') } } });
-    await page.window.updateBookingStatus('p1', 'declined');
-    assert.equal(toast(page), 'Booking declined.');
-    assert.equal(col(page, 'p1').status, 'declined');
-    await page.window.updateBookingStatus('p1', 'confirmed');
-    assert.equal(toast(page), '✓ Status updated.');
-    await page.window.updateBookingStatus('missing', 'confirmed');
-    assert.equal(toast(page), "Couldn't update this booking — try again.");
-    assert.equal(page.$('#toast').className, 'show error');
     page.close();
 });
 
@@ -364,19 +350,19 @@ test('calPush results: added, skipped, server error, thrown error', async () => 
     page.eval(`calConfig.method = 'email'; calConfig.email = 'a@b.c'`);
     state.reply = () => ({ ok: true });
     assert.strictEqual(await page.window.calPush(B('x')), true);
-    assert.equal(toast(page), '✓ Added to calendar.');
+    assert.equal(toastText(page), '✓ Added to calendar.');
     clear();
     state.reply = () => ({ ok: true, skipped: true });
     assert.strictEqual(await page.window.calPush(B('x')), null);
-    assert.equal(toast(page), '');
+    assert.equal(toastText(page), '');
     state.reply = () => ({ ok: false });
     assert.strictEqual(await page.window.calPush(B('x')), false);
-    assert.match(toast(page), /Couldn't add to calendar/);
+    assert.match(toastText(page), /Couldn't add to calendar/);
     assert.equal(page.$('#toast').className, 'show error');
     clear();
     state.reply = () => { throw new Error('down'); };
     assert.strictEqual(await page.window.calPush(B('x')), false);
-    assert.match(toast(page), /Couldn't add to calendar/);
+    assert.match(toastText(page), /Couldn't add to calendar/);
     page.close();
 });
 
@@ -405,7 +391,7 @@ test('loadCalConfig failure warns, leaves calLoaded false, and falls back to the
         if (n === 'private') c.doc = () => ({ get: async () => { throw new Error('denied'); } }); return c; }; })()`);
     await page.window.loadCalConfig();
     assert.equal(page.eval('calLoaded'), false);
-    assert.equal(toast(page), "Couldn't load your calendar settings. Reload before saving.");
+    assert.equal(toastText(page), "Couldn't load your calendar settings. Reload before saving.");
     assert.equal(page.$('#cfg-ical').value, 'https://old/legacy.ics');
     page.close();
 });

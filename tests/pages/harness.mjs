@@ -40,8 +40,7 @@ function interceptor(files) {
         const u = new URL(request.url);
         const name = u.origin === new URL(ORIGIN).origin ? u.pathname.replace(/^\//, '') : '';
         const body = name in files ? files[name] : '';
-        const type = name.endsWith('.json') ? 'application/json' : 'text/javascript';
-        return new Response(body, { status: 200, headers: { 'Content-Type': type } });
+        return new Response(body, { status: 200, headers: { 'Content-Type': 'text/javascript' } });
     });
 }
 
@@ -49,11 +48,7 @@ export async function loadPage(page, opts = {}) {
     const errors = [];
     const logs = [];
     const vc = new VirtualConsole();
-    vc.on('jsdomError', e => {
-        // jsdom has no canvas; site-core's favicon falls back without it.
-        if (/Not implemented: HTMLCanvasElement/.test(e.message)) return;
-        errors.push(e);
-    });
+    vc.on('jsdomError', e => errors.push(e));
     vc.on('error', (...a) => logs.push(['error', ...a]));
     vc.on('warn', (...a) => logs.push(['warn', ...a]));
     vc.on('log', (...a) => logs.push(['log', ...a]));
@@ -63,7 +58,6 @@ export async function loadPage(page, opts = {}) {
         'site-config.js': read('site-config.demo.js') + cfgPatch,
         'site-core.js': read('site-core.js'),
         'demo-firebase.js': read('demo-firebase.js') + '\n;window.__gmBeforeApp && window.__gmBeforeApp(window);',
-        'email-templates.json': read('email-templates.json'),
     };
 
     const html = read(page);
@@ -117,8 +111,6 @@ function installBrowserBits(window, opts) {
     };
     window.HTMLCanvasElement.prototype.toDataURL = () => 'data:image/png;base64,';
     window.HTMLElement.prototype.scrollIntoView = function () {};
-    window.scrollTo = () => {};
-    if (!window.matchMedia) window.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
     Object.defineProperty(window.navigator, 'clipboard', {
         configurable: true,
         value: { written: [], async writeText(t) { this.written.push(t); } },
@@ -154,6 +146,12 @@ export function fill(page, sel, value) {
     el.dispatchEvent(new page.window.Event('input', { bubbles: true }));
     el.dispatchEvent(new page.window.Event('change', { bubbles: true }));
     return el;
+}
+
+export const toastText = page => page.$('#toast').textContent;
+
+export function submit(page, sel) {
+    page.$(sel).dispatchEvent(new page.window.Event('submit', { bubbles: true, cancelable: true }));
 }
 
 export function click(page, selOrEl) {
