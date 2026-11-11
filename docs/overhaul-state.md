@@ -17,7 +17,7 @@ Started 2026-11-07. Repo: `F:\dev\groveminder`. The user works in Windows PowerS
 | 5 | Clean-up | done | `overhaul/phase-5` |
 | 6 | UI | done | `overhaul/phase-6` |
 | 7 | Simulation or game balance | skipped | not applicable (phase 1: no simulation or game) |
-| 8 | Research | todo | |
+| 8 | Research | done | overhaul/phase-8 |
 | 9 | Wrap-up | todo | |
 | 10 | Land | todo | |
 
@@ -114,6 +114,12 @@ Started 2026-11-07. Repo: `F:\dev\groveminder`. The user works in Windows PowerS
   demo bar covering the nav and admin header (`--gm-bar-h`), button contrast (`--primary-dark` on accent), admin phone header, ref form (index-4), keyboard star picker, fonts, focus rings, faint text, tap target, and inline styles/colours to classes and tokens (index-14, admin-13). Suite: PHP 218/0, CSP current, rules 58/58, pages 286 (283 pass, 3 todo).
 - Choices made without asking: Playwright MCP instead of the hidden built-in pane; two Sonnet Agent workers instead of a Workflow; `admin.html` and `index.html` are LF in this checkout (not CRLF); nine `style="display:none"` left in admin where JS toggles them. Logged, not fixed: ui-11 (phone tab bar scrolls), ui-12 (delete-as-spam), ui-13, ui-14.
 - For phase 9: CLAUDE.md says both pages are CRLF (they are LF) and lists 286 pages tests with 4 todo (now 3); new tokens `--line`, `--line-strong`, `--on-dark`, `--on-dark-soft`, `--glass` and the admin utility classes (`.ctl`, `.note`, ...) are not in the doc map; line ranges in both pages have drifted.
+
+### Phase 8: Research (done, 2026-11-11)
+
+- Wrote `docs/research.md`: about 35 comparable tools in four segments (scheduling links, salon-style booking apps, home-service software, builders/plugins/self-hosted), solo-tier pricing tables, what they do better, where GroveMinder is ahead, 17 ranked features plus a "not worth building" list, and 64 cited sources. No code changed, so the suite was not re-run (it stands as phase 6 left it).
+- Choices made without asking: five parallel Sonnet research agents (one per segment plus one on outcome evidence) instead of a Workflow; prices the vendor page did not show (Square US, Setmore Pro, Squarespace Scheduling, Amelia, YouCanBookMe, Microsoft Bookings, Yardbook) are marked "not confirmed" rather than filled in from third parties; Cal.com's April 2026 move to closed source ("Cal.diy") confirmed by its own blog plus one news source.
+- For phase 9: add `docs/research.md` to the CLAUDE.md Docs table; the top of its ranked list (fast replies with one-click confirm, day-before email reminder, review request to Google, cancellation/deposit note, payment link, JSON-LD) can feed the summary's top-ten list. Items 1, 2 and 13 need a scheduler or signed email links and want their own security review.
 
 ## Open notes for later phases
 
