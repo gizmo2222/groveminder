@@ -17,8 +17,8 @@ Started 2026-11-07. Repo: `F:\dev\groveminder`. The user works in Windows PowerS
 | 5 | Clean-up | done | `overhaul/phase-5` |
 | 6 | UI | done | `overhaul/phase-6` |
 | 7 | Simulation or game balance | skipped | not applicable (phase 1: no simulation or game) |
-| 8 | Research | done | overhaul/phase-8 |
-| 9 | Wrap-up | todo | |
+| 8 | Research | done | `overhaul/phase-8` |
+| 9 | Wrap-up | done | `overhaul/phase-9` |
 | 10 | Land | todo | |
 
 ## Applicability (decided in phase 1)
@@ -120,6 +120,12 @@ Started 2026-11-07. Repo: `F:\dev\groveminder`. The user works in Windows PowerS
 - Wrote `docs/research.md`: about 35 comparable tools in four segments (scheduling links, salon-style booking apps, home-service software, builders/plugins/self-hosted), solo-tier pricing tables, what they do better, where GroveMinder is ahead, 17 ranked features plus a "not worth building" list, and 64 cited sources. No code changed, so the suite was not re-run (it stands as phase 6 left it).
 - Choices made without asking: five parallel Sonnet research agents (one per segment plus one on outcome evidence) instead of a Workflow; prices the vendor page did not show (Square US, Setmore Pro, Squarespace Scheduling, Amelia, YouCanBookMe, Microsoft Bookings, Yardbook) are marked "not confirmed" rather than filled in from third parties; Cal.com's April 2026 move to closed source ("Cal.diy") confirmed by its own blog plus one news source.
 - For phase 9: add `docs/research.md` to the CLAUDE.md Docs table; the top of its ranked list (fast replies with one-click confirm, day-before email reminder, review request to Google, cancellation/deposit note, payment link, JSON-LD) can feed the summary's top-ten list. Items 1, 2 and 13 need a scheduler or signed email links and want their own security review.
+
+### Phase 9: Wrap-up (done, 2026-11-11)
+
+- Refreshed every CLAUDE.md doc map range against the code and fixed the drift (helpers added/removed, LF not CRLF, 3 todo, new tokens and utility classes, settings tab order, new docs); tokens copied into `.impeccable.md` (still identical); wrote `docs/overhaul-summary.md` (per phase, what was left, top ten next). Suite on `overhaul/phase-9`: PHP 218/0 (unit 223), CSP current, rules 58/58, pages 286 (283 pass, 3 todo).
+- Choices made without asking: no Workflow (doc-only work, small enough to do directly); `known()` is still in `calendar_unit.php:200` despite the phase 5 note, logged in the summary rather than removed in a docs phase; PHP suite run with `PHP_TEST_PORT=8110`.
+- For phase 10: no code changed in phase 9; repo-1 (SHA pin in `theme-template/deploy.yml:35`) and the M3/L11 live settings are the first items in the summary's top-ten list and need the user's decision.
 
 ## Open notes for later phases
 
