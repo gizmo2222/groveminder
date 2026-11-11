@@ -401,6 +401,13 @@ test('banner on the public page links to the admin panel', async () => {
     page.close();
 });
 
+test('banner publishes its height so the fixed nav and sticky admin header sit below it', async () => {
+    const page = await loadPage('index.html', { now: NOW });
+    // jsdom does no layout, so the height is 0px; what matters is that the variable is set.
+    assert.match(page.document.documentElement.style.getPropertyValue('--gm-bar-h'), /^\d+px$/);
+    page.close();
+});
+
 test('banner on the admin page links back to the public site', async () => {
     const page = await loadPage('admin.html', { now: NOW });
     const bar = page.$('.gm-demo-bar');

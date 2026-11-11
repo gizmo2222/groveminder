@@ -767,7 +767,7 @@ test('star picker: hover previews, leaving restores the chosen value', async () 
     page.close();
 });
 
-test('reference: a failed testimonial write is not reported as success', { todo: 'bug: the reference form still catches the write error and shows "Thank you" (same swallow as a3)' }, async () => {
+test('reference: a failed testimonial write is not reported as success', async () => {
     const page = await load({}, { beforeApp: failWrites('testimonials') });
     skew(page);
     fillRef(page);

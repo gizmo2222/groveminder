@@ -202,6 +202,7 @@
       .gm-demo-bar{position:sticky;top:0;z-index:9999;display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;justify-content:center;
         padding:.55rem 1rem;background:var(--primary-dark,#1A2E1A);color:#fff;font:600 .82rem/1.4 Lato,system-ui,sans-serif;text-align:center}
       .gm-demo-bar a,.gm-demo-bar button{color:var(--accent-light,#E0B070);font:inherit;background:none;border:0;padding:.35rem .2rem;cursor:pointer;text-decoration:underline}
+      @media (max-width:600px){.gm-demo-bar{gap:0 .75rem;padding:.35rem .75rem;font-size:.75rem}}
       .gm-demo-bar a:focus-visible,.gm-demo-bar button:focus-visible{outline:2px solid var(--accent-light,#E0B070);outline-offset:2px;border-radius:3px}
       .gm-demo-note{position:fixed;left:50%;bottom:1.25rem;transform:translateX(-50%);z-index:10000;max-width:min(92vw,30rem);
         padding:.7rem 1rem;border-radius:8px;background:var(--primary,#2D4A2B);color:#fff;font:.85rem/1.4 Lato,system-ui,sans-serif;
@@ -247,6 +248,10 @@
         reset.addEventListener('click', resetDemo);
         bar.append(msg, link, reset);
         document.body.prepend(bar);
+        // The pages offset their fixed and sticky headers by this height so the bar never covers them.
+        const setBarHeight = () => document.documentElement.style.setProperty('--gm-bar-h', bar.offsetHeight + 'px');
+        setBarHeight();
+        if (window.ResizeObserver) new ResizeObserver(setBarHeight).observe(bar);
     }
     if (document.body) addBanner();
     else document.addEventListener('DOMContentLoaded', addBanner);

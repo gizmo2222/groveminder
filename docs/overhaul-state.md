@@ -15,7 +15,7 @@ Started 2026-11-07. Repo: `F:\dev\groveminder`. The user works in Windows PowerS
 | 3 | Tests | done | `overhaul/phase-3` |
 | 4 | Security | done | `overhaul/phase-4` |
 | 5 | Clean-up | done | `overhaul/phase-5` |
-| 6 | UI | todo | |
+| 6 | UI | done | `overhaul/phase-6` |
 | 7 | Simulation or game balance | todo | |
 | 8 | Research | todo | |
 | 9 | Wrap-up | todo | |
@@ -107,6 +107,13 @@ Started 2026-11-07. Repo: `F:\dev\groveminder`. The user works in Windows PowerS
   (admin-12, php-11) were deferred; entry #91, skipped since phase 4 as it matched twice, now matches once (130 apply).
 - For phase 6: index-4 (ref form label drift, no `.catch`) and the inline `style=` attributes are logged in the findings
   file. For phase 9: CLAUDE.md still lists `updateBookingStatus()` and lacks the new helpers; the page test count is 285.
+
+### Phase 6: UI (done, 2026-11-11)
+
+- Screenshots of both pages and every admin tab at 360/768/1280 px, before and after (Playwright). Fixed ui-1..ui-10 in the findings file:
+  demo bar covering the nav and admin header (`--gm-bar-h`), button contrast (`--primary-dark` on accent), admin phone header, ref form (index-4), keyboard star picker, fonts, focus rings, faint text, tap target, and inline styles/colours to classes and tokens (index-14, admin-13). Suite: PHP 218/0, CSP current, rules 58/58, pages 286 (283 pass, 3 todo).
+- Choices made without asking: Playwright MCP instead of the hidden built-in pane; two Sonnet Agent workers instead of a Workflow; `admin.html` and `index.html` are LF in this checkout (not CRLF); nine `style="display:none"` left in admin where JS toggles them. Logged, not fixed: ui-11 (phone tab bar scrolls), ui-12 (delete-as-spam), ui-13, ui-14.
+- For phase 9: CLAUDE.md says both pages are CRLF (they are LF) and lists 286 pages tests with 4 todo (now 3); new tokens `--line`, `--line-strong`, `--on-dark`, `--on-dark-soft`, `--glass` and the admin utility classes (`.ctl`, `.note`, ...) are not in the doc map; line ranges in both pages have drifted.
 
 ## Open notes for later phases
 

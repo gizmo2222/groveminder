@@ -181,3 +181,30 @@ area. 34 safe items applied (14 files, 81 lines fewer); the items below were not
 
 - Mutation entry #91 (`mailer.php`) matched twice since phase 4, so the runner skipped it. Its find is
   now unique.
+
+## Phase 6: UI (2026-11-11)
+
+Screenshots of every section of `index.html` and every admin tab at 360, 768 and 1280 px (Playwright,
+before and after). Fixed, most severe first:
+
+| Id | Where | What was wrong, and the fix |
+|---|---|---|
+| ui-1 | `demo-firebase.js`, both pages | **High.** The sticky demo bar (z-index 9999) sat over the fixed public nav and the sticky admin header: the burger menu could not be tapped at phone and tablet widths. The bar now publishes its height as `--gm-bar-h`; the nav, admin header and tab bar use `top: var(--gm-bar-h, 0px)` (0 on a real site), `html` gets a matching `scroll-padding-top`. Compact bar under 600 px. |
+| ui-2 | both pages `.btn-primary`, `.btn-outline:hover` | **High.** Text `--primary` on `--accent` is 3.6:1 in Grove (fails AA). Now `--primary-dark` (5.3:1). |
+| ui-3 | `admin.html` header | **High at 360 px.** The brand wrapped to four lines and spilled over the tab bar. Brand now ellipsises, "View Site" shrinks to its arrow (with an `aria-label`), buttons and tabs tighten under 600 px. |
+| ui-4 | `index.html` `#refForm` | index-4 from phase 5: a failed testimonial write still showed "Thank you", the label was reset to a different text, and `notify('reference')` had no `.catch`. Now the same error path as the booking form; the todo test passes. |
+| ui-5 | `index.html` star picker | The five stars were `<span>`s: no keyboard access, no names. Now buttons with `aria-label` and `aria-pressed` in a labelled group. |
+| ui-6 | both pages | `<button>`s rendered in the browser's default font (Arial), not Lato. `font-family: inherit` for form controls. |
+| ui-7 | both pages | No visible focus style on the dark sections. Global `:focus-visible` outline in `--accent`. |
+| ui-8 | `index.html` | Faint text on dark backgrounds: footer 40% white, testimonial author `--accent` on `--primary` (3.6:1), send-error red on green. Raised to 65% white, `--accent-light`, a light `--danger` tint. Admin header email and View Site link 45-50% → 70% white. |
+| ui-9 | `index.html` `.nav-toggle` | Tap target 32×24 px; now 44×44. |
+| ui-10 | both pages | index-14, admin-13: inline `style=` attributes moved to classes; hardcoded hex/rgba colours replaced by theme variables and `color-mix()`. |
+
+### Logged, not fixed
+
+| Id | Where | Why not now |
+|---|---|---|
+| ui-11 | `admin.html` tab bar at 360 px | Five tabs still scroll sideways (Testimonials and FAQ start off screen). Scrollable and reachable; a two-row or select layout is a design decision. |
+| ui-12 | `admin.html` bookings | A "Delete as spam" action (phase 4 residual note) is a new feature that deletes data; left for the backlog. |
+| ui-13 | `index.html` FAQ arrow | The arrow glyph is decorative (about 2.7:1); the question text carries the meaning. |
+| ui-14 | pages | The a6 and g6 todo tests (footer email type, text-date fallback) are logic bugs, not UI; still todo. |

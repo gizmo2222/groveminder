@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-mR7CTq4+ex9xH7Oxrq74fbEahfBYP+EqS1LUMb9HvQE=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-sdGU7ID1JJiKED4qFQ3IGUWuav9N4xsRY091KQZsV2U=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -32,6 +32,8 @@
             --text-light:    #666;
             --success:       #27ae60;
             --danger:        #e74c3c;
+            --line:          color-mix(in srgb, var(--primary) 10%, var(--bg));
+            --line-strong:   color-mix(in srgb, var(--primary) 18%, var(--bg));
         }
 
         body {
@@ -40,6 +42,9 @@
             color: var(--text);
             min-height: 100vh;
         }
+
+        button, input, select, textarea { font-family: inherit; }
+        :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
         /* ── Login ──────────────────────────────────────────── */
         #screen-login {
@@ -57,7 +62,7 @@
             padding: 2.5rem;
             width: 100%;
             max-width: 380px;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            box-shadow: 0 20px 60px color-mix(in srgb, var(--primary-dark) 30%, transparent);
         }
 
         .login-logo {
@@ -96,9 +101,11 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
+            gap: 0.75rem;
             height: 60px;
             position: sticky;
-            top: 0;
+            /* --gm-bar-h is the demo bar's height (demo-firebase.js); 0 on a real site. */
+            top: var(--gm-bar-h, 0px);
             z-index: 50;
             flex-shrink: 0;
         }
@@ -108,28 +115,33 @@
             color: var(--accent);
             font-size: 1.1rem;
             letter-spacing: 0.02em;
+            min-width: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
         .admin-header-right {
             display: flex;
             align-items: center;
             gap: 0.75rem;
+            flex-shrink: 0;
         }
 
         .admin-user {
-            color: rgba(255,255,255,0.5);
+            color: color-mix(in srgb, var(--white) 70%, transparent);
             font-size: 0.78rem;
             margin-right: 0.25rem;
         }
 
         .tab-nav {
             background: var(--white);
-            border-bottom: 2px solid #ece8df;
+            border-bottom: 2px solid var(--line);
             padding: 0 2rem;
             display: flex;
             flex-shrink: 0;
             position: sticky;
-            top: 60px;
+            top: calc(60px + var(--gm-bar-h, 0px));
             z-index: 40;
         }
 
@@ -183,7 +195,7 @@
         .field-group textarea {
             width: 100%;
             padding: 0.7rem 0.9rem;
-            border: 1px solid #ddd;
+            border: 1px solid var(--line-strong);
             border-radius: 4px;
             font-family: 'Lato', sans-serif;
             font-size: 0.9rem;
@@ -208,7 +220,7 @@
         .field-prefix {
             display: flex;
             align-items: center;
-            border: 1px solid #ddd;
+            border: 1px solid var(--line-strong);
             border-radius: 4px;
             overflow: hidden;
             background: var(--bg);
@@ -219,10 +231,10 @@
 
         .field-prefix-label {
             padding: 0.7rem 0.8rem;
-            background: #ece8df;
+            background: var(--line);
             color: var(--text-light);
             font-size: 0.875rem;
-            border-right: 1px solid #ddd;
+            border-right: 1px solid var(--line-strong);
             white-space: nowrap;
             flex-shrink: 0;
         }
@@ -240,7 +252,7 @@
             color: var(--primary);
             margin-bottom: 1.5rem;
             padding-bottom: 0.75rem;
-            border-bottom: 1px solid #ece8df;
+            border-bottom: 1px solid var(--line);
         }
 
 
@@ -312,7 +324,7 @@
             user-select: none;
         }
 
-        .cal-day:hover { background: #f0ece3; }
+        .cal-day:hover { background: color-mix(in srgb, var(--primary) 6%, var(--bg)); }
         .cal-day.empty { cursor: default; pointer-events: none; }
         .cal-day.today { border: 2px solid var(--primary); color: var(--primary); font-weight: 700; }
 
@@ -330,7 +342,7 @@
             align-items: center;
             margin-top: 1rem;
             padding-top: 0.75rem;
-            border-top: 1px solid #ece8df;
+            border-top: 1px solid var(--line);
             font-size: 0.8rem;
             color: var(--text-light);
         }
@@ -340,7 +352,7 @@
         /* ── Services ───────────────────────────────────────── */
         .service-row {
             background: var(--white);
-            border: 1px solid #ece8df;
+            border: 1px solid var(--line);
             border-radius: 8px;
             padding: 1.1rem 1.25rem;
             margin-bottom: 0.6rem;
@@ -367,7 +379,7 @@
         .toggle-slider {
             position: absolute;
             inset: 0;
-            background: #ccc;
+            background: color-mix(in srgb, var(--text) 25%, var(--white));
             border-radius: 21px;
             cursor: pointer;
             transition: background 0.2s;
@@ -394,7 +406,7 @@
             text-align: center;
             font-size: 1.4rem;
             padding: 0.2rem;
-            border: 1px solid #ddd;
+            border: 1px solid var(--line-strong);
             border-radius: 6px;
             background: var(--bg);
             cursor: text;
@@ -410,7 +422,7 @@
         /* ── Buttons ────────────────────────────────────────── */
         .btn-primary {
             background: var(--accent);
-            color: var(--primary);
+            color: var(--primary-dark);
             padding: 0.65rem 1.5rem;
             border-radius: 4px;
             font-family: 'Lato', sans-serif;
@@ -429,8 +441,8 @@
 
         .btn-ghost {
             background: none;
-            border: 1px solid rgba(255,255,255,0.25);
-            color: rgba(255,255,255,0.75);
+            border: 1px solid color-mix(in srgb, var(--white) 25%, transparent);
+            color: color-mix(in srgb, var(--white) 75%, transparent);
             padding: 0.5rem 1rem;
             border-radius: 4px;
             font-family: 'Lato', sans-serif;
@@ -440,13 +452,13 @@
             white-space: nowrap;
         }
 
-        .btn-ghost:hover { background: rgba(255,255,255,0.1); }
+        .btn-ghost:hover { background: color-mix(in srgb, var(--white) 10%, transparent); }
 
         .btn-sm {
             padding: 0.35rem 0.8rem;
             font-size: 0.75rem;
             background: none;
-            border: 1px solid #ddd;
+            border: 1px solid var(--line-strong);
             border-radius: 4px;
             cursor: pointer;
             color: var(--text-light);
@@ -458,8 +470,8 @@
 
         /* ── Error / Success inline ─────────────────────────── */
         .inline-error {
-            background: #fdf0f0;
-            border: 1px solid #f5c6c6;
+            background: color-mix(in srgb, var(--danger) 8%, var(--white));
+            border: 1px solid color-mix(in srgb, var(--danger) 30%, var(--white));
             color: var(--danger);
             padding: 0.7rem 1rem;
             border-radius: 4px;
@@ -470,7 +482,8 @@
 
         /* ── View site link ─────────────────────────────────── */
         .view-site-link {
-            color: rgba(255,255,255,0.45);
+            color: color-mix(in srgb, var(--white) 70%, transparent);
+            white-space: nowrap;
             font-size: 0.78rem;
             text-decoration: none;
             transition: color 0.2s;
@@ -487,7 +500,7 @@
             border-radius: 8px;
             font-weight: 700;
             font-size: 0.875rem;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+            box-shadow: 0 8px 24px color-mix(in srgb, var(--primary-dark) 15%, transparent);
             opacity: 0;
             transform: translateY(8px);
             transition: opacity 0.3s, transform 0.3s;
@@ -502,7 +515,7 @@
         /* ── Calendar Sync ──────────────────────────────────── */
         .cal-instructions {
             margin-bottom: 1rem;
-            border: 1px solid #ece8df;
+            border: 1px solid var(--line);
             border-radius: 6px;
             overflow: hidden;
             font-size: 0.85rem;
@@ -514,7 +527,7 @@
             font-weight: 700;
             color: var(--primary);
             user-select: none;
-            background: #f4f1ea;
+            background: color-mix(in srgb, var(--primary) 4%, var(--bg));
             list-style: none;
         }
 
@@ -535,7 +548,7 @@
 
         .sync-result {
             background: var(--bg);
-            border: 1px solid #ece8df;
+            border: 1px solid var(--line);
             border-radius: 8px;
             padding: 1.25rem;
             margin-top: 1rem;
@@ -559,8 +572,8 @@
         }
 
         .chip.more {
-            background: #ece8df;
-            border-color: #ddd;
+            background: var(--line);
+            border-color: var(--line-strong);
             color: var(--text-light);
         }
 
@@ -569,7 +582,7 @@
         /* ── Testimonial admin cards ────────────────────────── */
         .testimonial-admin-card {
             background: var(--white);
-            border: 1px solid #ece8df;
+            border: 1px solid var(--line);
             border-radius: 8px;
             padding: 1.25rem;
             margin-bottom: 0.75rem;
@@ -597,7 +610,7 @@
             gap: 0.75rem;
             align-items: flex-start;
             background: var(--white);
-            border: 1px solid #ece8df;
+            border: 1px solid var(--line);
             border-radius: 8px;
             padding: 1rem 1.1rem;
             margin-bottom: 0.6rem;
@@ -607,7 +620,7 @@
         .rate-section {
             margin-top: 0.6rem;
             padding-top: 0.6rem;
-            border-top: 1px dashed #ece8df;
+            border-top: 1px dashed var(--line);
         }
 
         .rate-row {
@@ -636,7 +649,7 @@
         /* ── Booking cards ──────────────────────────────────── */
         .booking-card {
             background: var(--white);
-            border: 1px solid #ece8df;
+            border: 1px solid var(--line);
             border-radius: 8px;
             padding: 1.1rem 1.25rem;
             margin-bottom: 0.6rem;
@@ -693,8 +706,8 @@
             border-radius: 20px;
         }
 
-        .booking-badge.confirmed { background: rgba(39,174,96,0.12); color: #27ae60; }
-        .booking-badge.declined  { background: rgba(231,76,60,0.1);  color: var(--danger); }
+        .booking-badge.confirmed { background: color-mix(in srgb, var(--success) 12%, transparent); color: var(--success); }
+        .booking-badge.declined  { background: color-mix(in srgb, var(--danger) 10%, transparent);  color: var(--danger); }
 
         /* ── Theme Picker ───────────────────────────────────── */
         .theme-picker {
@@ -706,7 +719,7 @@
 
         .theme-card {
             background: var(--white);
-            border: 2px solid #ece8df;
+            border: 2px solid var(--line);
             border-radius: 10px;
             padding: 0.85rem;
             cursor: pointer;
@@ -747,11 +760,65 @@
 
         /* ── Responsive ─────────────────────────────────────── */
         @media (max-width: 600px) {
-            .admin-header { padding: 0 1rem; }
-            .admin-user { display: none; }
+            .admin-header { padding: 0 1rem; gap: 0.5rem; }
+            .admin-header-right { gap: 0.5rem; }
+            .admin-header .btn-primary { padding: 0.55rem 0.8rem; }
+            .admin-header .btn-ghost { padding: 0.5rem 0.7rem; }
+            .admin-user, .view-site-text { display: none; }
+            .tab-btn { padding: 1rem 0.8rem; }
             .admin-content { padding: 1.5rem 1rem; }
             .tab-nav { padding: 0 1rem; overflow-x: auto; }
         }
+        /* ── Shared utility classes (replace inline styles) ──── */
+        .note { color: var(--text-light); font-size: 0.875rem; }
+        .note.mb-1 { margin-bottom: 1rem; }
+        .note.mb-125 { margin-bottom: 1.25rem; }
+        .note.mb-15 { margin-bottom: 1.5rem; }
+        .note.error { color: var(--danger); }
+        .note.pad { padding: 0.5rem 0; font-size: 0.85rem; }
+        .err-pad { color: var(--danger); padding: 0.75rem 0; }
+        .link-primary { color: var(--primary); }
+        .heading-gap { margin-top: 2.5rem; }
+        .err { color: var(--danger); }
+        .mb-75 { margin-bottom: 0.75rem; }
+        .mt-75 { margin-top: 0.75rem; }
+        .btn-block { width: 100%; margin-top: 0.5rem; }
+        .btn-pad { padding: 0.6rem 1rem; }
+        .btn-danger-outline { color: var(--danger); border-color: var(--danger); }
+        .count-strong { font-weight: 700; color: var(--primary); }
+        .strong-primary { color: var(--primary); }
+        .flex-1 { flex: 1; }
+        .faq-del { align-self: flex-start; flex-shrink: 0; }
+        .row-center { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.5rem; flex-wrap: wrap; }
+        .row-center .url { font-size: 0.72rem; color: var(--text-light); }
+        .stars-row { display: flex; gap: 0.5rem; margin-bottom: 0.5rem; align-items: center; }
+        .stars-label { font-size: 0.75rem; font-weight: 700; color: var(--text-light); text-transform: uppercase; letter-spacing: 0.05em; }
+        .tac-actions.gap-top { margin-top: 0.5rem; }
+        .tmpl-hint { margin-bottom: 0.75rem; font-size: 0.8rem; }
+        .field-group.tight { margin-bottom: 0.5rem; }
+        .field-group label.tiny { font-size: 0.75rem; margin-bottom: 0.3rem; }
+        .svc-delete {
+            background: none; border: none; font-size: 0.75rem; cursor: pointer;
+            color: color-mix(in srgb, var(--text-light) 60%, var(--white));
+            padding: 0.25rem 0; margin-top: 0.3rem; text-align: left;
+        }
+
+        /* Compact form controls used in generated rows and dropdowns */
+        .ctl, .field-group .ctl {
+            width: 100%; padding: 0.5rem 0.75rem; border: 1px solid var(--line-strong);
+            border-radius: 4px; font-family: 'Lato', sans-serif; font-size: 0.875rem;
+            background: var(--bg); color: var(--text);
+        }
+        .ctl.bold { font-weight: 700; }
+        .ctl.fs-85 { font-size: 0.85rem; }
+        .ctl.gap { margin-bottom: 0.5rem; }
+        .ctl.area { resize: vertical; }
+        .ctl.min-60 { min-height: 60px; }
+        .ctl.mono { font-family: monospace; font-size: 0.78rem; padding: 0.7rem 0.9rem; }
+        .ctl.lg { padding: 0.7rem 0.9rem; font-size: 0.9rem; }
+        .field-group .ctl.tmpl { padding: 0.55rem 0.75rem; }
+        .field-group .ctl.pre { white-space: pre; }
+        .ctl.stars { width: auto; padding: 0.25rem 0.5rem; font-size: 0.85rem; }
     </style>
 </head>
 <body>
@@ -773,7 +840,7 @@
                 <label for="login-password">Password</label>
                 <input type="password" id="login-password" required placeholder="••••••••" autocomplete="current-password">
             </div>
-            <button type="submit" class="btn-primary" id="loginBtn" style="width:100%;margin-top:0.5rem">Sign In</button>
+            <button type="submit" class="btn-primary btn-block" id="loginBtn">Sign In</button>
             <div class="inline-error" id="loginError"></div>
         </form>
     </div>
@@ -785,7 +852,7 @@
         <span class="admin-logo" id="adminLogo"></span>
         <div class="admin-header-right">
             <span class="admin-user" id="adminUserEmail"></span>
-            <a href="./" class="view-site-link" target="_blank">View Site ↗</a>
+            <a href="./" class="view-site-link" target="_blank" aria-label="View site (opens in a new tab)"><span class="view-site-text">View Site </span>↗</a>
             <button class="btn-primary" id="saveBtn">Save Changes</button>
             <button class="btn-ghost" id="logoutBtn">Log Out</button>
         </div>
@@ -806,7 +873,7 @@
             <div id="tab-settings" class="tab-panel active">
                 <div id="appearance-section">
                 <h2 class="section-heading">Appearance</h2>
-                <p style="color:var(--text-light);font-size:0.875rem;margin-bottom:1rem">Pick a colour palette for your public site. The change applies immediately for visitors after you save.</p>
+                <p class="note mb-1">Pick a colour palette for your public site. The change applies immediately for visitors after you save.</p>
                 <div id="theme-picker" class="theme-picker"></div>
                 </div>
 
@@ -841,7 +908,7 @@
                 </div>
 
                 <h2 class="section-heading">Import Available Dates</h2>
-                <p style="color:var(--text-light);font-size:0.875rem;margin-bottom:1.25rem">Import your free days from Google Calendar, iCloud, or Outlook as available dates. Re-import whenever your availability changes.</p>
+                <p class="note mb-125">Import your free days from Google Calendar, iCloud, or Outlook as available dates. Re-import whenever your availability changes.</p>
                 <div class="field-group">
                     <label for="cfg-ical">iCal Feed URL</label>
                     <input type="url" id="cfg-ical" placeholder="https://calendar.google.com/calendar/ical/...">
@@ -859,10 +926,10 @@
                 <div id="syncResult" style="display:none"></div>
 
                 <h2 class="section-heading">Auto-add to Calendar</h2>
-                <p style="color:var(--text-light);font-size:0.875rem;margin-bottom:1.25rem">When you confirm a booking in the Calendar tab, it can be added to your calendar automatically. Credentials are stored privately.</p>
+                <p class="note mb-125">When you confirm a booking in the Calendar tab, it can be added to your calendar automatically. Credentials are stored privately.</p>
                 <div class="field-group">
                     <label for="cal-method">Method</label>
-                    <select id="cal-method" style="width:100%;padding:0.7rem 0.9rem;border:1px solid #ddd;border-radius:4px;font-family:Lato,sans-serif;font-size:0.9rem;background:var(--bg);color:var(--text)">
+                    <select id="cal-method" class="ctl lg">
                         <option value="none">None</option>
                         <option value="email">Email — send me a .ics attachment</option>
                         <option value="google">Google Calendar</option>
@@ -881,8 +948,7 @@
                 <div id="cal-google-fields" style="display:none">
                     <div class="field-group">
                         <label for="cal-google-json">Service Account JSON</label>
-                        <textarea id="cal-google-json" rows="5" placeholder='{"type":"service_account","project_id":"...","private_key":"-----BEGIN RSA PRIVATE KEY-----\n...","client_email":"...@....iam.gserviceaccount.com",...}'
-                            style="width:100%;padding:0.7rem 0.9rem;border:1px solid #ddd;border-radius:4px;font-family:monospace;font-size:0.78rem;background:var(--bg);resize:vertical"></textarea>
+                        <textarea id="cal-google-json" class="ctl mono area" rows="5" placeholder='{"type":"service_account","project_id":"...","private_key":"-----BEGIN RSA PRIVATE KEY-----\n...","client_email":"...@....iam.gserviceaccount.com",...}'></textarea>
                         <p class="field-hint">Paste the JSON key downloaded from Google Cloud Console.</p>
                     </div>
                     <div class="field-group">
@@ -917,7 +983,7 @@
                         <input type="password" id="cal-caldav-pass" placeholder="xxxx-xxxx-xxxx-xxxx" autocomplete="off">
                         <p class="field-hint">Generate at <a href="https://appleid.apple.com" target="_blank">appleid.apple.com</a> → Sign-In &amp; Security → App-Specific Passwords.</p>
                     </div>
-                    <button type="button" class="btn-sm" id="findCalendarsBtn" style="margin-bottom:0.75rem">Find my calendars</button>
+                    <button type="button" class="btn-sm mb-75" id="findCalendarsBtn">Find my calendars</button>
                     <div id="cal-discover-result" style="display:none;margin-bottom:1rem;font-size:0.875rem"></div>
                     <div class="field-group">
                         <label for="cal-caldav-cal">Calendar URL</label>
@@ -927,7 +993,7 @@
                 </div>
 
                 <h2 class="section-heading">Email Templates</h2>
-                <p style="color:var(--text-light);font-size:0.875rem;margin-bottom:1.25rem">Customize messages sent automatically. Use <code>{name}</code>, <code>{service}</code>, <code>{date}</code>, <code>{time}</code>, <code>{email}</code>, <code>{siteName}</code> as placeholders.</p>
+                <p class="note mb-125">Customize messages sent automatically. Use <code>{name}</code>, <code>{service}</code>, <code>{date}</code>, <code>{time}</code>, <code>{email}</code>, <code>{siteName}</code> as placeholders.</p>
                 <div id="email-templates-list"></div>
 
             </div>
@@ -936,7 +1002,7 @@
             <div id="tab-calendar" class="tab-panel">
 
                 <h2 class="section-heading">Available Dates</h2>
-                <p style="color:var(--text-light);font-size:0.875rem;margin-bottom:1.25rem">Click any date to mark it available (gold) or unavailable. Highlighted dates show as bookable on the public site. To import from an existing calendar, use Settings → Availability Import.</p>
+                <p class="note mb-125">Click any date to mark it available (gold) or unavailable. Highlighted dates show as bookable on the public site. To import from an existing calendar, use Settings → Availability Import.</p>
                 <div class="cal-wrap">
                     <div class="cal-header">
                         <button class="cal-nav" id="adminCalPrev">&#8249;</button>
@@ -945,7 +1011,7 @@
                     </div>
                     <div class="cal-grid" id="adminCalGrid"></div>
                     <div class="cal-footer">
-                        <span id="calCount" style="font-weight:700;color:var(--primary)">0 dates available</span>
+                        <span id="calCount" class="count-strong">0 dates available</span>
                         <div class="cal-actions">
                             <button class="btn-sm" id="addWeekdaysBtn">Add weekdays</button>
                             <button class="btn-sm" id="clearMonthBtn">Clear month</button>
@@ -953,55 +1019,55 @@
                     </div>
                 </div>
 
-                <h2 class="section-heading" style="margin-top:2.5rem">Booking Requests</h2>
-                <p style="color:var(--text-light);font-size:0.875rem;margin-bottom:1.25rem">Confirm to accept. Confirming pushes the booking to your calendar if you have that set up in Settings → Booking Push.</p>
-                <div id="bookings-pending"><p style="color:var(--text-light);font-size:0.875rem">Loading…</p></div>
+                <h2 class="section-heading heading-gap">Booking Requests</h2>
+                <p class="note mb-125">Confirm to accept. Confirming pushes the booking to your calendar if you have that set up in Settings → Booking Push.</p>
+                <div id="bookings-pending"><p class="note">Loading…</p></div>
 
-                <h2 class="section-heading" style="margin-top:2.5rem">Confirmed</h2>
-                <div id="bookings-confirmed"><p style="color:var(--text-light);font-size:0.875rem">Loading…</p></div>
+                <h2 class="section-heading heading-gap">Confirmed</h2>
+                <div id="bookings-confirmed"><p class="note">Loading…</p></div>
 
-                <h2 class="section-heading" style="margin-top:2.5rem">Declined</h2>
-                <div id="bookings-declined"><p style="color:var(--text-light);font-size:0.875rem">Loading…</p></div>
+                <h2 class="section-heading heading-gap">Declined</h2>
+                <div id="bookings-declined"><p class="note">Loading…</p></div>
 
             </div>
 
             <!-- Services Tab -->
             <div id="tab-services" class="tab-panel">
                 <h2 class="section-heading">Services</h2>
-                <p style="color:var(--text-light);font-size:0.875rem;margin-bottom:1.5rem">
+                <p class="note mb-15">
                     Toggle services on or off, and edit their icon, name, and description.
                     Icons are emoji — paste any single emoji into the icon box.
-                    Pick one from <a href="https://emojipedia.org" target="_blank" style="color:var(--primary)">emojipedia.org</a>,
+                    Pick one from <a href="https://emojipedia.org" target="_blank" class="link-primary">emojipedia.org</a>,
                     or use <strong>Win + .</strong> (Windows) or <strong>Cmd + Ctrl + Space</strong> (Mac) to open your system picker.
                 </p>
                 <div id="services-list"></div>
-                <button type="button" class="btn-sm" id="addServiceBtn" style="margin-top:0.75rem">+ Add service</button>
+                <button type="button" class="btn-sm mt-75" id="addServiceBtn">+ Add service</button>
             </div>
 
             <!-- Testimonials Tab -->
             <div id="tab-testimonials" class="tab-panel">
                 <h2 class="section-heading">Pending Submissions</h2>
-                <p style="color:var(--text-light);font-size:0.875rem;margin-bottom:1.5rem">
+                <p class="note mb-15">
                     Testimonials submitted by visitors. Approve to add to the public site, or dismiss to remove.
                 </p>
-                <div id="pending-list"><p style="color:var(--text-light);font-size:0.875rem">Loading…</p></div>
+                <div id="pending-list"><p class="note">Loading…</p></div>
 
-                <h2 class="section-heading" style="margin-top:2.5rem">Approved Testimonials</h2>
-                <p style="color:var(--text-light);font-size:0.875rem;margin-bottom:1.5rem">
+                <h2 class="section-heading heading-gap">Approved Testimonials</h2>
+                <p class="note mb-15">
                     These are shown on the public site. Edit or remove as needed, then hit Save Changes.
                 </p>
                 <div id="approved-list"></div>
-                <button type="button" class="btn-sm" id="addTestimonialBtn" style="margin-top:0.75rem">+ Add testimonial manually</button>
+                <button type="button" class="btn-sm mt-75" id="addTestimonialBtn">+ Add testimonial manually</button>
             </div>
 
             <!-- FAQ Tab -->
             <div id="tab-faq" class="tab-panel">
                 <h2 class="section-heading">Frequently Asked Questions</h2>
-                <p style="color:var(--text-light);font-size:0.875rem;margin-bottom:1.5rem">
+                <p class="note mb-15">
                     Edit questions and answers shown on the public site. To reorder, remove and re-add items.
                 </p>
                 <div id="faq-list"></div>
-                <button type="button" class="btn-sm" id="addFaqBtn" style="margin-top:0.75rem">+ Add question</button>
+                <button type="button" class="btn-sm mt-75" id="addFaqBtn">+ Add question</button>
             </div>
 
         </div>
@@ -1360,11 +1426,9 @@ function renderServicesList() {
             </label>
             <input class="svc-icon-input" type="text" value="${escHtml(svc.icon)}" maxlength="2" title="Icon (emoji)">
             <div class="svc-fields">
-                <input class="svc-name" type="text" value="${escHtml(svc.name)}" placeholder="Service name"
-                    style="border:1px solid #ddd;border-radius:4px;padding:0.5rem 0.75rem;font-family:Lato,sans-serif;font-weight:700;background:var(--bg);width:100%">
-                <textarea class="svc-desc" placeholder="Description"
-                    style="border:1px solid #ddd;border-radius:4px;padding:0.5rem 0.75rem;font-family:Lato,sans-serif;font-size:0.875rem;background:var(--bg);width:100%;resize:vertical;min-height:60px">${escHtml(svc.desc)}</textarea>
-                <button type="button" class="svc-delete" style="background:none;border:none;color:#aaa;font-size:0.75rem;cursor:pointer;padding:0.25rem 0;margin-top:0.3rem;text-align:left">✕ remove</button>
+                <input class="svc-name ctl bold" type="text" value="${escHtml(svc.name)}" placeholder="Service name">
+                <textarea class="svc-desc ctl area min-60" placeholder="Description">${escHtml(svc.desc)}</textarea>
+                <button type="button" class="svc-delete">✕ remove</button>
                 <div class="rate-section">
                     <div class="rate-row">
                         <div class="field-prefix">
@@ -1380,8 +1444,7 @@ function renderServicesList() {
                             Show rate publicly
                         </label>
                     </div>
-                    <textarea class="rate-notes" rows="2" placeholder="Rate notes (e.g. ${escHtml(siteCopy('rateNotesExample'))})"
-                        style="border:1px solid #ddd;border-radius:4px;padding:0.5rem 0.75rem;font-family:Lato,sans-serif;font-size:0.85rem;background:var(--bg);width:100%;resize:vertical">${escHtml(r.notes)}</textarea>
+                    <textarea class="rate-notes ctl fs-85 area" rows="2" placeholder="Rate notes (e.g. ${escHtml(siteCopy('rateNotesExample'))})">${escHtml(r.notes)}</textarea>
                 </div>
             </div>
         `;
@@ -1457,23 +1520,23 @@ async function syncCalendar() {
         if (!resp.ok) throw new Error(await resp.text());
         const dates = parseIcal(await resp.text());
         const recurNote = dates.recurring
-            ? `<p style="color:var(--text-light);font-size:0.85rem;padding:0.5rem 0">${dates.recurring} recurring event${dates.recurring !== 1 ? 's were' : ' was'} not expanded.</p>`
+            ? `<p class="note pad">${dates.recurring} recurring event${dates.recurring !== 1 ? 's were' : ' was'} not expanded.</p>`
             : '';
         const today = localIso(new Date());
         const future = dates.filter(d => d >= today);
 
         if (future.length === 0) {
-            result.innerHTML = '<p style="color:var(--danger);padding:0.75rem 0">No upcoming events found in this calendar feed.</p>' + recurNote;
+            result.innerHTML = '<p class="err-pad">No upcoming events found in this calendar feed.</p>' + recurNote;
         } else {
             const preview = future.slice(0, 15).map(d => `<span class="chip">${fmtDate(d)}</span>`).join('');
             const more = future.length > 15 ? `<span class="chip more">+${future.length - 15} more</span>` : '';
             result.innerHTML = `
                 <div class="sync-result">
-                    <strong style="color:var(--primary)">Found ${future.length} upcoming date${future.length !== 1 ? 's' : ''}</strong>
+                    <strong class="strong-primary">Found ${future.length} upcoming date${future.length !== 1 ? 's' : ''}</strong>
                     <div class="sync-chips">${preview}${more}</div>
                     <div class="sync-actions">
                         <button class="btn-primary" id="importReplace">Replace all dates</button>
-                        <button class="btn-sm" id="importMerge" style="padding:0.6rem 1rem">Merge with existing</button>
+                        <button class="btn-sm btn-pad" id="importMerge">Merge with existing</button>
                     </div>
                     ${recurNote}
                 </div>`;
@@ -1482,7 +1545,7 @@ async function syncCalendar() {
         }
         result.style.display = 'block';
     } catch (e) {
-        result.innerHTML = `<p style="color:var(--danger);padding:0.75rem 0">Sync failed: ${escHtml(e.message)}</p>`;
+        result.innerHTML = `<p class="err-pad">Sync failed: ${escHtml(e.message)}</p>`;
         result.style.display = 'block';
     }
     btn.disabled = false;
@@ -1652,20 +1715,17 @@ function renderApprovedList() {
         const row = document.createElement('div');
         row.className = 'testimonial-admin-card editable';
         row.innerHTML = `
-            <div style="display:flex;gap:0.5rem;margin-bottom:0.5rem;align-items:center">
-                <span style="font-size:0.75rem;font-weight:700;color:var(--text-light);text-transform:uppercase;letter-spacing:0.05em">Stars</span>
-                <select class="ta-stars" style="border:1px solid #ddd;border-radius:4px;padding:0.25rem 0.5rem;font-size:0.85rem;background:var(--bg)">
+            <div class="stars-row">
+                <span class="stars-label">Stars</span>
+                <select class="ta-stars ctl stars">
                     ${[5,4,3,2,1].map(n => `<option value="${n}"${(t.stars||5)===n?' selected':''}>${'★'.repeat(n)}</option>`).join('')}
                 </select>
             </div>
-            <input class="ta-name" type="text" value="${escHtml(t.name)}" placeholder="Name"
-                style="width:100%;margin-bottom:0.5rem;padding:0.5rem 0.75rem;border:1px solid #ddd;border-radius:4px;font-family:Lato,sans-serif;font-weight:700;background:var(--bg)">
-            <input class="ta-role" type="text" value="${escHtml(t.role)}" placeholder="How they know you (e.g. ${escHtml(siteCopy('roleExample'))})"
-                style="width:100%;margin-bottom:0.5rem;padding:0.5rem 0.75rem;border:1px solid #ddd;border-radius:4px;font-family:Lato,sans-serif;font-size:0.85rem;background:var(--bg)">
-            <textarea class="ta-quote" rows="3" placeholder="Their testimonial"
-                style="width:100%;padding:0.5rem 0.75rem;border:1px solid #ddd;border-radius:4px;font-family:Lato,sans-serif;font-size:0.875rem;background:var(--bg);resize:vertical">${escHtml(t.quote)}</textarea>
-            <div class="tac-actions" style="margin-top:0.5rem">
-                <button class="btn-sm ta-delete" style="color:var(--danger);border-color:var(--danger)">Remove</button>
+            <input class="ta-name ctl bold gap" type="text" value="${escHtml(t.name)}" placeholder="Name">
+            <input class="ta-role ctl fs-85 gap" type="text" value="${escHtml(t.role)}" placeholder="How they know you (e.g. ${escHtml(siteCopy('roleExample'))})">
+            <textarea class="ta-quote ctl area" rows="3" placeholder="Their testimonial">${escHtml(t.quote)}</textarea>
+            <div class="tac-actions gap-top">
+                <button class="btn-sm btn-danger-outline ta-delete">Remove</button>
             </div>`;
         row.querySelector('.ta-delete').addEventListener('click', () => {
             config.testimonials = readApprovedFromUI();
@@ -1700,13 +1760,11 @@ function renderFaqList() {
         const row = document.createElement('div');
         row.className = 'faq-admin-row';
         row.innerHTML = `
-            <div style="flex:1">
-                <input class="faq-q" type="text" value="${escHtml(item.q)}" placeholder="Question"
-                    style="width:100%;margin-bottom:0.5rem;padding:0.5rem 0.75rem;border:1px solid #ddd;border-radius:4px;font-family:Lato,sans-serif;font-weight:700;background:var(--bg)">
-                <textarea class="faq-a" rows="3" placeholder="Answer"
-                    style="width:100%;padding:0.5rem 0.75rem;border:1px solid #ddd;border-radius:4px;font-family:Lato,sans-serif;font-size:0.875rem;background:var(--bg);resize:vertical">${escHtml(item.a)}</textarea>
+            <div class="flex-1">
+                <input class="faq-q ctl bold gap" type="text" value="${escHtml(item.q)}" placeholder="Question">
+                <textarea class="faq-a ctl area" rows="3" placeholder="Answer">${escHtml(item.a)}</textarea>
             </div>
-            <button class="btn-sm faq-del" style="color:var(--danger);border-color:var(--danger);align-self:flex-start;flex-shrink:0">✕</button>`;
+            <button class="btn-sm btn-danger-outline faq-del">✕</button>`;
         row.querySelector('.faq-del').addEventListener('click', () => {
             config.faq = readFaqFromUI();
             config.faq.splice(i, 1);
@@ -1813,13 +1871,13 @@ document.getElementById('findCalendarsBtn').addEventListener('click', async () =
         const data = await resp.json();
         if (!data.ok) throw new Error(data.error || 'Unknown error');
         if (!data.calendars || !data.calendars.length) {
-            result.innerHTML = '<p style="color:var(--danger)">No calendars found for this account.</p>';
+            result.innerHTML = '<p class="err">No calendars found for this account.</p>';
         } else {
             result.innerHTML = data.calendars.map(c =>
-                `<div style="display:flex;align-items:center;gap:0.6rem;margin-bottom:0.5rem;flex-wrap:wrap">
+                `<div class="row-center">
                     <button class="btn-sm use-cal-btn" data-url="${escHtml(c.url)}">Use this</button>
                     <strong>${escHtml(c.name)}</strong>
-                    <span style="font-size:0.72rem;color:var(--text-light)">${escHtml(c.url)}</span>
+                    <span class="url">${escHtml(c.url)}</span>
                 </div>`).join('');
             result.querySelectorAll('.use-cal-btn').forEach(b => {
                 b.addEventListener('click', () => {
@@ -1829,7 +1887,7 @@ document.getElementById('findCalendarsBtn').addEventListener('click', async () =
             });
         }
     } catch (e) {
-        result.innerHTML = `<p style="color:var(--danger)">Discovery failed: ${escHtml(e.message)}</p>`;
+        result.innerHTML = `<p class="err">Discovery failed: ${escHtml(e.message)}</p>`;
     }
     result.style.display = 'block';
     btn.disabled = false;
@@ -1898,7 +1956,7 @@ function renderBookingList(container, bookings, listType) {
             </div>
             <div class="booking-actions">
                 ${listType === 'pending'   ? `<button class="btn-primary bk-confirm" title="Confirm and push to calendar">Confirm</button>` : ''}
-                ${listType !== 'declined'  ? `<button class="btn-sm bk-decline" style="color:var(--danger);border-color:var(--danger)">Decline</button>` : ''}
+                ${listType !== 'declined'  ? `<button class="btn-sm btn-danger-outline bk-decline">Decline</button>` : ''}
                 ${listType === 'confirmed' ? `<span class="booking-badge confirmed">Confirmed</span>` : ''}
                 ${listType === 'declined'  ? `<span class="booking-badge declined">Declined</span>` : ''}
             </div>`;
@@ -1909,7 +1967,7 @@ function renderBookingList(container, bookings, listType) {
 }
 
 function noteHtml(text, isError) {
-    return `<p style="color:var(--${isError ? 'danger' : 'text-light'});font-size:0.875rem">${escHtml(text)}</p>`;
+    return `<p class="note${isError ? ' error' : ''}">${escHtml(text)}</p>`;
 }
 
 function showPendingEmptyIfNone() {
@@ -2061,16 +2119,14 @@ function renderTemplateEditor() {
         el.innerHTML = `
             <summary>${t.label}</summary>
             <div class="cal-instructions-body">
-                <p style="margin-bottom:0.75rem;font-size:0.8rem">${escHtml(t.hint)}</p>
-                <div class="field-group" style="margin-bottom:0.5rem">
-                    <label style="font-size:0.75rem;margin-bottom:0.3rem">Subject</label>
-                    <input id="tmpl-subj-${t.key}" type="text" value="${escHtml(subj)}"
-                        style="width:100%;padding:0.55rem 0.75rem;border:1px solid #ddd;border-radius:4px;font-family:Lato,sans-serif;font-size:0.875rem;background:var(--bg)">
+                <p class="tmpl-hint">${escHtml(t.hint)}</p>
+                <div class="field-group tight">
+                    <label class="tiny">Subject</label>
+                    <input id="tmpl-subj-${t.key}" class="ctl tmpl" type="text" value="${escHtml(subj)}">
                 </div>
                 <div class="field-group">
-                    <label style="font-size:0.75rem;margin-bottom:0.3rem">Body</label>
-                    <textarea id="tmpl-body-${t.key}" rows="6"
-                        style="width:100%;padding:0.55rem 0.75rem;border:1px solid #ddd;border-radius:4px;font-family:Lato,sans-serif;font-size:0.85rem;background:var(--bg);resize:vertical;white-space:pre">${escHtml(body)}</textarea>
+                    <label class="tiny">Body</label>
+                    <textarea id="tmpl-body-${t.key}" class="ctl tmpl fs-85 area pre" rows="6">${escHtml(body)}</textarea>
                 </div>
             </div>`;
         list.appendChild(el);
