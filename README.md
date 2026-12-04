@@ -118,6 +118,11 @@ const SITE_CONFIG = {
         // "Booking confirmed" template needs {policy}{deposit} added to its body by hand.
     },
 
+    // Optional search-engine details (step 9): type, url, areaServed, telephone,
+    // address, priceRange. Left out, the page still describes itself from the
+    // values above; business: false leaves that description out.
+    business: {},
+
     defaultServices: [ /* edit or replace */ ],
     defaultTestimonials: [],   // real ones are approved in the admin panel
     defaultFaq: [ /* edit or replace */ ],
@@ -212,7 +217,21 @@ The code can't do these two steps; they are settings in the Firebase and Google 
 
    A site whose `authDomain` is its own domain must also add that domain to `frame-src` in `admin.html`'s CSP (see the v1.2.0 notes).
 
-## Files
+### 9. Search and Google Business Profile (optional)
+
+The public page describes the site to search engines as a schema.org `LocalBusiness`: a JSON-LD block built from `siteName`, `heroDesc`, `heroImage`, the saved contact email and the active services. Add what a search result should also show in `business` in `site-config.js` (`type`, `url`, `areaServed`, `telephone`, `address`, `priceRange`); set `business: false` to leave the block out. Check it with Google's [Rich Results Test](https://search.google.com/test/rich-results) after the deploy.
+
+If the business has a [Google Business Profile](https://business.google.com/), point its booking button at the site's booking section, tagged so the visits can be told apart in analytics:
+
+1. In the profile, open **Edit profile** → **Contact** → **Appointment links** (or **Bookings**, depending on the business type).
+2. Add the site's address with `#book` on the end and UTM tags before it, for example:
+
+   ```text
+   https://example.com/?utm_source=google&utm_medium=organic&utm_campaign=gbp_booking#book
+   ```
+
+3. Save, then open the profile in a private window and check that the button lands on the calendar.
+
 
 | File | Purpose |
 |---|---|

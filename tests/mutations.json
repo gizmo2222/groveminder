@@ -971,5 +971,26 @@
   "replace": "$(id).hidden = true;",
   "run": "pages/index-forms.test.mjs",
   "why": "B5: the policy never shows on the form"
+ },
+ {
+  "file": "index.html",
+  "find": "    if (b === false) return;",
+  "replace": "",
+  "run": "pages/index-forms.test.mjs",
+  "why": "B7: business: false no longer leaves the JSON-LD block out"
+ },
+ {
+  "file": "index.html",
+  "find": ".replace(/</g, '\\\\u003c')",
+  "replace": "",
+  "run": "pages/index-forms.test.mjs",
+  "why": "B7: a service name can close the JSON-LD block"
+ },
+ {
+  "file": "index.html",
+  "find": "    applyStructuredData(active);",
+  "replace": "",
+  "run": "pages/index-forms.test.mjs",
+  "why": "B7: no JSON-LD block at all"
  }
 ]

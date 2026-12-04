@@ -35,6 +35,9 @@ const SITE_CONFIG = {
     // Unused in the demo (the demo deploy removes the PHP). Kept for tests/php/run.sh.
     mailDomain: "",
 
+    // A fictional business: keep it out of search results (no JSON-LD block).
+    business: false,
+
     // ── Theme ─────────────────────────────────────────────────────────────────
     // Pick one of the named presets (THEMES in site-core.js), or override individual
     // colors with the `colors` block. The admin panel can switch themes at
