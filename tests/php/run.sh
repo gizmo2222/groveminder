@@ -673,6 +673,111 @@ curl -s -X POST -H 'Content-Type: application/json' -H 'Host: evil.example' -d "
 refute 'B13c: no siteUrl gives no link (the Host header is never used)' 'admin.html' "$(cat "$MAIL")"
 check 'B13c: index.html sends the new booking id to the mailer' "notify('booking', { name, email, phone, service, date, time, notes }, bookingId)" "$(cat "$ROOT/index.html")"
 
+# ── B14b: day-before reminders ────────────────────────────────────────────────
+# Confirm on $A (settings.json stands in for config/settings) queues the reminder; the
+# timer runs on the command line with GM_NOW for the clock, or as a keyed POST on $U.
+cp "$WORK/admin/settings.json" "$WORK/admin/settings.bak"
+QF=$(RL "$WORK/admin" reminders)
+cron() { GM_NOW="$1" php "${PHPOPTS[@]}" "${@:2}" "$WORK/admin/mailer.php" cron; }
+conf() { post -d "{\"form\":\"$1\",\"id\":\"$2\",\"vars\":$3}" $A/mailer.php; }
+remon() { python -I -c "import json,sys;p=sys.argv[1];s=json.load(open(p));s['reminders']=json.loads(sys.argv[2]);json.dump(s,open(p,'w'))" "$WORK/admin/settings.json" "$1"; }
+mcount() { grep -c '=====END=====' "$MAIL"; }
+RID=Rm12Rm34Rm56Rm78Rm90; RID2=Rm12Rm34Rm56Rm78Rm91; RID3=Rm12Rm34Rm56Rm78Rm92
+RV='{"name":"Rue","email":"rue@example.test","service":"Garden Tidy","date":"2030-06-10","time":"9:30","notes":"zed-notes"}'
+fresh
+r=$(conf booking_confirmed $RID "$RV")
+check 'B14b queue: reminders off, confirm still answers ok' '"ok":true' "$r"
+check '  …with reminderQueued false' '"reminderQueued":false' "$r"
+refute '  …and nothing is queued' "$RID" "$(cat "$QF" 2>/dev/null)"
+remon '"yes"'
+check 'B14b queue: reminders must be true, not just set' '"reminderQueued":false' "$(conf booking_confirmed $RID "$RV")"
+remon true
+fresh
+r=$(post -d "{\"form\":\"booking_confirmed\",\"vars\":$RV}" $A/mailer.php); sleep 1
+check 'B14b queue: no id (an older page) sends the confirmation' 'Booking confirmed' "$(mail_to rue@example.test)"
+check '  …and says reminderQueued false' '"reminderQueued":false' "$r"
+check 'B14b queue: a 19-character id is not queued' '"reminderQueued":false' "$(conf booking_confirmed ${RID:1} "$RV")"
+check 'B14b queue: a date that is not real is not queued' '"reminderQueued":false' "$(conf booking_confirmed $RID '{"email":"rue@example.test","date":"2030-02-30"}')"
+check 'B14b queue: a past date is not queued' '"reminderQueued":false' "$(conf booking_confirmed $RID '{"email":"rue@example.test","date":"2020-01-01"}')"
+refute '  …none of them is in the queue' "$RID" "$(cat "$QF" 2>/dev/null)"
+check 'B14b queue: with the switch on and an id, confirm queues it' '"reminderQueued":true' "$(conf booking_confirmed $RID "$RV")"
+q=$(cat "$QF")
+check '  …under the booking id' "\"$RID\"" "$q"
+check '  …rendered from the booking_reminder template' 'Need to change? Just reply to this email.' "$q"
+check '  …with the date and time' '2030-06-10 at 9:30' "$q"
+refute '  …and none of the visitor notes' 'zed-notes' "$q"
+conf booking_confirmed $RID2 '{"name":"Visit https://evil.test","email":"vic@example.test","service":"Garden Tidy","date":"2030-06-10"}' >/dev/null
+q=$(cat "$QF")
+refute 'B14b queue: a name with a link is not copied into the reminder' 'evil.test' "$q"
+check '  …which says Hi there instead' 'Hi there' "$q"
+r=$(conf booking_declined $RID2 '{"name":"Vic","email":"vic@example.test","date":"2030-06-10"}')
+check 'B14b decline removes: the decline answers ok' '"ok":true' "$r"
+refute '  …and the reminder is gone from the queue' "$RID2" "$(cat "$QF")"
+check '  …while the other one stays' "$RID" "$(cat "$QF")"
+conf booking_declined '' '{"email":"vic@example.test","date":"2030-06-10"}' >/dev/null
+check 'B14b decline without an id leaves the queue alone' "$RID" "$(cat "$QF")"
+
+# The timer, from the command line
+fresh
+r=$(cron '2030-06-09 08:59'); sleep 1
+check 'B14b CLI entry: mailer.php cron prints the counts' '"reminders":{"sent":0' "$r"
+check 'B14b 09:00: nothing is sent at 08:59' '0' "$(mcount)"
+r=$(cron '2030-06-08 10:00'); sleep 1
+check 'B14b tomorrow only: nothing two days before' '"sent":0' "$r"
+check '  …and no mail' '0' "$(mcount)"
+r=$(cron '2030-06-09 09:00'); code=$?; sleep 1
+check 'B14b 09:00: the day before at 09:00 it is sent' '"sent":1' "$r"
+check 'B14b CLI entry: exit code 0' '0' "$code"
+m=$(mail_to rue@example.test)
+check '  …to the visitor' 'Reminder' "$m"
+check '  …with Reply-To the operator' 'Reply-To: admin@example.test' "$m"
+refute '  …and the From saved at confirm time, not localhost' 'From: noreply@localhost' "$m"
+check '  …marked sent in the queue' 'sentAt' "$(cat "$QF")"
+r=$(cron '2030-06-09 15:00'); sleep 1
+check 'B14b once only: a second run sends nothing' '"sent":0' "$r"
+check '  …still one mail in all' '1' "$(mcount)"
+r=$(cron '2030-06-11 08:00')
+check 'B14b purge: a reminder dated before today is dropped' '"purged":1' "$r"
+refute '  …from the queue' "$RID" "$(cat "$QF")"
+conf booking_confirmed $RID3 '{"name":"Tess","email":"tess@example.test","date":"2030-07-10"}' >/dev/null
+fresh
+for i in 1 2 3; do r=$(cron "2030-07-09 1$i:00" -d smtp_port=9); done
+check 'B14b tries: a refused send is retried, the third try still counts' '"failed":1' "$r"
+r=$(cron '2030-07-09 14:00'); sleep 1
+check '  …and after three tries it is not sent again' '"failed":0,"purged":0,"waiting":0' "$r"
+check '  …so no mail' '0' "$(mcount)"
+check '  …and the entry stays queued until its date is past' "$RID3" "$(cat "$QF")"
+
+# The admin's status line
+check 'B14b cron_status admin only: no token is refused' 'HTTP401' "$(post -d '{"form":"cron_status"}' $U/mailer.php)"
+r=$(post -d '{"form":"cron_status"}' $A/mailer.php)
+check 'B14b cron_status: the admin sees when it last ran' "\"ranAt\":$(php -r 'echo (new DateTimeImmutable("2030-07-09 14:00"))->getTimestamp();')" "$r"
+check '  …and its counts' '"failed":0,"purged":0,"waiting":0' "$r"
+
+# The timer as a keyed POST, on $U (no settings or admin needed)
+rm -rf "$WORK/groveminder-secrets"
+check 'B14b 404: no cron.php, no cron page' 'HTTP404' "$(post -d '{"form":"cron"}' $U/mailer.php)"
+mkdir -p "$WORK/groveminder-secrets"; CK="$WORK/groveminder-secrets/cron.php"
+printf '<?php return ["key" => "short-key"];' > "$CK"
+check 'B14b 404: a key under 32 characters is no key' 'HTTP404' "$(post -H 'X-Cron-Key: short-key' -d '{"form":"cron"}' $U/mailer.php)"
+KEY=Kk12Kk34Kk56Kk78Kk90Kk12Kk34Kk56Kk78Kk90
+printf '<?php return ["key" => "%s"];' "$KEY" > "$CK"
+check 'B14b key: no header is refused' 'HTTP403' "$(post -d '{"form":"cron"}' $U/mailer.php)"
+check 'B14b key: a wrong key is refused' 'HTTP403' "$(post -H "X-Cron-Key: ${KEY%?}x" -d '{"form":"cron"}' $U/mailer.php)"
+check 'B14b key: the key in the body does nothing' 'HTTP403' "$(post -d "{\"form\":\"cron\",\"key\":\"$KEY\"}" $U/mailer.php)"
+r=$(post -H "X-Cron-Key: $KEY" -d '{"form":"cron"}' $U/mailer.php)
+check 'B14b key: the right key runs the timer' '"ok":true,"reminders"' "$r"
+check '  …with HTTP200' 'HTTP200' "$r"
+refute '  …and the key is not in the answer' "$KEY" "$r"
+CB=$(RL "$WORK/site" file cron '*')
+php -r 'echo json_encode(array_fill(0, 12, time()));' > "$CB"
+check 'B14b rate limit: the 13th run in an hour is refused' 'HTTP429' "$(post -H "X-Cron-Key: $KEY" -d '{"form":"cron"}' $U/mailer.php)"
+check '  …but a wrong key still gets 403, not a spent bucket' 'HTTP403' "$(post -H 'X-Cron-Key: nope' -d '{"form":"cron"}' $U/mailer.php)"
+rm -f "$CB"; rm -rf "$WORK/groveminder-secrets"
+mv "$WORK/admin/settings.bak" "$WORK/admin/settings.json"
+UNIT=$(php "$ROOT/tests/php/reminders_unit.php" "$ROOT" 2>&1); echo "$UNIT" | grep -v '^ok'
+check 'B14b reminder unit checks (queue, 09:00, tries, cap, purge, key file)' 'fail 0' "$UNIT"
+
 # Rate limit: 5 per hour per IP
 fresh
 for i in 1 2 3 4 5; do mp $U question '{"name":"x","email":"ada'$i'@example.test"}' >/dev/null; done

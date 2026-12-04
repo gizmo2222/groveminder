@@ -96,7 +96,7 @@ symbols: `applyStructuredData()` (index.html, B7), `requestReview()` (admin.html
 | | 113-147 | `startAppCheck()`: optional Firebase App Check with reCAPTCHA v3; resolves either way |
 | | 148-162 | `COPY_DEFAULTS` 148 and `siteCopy(key)` 159: default UI wording, overridable from `SITE_CONFIG.copy` |
 | `demo-firebase.js` | 1-258 | Offline Firebase stand-in, active only when `SITE_CONFIG.demo`. `localStorage` store (`load`/`save` 19-26, `newId` 26), `seed()` 29, `resetDemo()` 75, fake Firestore (`docSnap` 83, `querySnap` 87, `resolve` 94, `docRef` 100, `query` 123), `db`/`auth` objects 144-169, `fetch` override that answers the PHP endpoints 172-198, demo bar CSS 200, `note()` 216, `addBanner()` 232 (sets `--gm-bar-h`) |
-| `email-templates.json` | 1-11 | Default subject/body for the ten mail types (`booking_visitor`, `booking_admin`, `booking_confirmed`, `booking_declined`, `reference_visitor`, `question_*`, `rates_*`, `review_request`); `{placeholders}` filled by `mailer.php` |
+| `email-templates.json` | 1-12 | Default subject/body for the eleven mail types (`booking_visitor`, `booking_admin`, `booking_confirmed`, `booking_declined`, `reference_visitor`, `question_*`, `rates_*`, `review_request`, `booking_reminder` (B14b)); `{placeholders}` filled by `mailer.php` |
 
 ### Public site: `index.html` (1631 lines)
 
@@ -158,10 +158,12 @@ symbols: `applyStructuredData()` (index.html, B7), `requestReview()` (admin.html
 | | 124-153 | `hp_public_settings()` 124 (`config/settings`), `hp_require_admin()` 136 (reads `admins/{uid}` with the caller's token; Firestore verifies the signature) |
 | | 154-198 | `hp_data_dir()` 154 (private `groveminder-data` folder next to the web root) and `hp_rate_limit()` 174 (file buckets, site-wide buckets fail closed) |
 | | 199-246 | Shared address checks: `gm_ip_is_public()` 199, `gm_resolve_host()` 236 (used by `ical-proxy.php` and the CalDAV code) |
-| `mailer.php` | 1-19 | Design note and setup; input 18 |
-| | 20-49 | `FORMS` map 20 (which types go to admin, visitor, or need admin); server-side bot checks 35-42 (`website`, `elapsed` >= 3 s); rate limits 45-48: 5/h per IP, 100/day site-wide |
-| | 50-80 | Template variables, sanitised; settings and default templates 67 |
-| | 81-144 | `visitor_copy_vars()` 81 (no visitor text in visitor copies), `admin_copy_vars()` 96, `recipient_key()` 105, `fill()` 112, `send_template()` 116; visitor send 130 with per-recipient quota 2/day and 50/day visitor copies in all (133-134); admin send 140 |
+| `mailer.php` | 1-29 | Design note; CLI timer entry 22 (`php mailer.php cron`, runs before `hp_require_post()`); input 29 |
+| | 30-92 | `FORMS` map 31; keyed web timer `form: cron` 46 (404 without `../groveminder-secrets/cron.php` or a key under 32 chars, `hash_equals` on `X-Cron-Key`, site-wide bucket `cron` 12/h); `cron_status` 56 (admin only); bot checks 69-73 (`website`, `elapsed` >= 3 s); rate limits 78-79: 5/h per IP, 100/day site-wide |
+| | 93-148 | Template variables, sanitised; settings and default templates 111; `{bookingLink}` 141 (B13c) |
+| | 149-229 | `visitor_copy_vars()` 149 (no visitor text in visitor copies), `admin_copy_vars()` 168, `pay_link_line()` 179, `recipient_key()` 193, `fill()` 200, `render_template()` 205, `send_template()` 211, `gm_send_mail()` 218 |
+| | 230-358 | Reminders (B14b): `gm_now()` 236 (`GM_NOW` honoured on the CLI only), `gm_valid_id()` 241, `gm_valid_date()` 245, `gm_reminder_paths()` 251 (per-site `reminders-<hash>.json`, `.lock`, `cron-last-<hash>.json` in the data folder), `gm_write_json()` 264 (tmp + rename), `gm_with_queue()` 273 (flock), `gm_queue_reminder()` 286, `gm_drop_reminder()` 291, `gm_cron_run()` 302 (purge before today, tomorrow's from 09:00, 3 tries, 50 a run, heartbeat), `gm_cron_status()` 335, `gm_cron_secrets_file()` 344, `gm_cron_key()` 349 |
+| | 360-399 | Visitor send 361 with per-recipient quota 2/day and 50/day visitor copies in all (366-367); admin send 373; reminder queued on `booking_confirmed` with a valid `id`, `reminders: true` and a future date, dropped on `booking_declined` 381-397 (reply gains `reminderQueued`) |
 | `cal-push.php` | 1-22 | Admin only; rate limit 11; sanitises `booking`, reads `method` and `cal` 13 |
 | | 23-96 | `b64url()` 23, `icalText()` 28, `bookingEnd()` 34, `makeIcal()` 40, `pushEmail()` 70 (.ics attachment) |
 | | 97-296 | CalDAV: size and redirect caps 97-98, `caldavRequest()` 105, `xpathFor()` 171, `xpathQuery()` 180, `caldavStepError()` 185, `caldavRegistrableDomain()` 193, `caldavHostAllowed()` 203, `absoluteUrl()` 215, `discoverCaldav()` 232 / `discoverCaldavSteps()` 243, `pushCaldav()` 284 |
@@ -173,6 +175,7 @@ symbols: `applyStructuredData()` (index.html, B7), `requestReview()` (admin.html
 | | 58-117 | `gm_make_writer()` 58 (size cap), `gm_curl_fetch()` 69 (pins the resolved IP), `gm_fetch_following()` 100 (manual redirects, re-checked each hop) |
 | | 118-130 | Main: validate `url`, fetch, require `BEGIN:VCALENDAR`, echo as `text/calendar` |
 | `groveminder-secrets/calendar.php.example` | 1-23 | Template for the server-side calendar credentials file (git-ignored when copied) |
+| `groveminder-secrets/cron.php.example` | | Template for the web timer's `X-Cron-Key` (B14b; empty key = URL form off; git-ignored when copied) |
 
 ### Firestore
 
@@ -200,15 +203,17 @@ exists), `bookings` and `testimonials` collections, `admins/{uid}` allow-list.
 | | 40-96 | Method and size 40, admin-only 46, private addresses 62, `calendar_unit.php` run at 70, server calendar file end to end at 73 |
 | | 97-307 | Mailer: settings copy 97, bot checks 112, visitor-copy content 129, quotas 163, `mailDomain` 204, private rate-limit folder 220, header injection 247, phase 2 fixes d1/d3/d4 270-307 |
 | | 308-520 | Coverage pass: CalDAV/Google push and discovery branches, mailer recipients and Reply-To 353, operator forms 394, 5/h limit at 514 |
+| | 676-779 | B14b reminders: confirm queues (switch, id, date checks), decline drops, CLI timer with `GM_NOW` (09:00, tomorrow only, once only, tries, purge), `cron_status`, keyed web timer (404, 403, 429), `reminders_unit.php` |
 | `tests/php/calendar_unit.php` | 1-406 | Loads helpers out of the PHP files by name (`load` 15); address checks 32, redirect hops 50, size cap 93, CalDAV hosts 102, secrets file 121, phase 2 fixes e1-e5 139-198, coverage pass 199-406 (`known()` at 200 is unused) |
-| `tests/php/ratelimit_file.php` | 1-15 | CLI helper to find and exercise a rate-limit bucket |
+| `tests/php/ratelimit_file.php` | 1-17 | CLI helper to find and exercise a rate-limit bucket; `reminders` mode prints a copy's queue file |
+| `tests/php/reminders_unit.php` | | B14b unit checks, loaded out of `mailer.php` by name: ids and dates, queue, 09:00, tomorrow only, once only, tries, 50 cap, purge, status, `GM_NOW`, key file, template |
 | `tests/php/smtp_sink.py`, `mail_to.py` | | Local SMTP sink and a reader for its log |
 | `tests/rules.test.js` | 15-58 | Emulator setup, `anon`/`user`/`admin` contexts, fixtures |
 | | 60-304 | 58 tests grouped by collection (admins, config, private, testimonials, bookings, catch-all); optional fields as empty strings and wrong types 183; remaining access branches 276 |
 | `tests/pages/harness.mjs` | 1-168 | `loadPage(page, {now, config, storage, seed, beforeApp, fetch})` 47 in jsdom, fixed clock, CDN scripts stubbed; `fill` 142, `toastText` 151, `submit` 153, `click` 157, `demoData` 165; `GM_ROOT` (30) points it at another copy of the product |
 | `tests/pages/*.test.mjs` | | `smoke`, `index-calendar` (a1, a2, a5), `index-forms` (a3, a4, a6, g6), `admin-config` (b1-b7), `admin-bookings` (c2, c5, c8, g3), `admin-calendar` (c3, c4, c6, c7, c9), `admin-content`, `demo-core` (f1, f4, `site-core.js`), `csp-tool` (`tools/csp-hashes.mjs` on scratch copies). |
 | `tests/pages/coverage.mjs` | 1-84 | V8 function coverage of the page scripts, inline blocks included |
-| `tests/mutate.mjs` | 1-112 | Mutation runner for `tests/mutations.json` (160 entries, `{file, find, replace, run, why}`) |
+| `tests/mutate.mjs` | 1-112 | Mutation runner for `tests/mutations.json` (166 entries, `{file, find, replace, run, why}`) |
 | `tests/package.json` | 1-21 | `test:rules`, `test:csp`, `test:pages`, `coverage:pages`, `test:mutations`; dev dependencies only |
 | `tools/csp-hashes.mjs` | 1-77 | Rewrites or checks the CSP hash lists (line endings normalised); `processPage()` 37 exits 1 naming the page when the `<meta>`, its `script-src 'self'` list or the inline scripts cannot be found, or an inline `<script>` has attributes; `--root` 58 points it at a copy |
 | `tools/preview.ps1` | 1-66 | Local preview builder and server |

@@ -44,8 +44,8 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B13b | One-click links, step 2 (design: `docs/backlog-designs.md` B13): admin deep link `admin.html#booking=<id>` opens Calendar, highlights the card and focuses Confirm, toasts not-found or not-pending; page tests and mutations | re 1 | M | 3 | done |
 | B13c | One-click links, step 3: `index.html` sends `id` in the booking notify; `mailer.php` builds `{bookingLink}` from optional `SITE_CONFIG.siteUrl` (https, id `^[A-Za-z0-9]{20}$`, admin copy only); default `booking_admin` line; `run.sh` tests, README and site-config notes | re 1 | M | 3 | done |
 | B14a | Day-before reminder, step 1: design the timer shared with B30 (host cron calling an admin-only PHP endpoint with a key from the secrets folder; how a theme turns it on; what happens when it does not run) | re 2, su 6 | S | 3 | done 2026-12-04 |
-| B14b | Reminder, step 2 (design: `docs/backlog-designs.md` B14): `mailer.php` queues a `booking_reminder` in `hp_data_dir()/reminders.json` on `booking_confirmed` when `reminders` is on, drops it on decline, `cron` job (CLI or `X-Cron-Key` from `groveminder-secrets/cron.php`) sends tomorrow's after 09:00, `cron_status`; template, `cron.php.example`, `run.sh` and unit tests | re 2 | M | 3 | todo |
-| B14c | Reminder, step 3: admin switch and cron status line, `id`/`date` sent on confirm, "Reminder queued" note, template editor entry, README cron setup; page tests and mutations | re 2 | M | 3 | blocked: waits for B14b |
+| B14b | Reminder, step 2 (design: `docs/backlog-designs.md` B14): `mailer.php` queues a `booking_reminder` in `hp_data_dir()/reminders.json` on `booking_confirmed` when `reminders` is on, drops it on decline, `cron` job (CLI or `X-Cron-Key` from `groveminder-secrets/cron.php`) sends tomorrow's after 09:00, `cron_status`; template, `cron.php.example`, `run.sh` and unit tests | re 2 | M | 3 | done |
+| B14c | Reminder, step 3: admin switch and cron status line, `id`/`date` sent on confirm, "Reminder queued" note, template editor entry, README cron setup; page tests and mutations | re 2 | M | 3 | todo |
 | B15 | Admin tab bar at 360 px: five tabs scroll sideways. Recommend wrapping to two rows under 600 px (keeps one tap per tab, no `<select>`) | fi ui-11, su next | S | 2 | done 2026-12-04 |
 | B16 | CSV export of bookings, testimonials and settings from the admin panel (a backup and proof of ownership) | re 8, su next | S | 2 | todo |
 | B17 | Privacy notice template and a data-request how-to (access and erasure within one month); first check what App Check / reCAPTCHA sets before claiming no cookie banner is needed; footer link | re 7, su next | S | 2 | todo |
@@ -148,6 +148,9 @@ building" list stays out.
 - **B13c** (2026-12-04, `9cf9918` and `ba78108`, merge `ff826b7`). `index.html` posts the new booking `id`;
   `hp_site_config()` reads optional `siteUrl` (https, 300 chars, trailing `/`); `mailer.php` sets `{bookingLink}` in
   `$vars` (the `booking_admin` send uses them), blanked in `visitor_copy_vars()`. Saved templates need `{bookingLink}`.
+- **B14b** (2026-12-04, branch `backlog/B14b`). `mailer.php` queues `booking_reminder` on `booking_confirmed` (top-level `id`,
+  `reminders` on, date after today) in a per-site `reminders-<hash>.json` under `flock`, drops it on decline; `cron` (CLI, or
+  `X-Cron-Key`, 404 without a 32-char key, bucket `cron` 12/h) sends tomorrow's from 09:00, 3 tries, 50 a run; `cron_status`.
 
 - **B15** (2026-12-04, `0f9c5ee`, merge `267b43d`). Under 600 px the admin `.tab-nav` wraps (`flex-wrap`) instead of
   scrolling, and each `.tab-btn` grows to fill its row: at 320-360 px three tabs on top, two below, 46 px tall.
