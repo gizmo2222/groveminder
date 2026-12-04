@@ -39,8 +39,12 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B10 | Bump holly-poppins' product pin from `b8fb94f` (v1.2.0) to the latest release SHA and let its deploy run. Separate repo and a live deploy: needs Nick's yes. Recommend: do it once, after the release that follows this backlog | st | S | 3 | needs-decision |
 | B11 | Post-job review request: optional `googleReviewUrl` in `SITE_CONFIG`, a "job done" button on confirmed bookings, a new template and `FORMS` entry; sent to every client, no screening by sentiment | re 3, su 7 | M | 3 | todo |
 | B12 | Guided setup: `tools/setup.ps1` checklist (Firebase project, rules deploy, admin uid, secrets, theme repo) with `-WhatIf` and a test, plus a first-run panel in admin that flags missing settings | re 9, su 10 | M | 3 | todo |
-| B13 | One-click confirm or decline from the admin email: signed, single-use, expiring links that are safe to fetch twice (mail scanners), with their own security review (design first) | re 1, su 5 | L | 3 | todo |
-| B14 | Day-before reminder email for confirmed bookings with a "need to change?" reply line: a timer (host cron recommended) calling a new admin-only PHP endpoint, new template; scheduler shared with B30 (design first) | re 2, su 6 | L | 3 | todo |
+| B13a | One-click confirm or decline from the admin email, step 1: design and security review (token = HMAC over booking id, action and expiry with a key in the secrets folder; single use; the GET only shows a confirm page, so a mail scanner's fetch changes nothing) | re 1, su 5 | M | 3 | todo |
+| B13b | One-click links, step 2: the PHP endpoint and token check, with `run.sh` tests | re 1 | M | 3 | blocked: waits for B13a approval |
+| B13c | One-click links, step 3: links in the `booking_admin` mail and the status write, with page and mutation tests | re 1 | M | 3 | blocked: waits for B13b |
+| B14a | Day-before reminder, step 1: design the timer shared with B30 (host cron calling an admin-only PHP endpoint with a key from the secrets folder; how a theme turns it on; what happens when it does not run) | re 2, su 6 | S | 3 | todo |
+| B14b | Reminder, step 2: the endpoint that finds tomorrow's confirmed bookings, mails each once and records `remindedAt`, with PHP tests | re 2 | M | 3 | blocked: waits for B14a approval |
+| B14c | Reminder, step 3: the template (with a "need to change?" reply line), the admin switch and the README setup step | re 2 | M | 3 | blocked: waits for B14b |
 | B15 | Admin tab bar at 360 px: five tabs scroll sideways. Recommend wrapping to two rows under 600 px (keeps one tap per tab, no `<select>`) | fi ui-11, su next | S | 2 | todo |
 | B16 | CSV export of bookings, testimonials and settings from the admin panel (a backup and proof of ownership) | re 8, su next | S | 2 | todo |
 | B17 | Privacy notice template and a data-request how-to (access and erasure within one month); first check what App Check / reCAPTCHA sets before claiming no cookie banner is needed; footer link | re 7, su next | S | 2 | todo |
@@ -58,8 +62,13 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B29 | Per-service intake questions defined in admin and shown on the booking form; rules accept a bounded `answers` map (design first) | re 10 | M | 2 | todo |
 | B30 | Scheduled iCal import so busy dates block themselves, reusing the `ical-proxy.php` checks server side; same timer as B14 (design first) | re 13 | M | 2 | todo |
 | B31 | Recurring request (weekly / fortnightly / monthly) on the booking form, shown on the admin card and sent as an `RRULE` in the calendar push (design first) | re 11 | M | 2 | todo |
-| B32 | Part-of-day availability (morning / afternoon / all day) per date, instead of whole days only (data model change; design first) | re 12 | L | 2 | todo |
-| B33 | Quote reply to a rate request: the operator answers with a price and the visitor accepts it as a booking (design first) | re 14 | L | 2 | todo |
+| B32a | Part-of-day availability (morning / afternoon / all day), step 1: design the `availableDates` shape so an old list of plain dates still reads as "all day" (holly-poppins keeps working) | re 12 | S | 2 | todo |
+| B32b | Part-of-day, step 2: the admin calendar sets a part per date | re 12 | M | 2 | blocked: waits for B32a approval |
+| B32c | Part-of-day, step 3: public calendar and booking form choose a part; rules and booking fields | re 12 | M | 2 | blocked: waits for B32b |
+| B32d | Part-of-day, step 4: the calendar push uses the part for event times | re 12 | S | 2 | blocked: waits for B32c |
+| B33a | Quote reply to a rate request, step 1: design the quote record, who may write it, and the visitor's accept step (likely a signed link sharing B13's token code) | re 14 | S | 2 | todo |
+| B33b | Quote reply, step 2: admin answers a rate request with a price | re 14 | M | 2 | blocked: waits for B33a approval |
+| B33c | Quote reply, step 3: the quote email and the accept page that creates a booking, with tests and mutation entries | re 14 | M | 2 | blocked: waits for B33b and B13b |
 | B34 | Delete the unused `known()` in `tests/php/calendar_unit.php:200` | st | S | 1 | todo |
 | B35 | `resetLoginBtn()` helper in the admin login handler; retarget mutation entry b2 | fi admin-12, st | S | 1 | todo |
 | B36 | Drop the always-true `$lock` flag in `hp_data_dir()`; retarget its mutation entry | fi php-11, st | S | 1 | todo |
@@ -72,35 +81,18 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B43 | Remove the `DEFAULTS` scalar keys in `index.html` that `loadConfig()` always overwrites (kept today as shape documentation; replace with a comment) | fi index-11, st | S | 1 | todo |
 | B44 | Share the duplicated page helpers (`esc`/`escHtml`, `localIso`, `DEFAULTS`, `publicService` in the demo seed) through `site-core.js`; CSP review | fi shared-1..4, st | M | 1 | todo |
 | B45 | PHP dedupe: URL checked twice in `ical-proxy.php`, contact lines built three times in `mailer.php`, JSON and curl setup repeated; leave php-7 (the `cal-push.php` IP helpers) unless the SSRF path is re-reviewed | fi php-6, php-8..10, st | M | 1 | todo |
-| B46 | SMS reminders through the operator's own Twilio (or similar) account, off by default; needs B14 first (design first) | re 17 | L | 1 | todo |
+| B46a | SMS reminders through the operator's own Twilio (or similar) account, off by default, step 1: design the provider settings in the secrets file and the opt-in on the booking form | re 17 | S | 1 | todo |
+| B46b | SMS, step 2: send path in PHP behind B14's timer, with tests | re 17 | M | 1 | blocked: waits for B46a approval and B14b |
+| B46c | SMS, step 3: admin setting and README; off by default | re 17 | S | 1 | blocked: waits for B46b |
 
 Not carried over, as decided in the findings: shared-5 (`document.title` in `site-core.js`, theme repos
 may rely on it), shared-6 (`applyTheme()` `overrides`, public API for themes), shared-10/11 (rules
 repetition, security-sensitive for no gain), php-7 on its own (see B45). Research section 5's "not worth
 building" list stays out.
 
-## Splitting the L rows
+## Decisions
 
-**B13, one-click confirm or decline.** (1) Design and security review in the style of
-`docs/security-review-2026-11-06.md`: token format (HMAC over booking id, action and expiry with a
-server-side key in the secrets folder), single use, expiry, and a GET that only shows a confirm page so
-a mail scanner's fetch changes nothing. (2) The endpoint and token check in PHP, with tests in
-`run.sh`. (3) Links in the `booking_admin` mail and the status write, with page and mutation tests.
-
-**B14, day-before reminder.** (1) Design the timer shared with B30: a host cron job calling an
-admin-only PHP endpoint with a key from the secrets folder, how a theme turns it on, and what happens
-when it does not run. (2) The endpoint that finds tomorrow's confirmed bookings, sends each once and
-records `remindedAt`, with PHP tests. (3) The template, the admin setting to switch it on, and the README
-setup step.
-
-**B32, part-of-day availability.** (1) Design the `availableDates` shape so an old list of plain dates
-still reads as "all day" (holly-poppins keeps working). (2) Admin calendar: set a part per date. (3)
-Public calendar and booking form: choose a part; rules and booking fields. (4) Calendar push uses the
-part for event times.
-
-**B33, quote reply.** (1) Design the quote record, who may write it, and the visitor's accept step
-(likely a signed link, sharing B13's token code). (2) Admin: answer a rate request with a price. (3)
-The quote email and the accept page that creates a booking. (4) Tests and mutation entries.
-
-**B46, SMS reminders.** (1) Design the provider settings in the secrets file and the opt-in on the
-booking form. (2) Send path in PHP behind B14's timer. (3) Admin setting and README; off by default.
+- 2026-12-04, Nick: strike nothing, keep the order, split the L rows now. B13, B14, B32, B33 and B46
+  were split into the step rows above. Each design step (`a`) is `todo`; when its design is written the
+  session marks it `needs-decision`. The later steps stay `blocked` until Nick approves that design,
+  then the orchestrator sets them to `todo`.
