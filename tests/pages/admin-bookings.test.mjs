@@ -690,3 +690,101 @@ test('B13b: a hashchange while the panel is open is handled', async () => {
     assert.equal(page.$$('.bk-flash').length, 1);
     page.close();
 });
+
+// B18: "Retry adding to calendar" on a confirmed card whose push failed.
+const retryBtn = page => page.$('#bookings-confirmed .bk-calretry');
+const pushReply = answer => mk({ reply: url => url.includes('cal-push') ? answer() : undefined });
+
+test('B18: the retry button shows only for calPushed false with a push method set', async () => {
+    const seed = {
+        f: B('f', { status: 'confirmed', calPushed: false }),
+        t: B('t', { status: 'confirmed', calPushed: true }),
+        u: B('u', { status: 'confirmed' }),
+        d: B('d', { status: 'declined', calPushed: false }),
+    };
+    const { page } = await open(withEmailCal(seed));
+    await page.window.loadBookings();
+    const ids = page.$$('.bk-calretry').map(b => b.closest('.booking-card').dataset.id);
+    assert.deepEqual(ids, ['f']);
+    assert.equal(retryBtn(page).textContent, 'Retry adding to calendar');
+    page.close();
+    // With no push method there is nothing to retry
+    const off = await open({ seed: { bookings: { f: B('f', { status: 'confirmed', calPushed: false }) } } });
+    await off.page.window.loadBookings();
+    assert.equal(off.page.$$('.bk-calretry').length, 0);
+    off.page.close();
+});
+
+test('B18: a successful retry records calPushed true and removes the button', async () => {
+    const state = pushReply(() => ({ ok: true }));
+    const { page } = await open(withEmailCal({ f: B('f', { status: 'confirmed', calPushed: false }) }), state);
+    await page.window.loadBookings();
+    click(page, retryBtn(page));
+    await page.settle(20);
+    assert.equal(cal(state).length, 1);
+    assert.equal(cal(state)[0].body.booking.name, 'Ann');
+    assert.equal(mail(state).length, 0, 'a retry sends no mail');
+    assert.strictEqual(col(page, 'f').calPushed, true);
+    assert.equal(retryBtn(page), null);
+    assert.match(toastText(page), /Added to calendar/);
+    await page.window.loadBookings();
+    assert.equal(retryBtn(page), null, 'gone after a reload too');
+    page.close();
+});
+
+test('B18: a failed retry keeps the button, enabled, and calPushed false', async () => {
+    const state = pushReply(() => ({ ok: false, error: 'bad password' }));
+    const { page } = await open(withEmailCal({ f: B('f', { status: 'confirmed', calPushed: false }) }), state);
+    await page.window.loadBookings();
+    click(page, retryBtn(page));
+    await page.settle(20);
+    assert.equal(cal(state).length, 1);
+    assert.ok(retryBtn(page));
+    assert.equal(retryBtn(page).disabled, false);
+    assert.strictEqual(col(page, 'f').calPushed, false);
+    assert.match(toastText(page), /Couldn't add to calendar/);
+    page.close();
+});
+
+test('B18: a retry the server skips removes the button and records nothing', async () => {
+    const { page, state } = await open(withEmailCal({ f: B('f', { status: 'confirmed', calPushed: false }) }));
+    await page.window.loadBookings();
+    click(page, retryBtn(page));
+    await page.settle(20);
+    assert.equal(cal(state).length, 1, 'demo answers skipped:true');
+    assert.equal(retryBtn(page), null);
+    assert.strictEqual(col(page, 'f').calPushed, false);
+    page.close();
+});
+
+test('B18: a failed push on Confirm puts the button on the confirmed card straight away', async () => {
+    let ok = false;
+    const state = pushReply(() => (ok ? { ok: true } : { ok: false, error: 'down' }));
+    const { page } = await open(withEmailCal({ p1: B('p1') }), state);
+    await page.window.loadBookings();
+    click(page, '#bookings-pending .bk-confirm');
+    await page.settle(20);
+    assert.strictEqual(col(page, 'p1').calPushed, false);
+    assert.ok(retryBtn(page), 'shown without another reload');
+    assert.equal(page.$$('#bookings-confirmed .bk-calretry').length, 1);
+    ok = true;
+    click(page, retryBtn(page));
+    await page.settle(20);
+    assert.strictEqual(col(page, 'p1').calPushed, true);
+    assert.equal(retryBtn(page), null);
+    page.close();
+});
+
+test('B18: if saving the flag fails, this visit still remembers the push result', async () => {
+    const state = pushReply(() => ({ ok: true }));
+    const { page } = await open(withEmailCal({ f: B('f', { status: 'confirmed', calPushed: false }) }), state);
+    await page.window.loadBookings();
+    failUpdates(page);
+    click(page, retryBtn(page));
+    await page.settle(20);
+    assert.equal(retryBtn(page), null);
+    assert.strictEqual(col(page, 'f').calPushed, false, 'the write failed');
+    await page.window.loadBookings();
+    assert.equal(retryBtn(page), null, 'not offered again this visit');
+    page.close();
+});

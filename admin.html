@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-ousd7iTQmibQ0Kh1xUkLJpZgxdM7vb5KT1v+ErAwUWI=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-AtCGCXcEu/tV4xxXpHGzhkM/x1XVcBUCAXpTomvqplI=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2084,9 +2084,11 @@ function renderBookingList(container, bookings, listType) {
                 ${listType === 'confirmed' && b.reviewRequestedAt ? REVIEW_BADGE : ''}
                 ${listType === 'confirmed' && !b.reviewRequestedAt && b.email && reviewLinkSet() ? `<button class="btn-sm bk-review">Job done — ask for a review</button>` : ''}
                 ${listType === 'confirmed' && (b.reminderQueued || remindersQueued.has(b.id)) ? REMINDER_BADGE : ''}
+                ${listType === 'confirmed' && calPushFailed(b) ? CAL_RETRY_BTN : ''}
             </div>`;
         card.querySelector('.bk-confirm')?.addEventListener('click', () => confirmBooking(b, card));
         card.querySelector('.bk-review')?.addEventListener('click', () => requestReview(b, card));
+        card.querySelector('.bk-calretry')?.addEventListener('click', () => retryCalPush(b, card));
         card.querySelector('.bk-decline')?.addEventListener('click', () => declineBooking(b, card));
         container.appendChild(card);
     });
@@ -2130,7 +2132,9 @@ async function confirmBooking(booking, card) {
     if (!await setBookingStatus(booking, card, 'confirmed', '✓ Booking confirmed.', "Couldn't confirm this booking — try again.")) return;
     const pushed = await calPush(booking);   // true, false, or null when nothing was attempted
     if (pushed !== null) {
+        calPushResult.set(booking.id, pushed);
         try { await db.collection('bookings').doc(booking.id).update({ calPushed: pushed }); } catch { /* the status is already saved */ }
+        if (!pushed) addCalRetry(booking);
     }
     if (!booking.email) return;
     // The id lets mailer.php queue the day-before reminder (Settings → Reminders)
@@ -2158,6 +2162,36 @@ async function noteReminderQueued(booking) {
     if (card && !card.querySelector('.booking-badge.reminder')) {
         card.querySelector('.booking-actions').insertAdjacentHTML('beforeend', REMINDER_BADGE);
     }
+}
+
+// B18: "Retry adding to calendar" on a confirmed card whose push failed (calPushed: false).
+// The map keeps this visit's result even if the flag fails to save, or the list reload
+// started by the confirm lands after the push.
+const CAL_RETRY_BTN = '<button class="btn-sm bk-calretry" title="Adding this booking to your calendar failed">Retry adding to calendar</button>';
+const calPushResult = new Map();
+
+function calPushFailed(b) {
+    const pushed = calPushResult.has(b.id) ? calPushResult.get(b.id) : b.calPushed;
+    return pushed === false && calConfig.method !== 'none';
+}
+
+function addCalRetry(booking) {
+    const card = [...document.querySelectorAll('#bookings-confirmed .booking-card')].find(c => c.dataset.id === booking.id);
+    if (!card || card.querySelector('.bk-calretry') || !calPushFailed(booking)) return;
+    card.querySelector('.booking-actions').insertAdjacentHTML('beforeend', CAL_RETRY_BTN);
+    card.querySelector('.bk-calretry').addEventListener('click', () => retryCalPush(booking, card));
+}
+
+async function retryCalPush(booking, card) {
+    const btn = card.querySelector('.bk-calretry');
+    if (!btn) return;
+    btn.disabled = true;
+    const pushed = await calPush(booking);   // calPush shows the success or failure toast
+    if (pushed === false) { btn.disabled = false; return; }
+    btn.remove();
+    if (pushed === null) return;             // nothing to push any more (method off, or skipped)
+    calPushResult.set(booking.id, true);
+    try { await db.collection('bookings').doc(booking.id).update({ calPushed: true }); } catch { /* it is in the calendar now */ }
 }
 
 // Post-job review request: every client with an email gets the same button once the job
