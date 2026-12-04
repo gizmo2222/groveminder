@@ -33,6 +33,12 @@ To run the demo locally (needs Python; it serves a temporary copy on `http://loc
 
 ## Setting up a new site
 
+Once you have a theme folder, `tools\setup.ps1` checks it against steps 1-8 below and prints `[ok]`, `[todo]` (with the step to follow), `[skip]` or `[manual]` for each. It changes nothing; add `-DeployRules` to also publish `firestore.rules` with the Firebase CLI (step 3), and `-WhatIf` to see that without running it.
+
+```powershell
+.\tools\setup.ps1 -Theme ..\my-site
+```
+
 ### 1. Create a Firebase project
 
 1. Go to [console.firebase.google.com](https://console.firebase.google.com) and create a project

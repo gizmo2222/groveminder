@@ -1041,5 +1041,26 @@
   "replace": "",
   "run": "pages/admin-content.test.mjs",
   "why": "B6: the payment link field is not saved"
+ },
+ {
+  "file": "admin.html",
+  "find": "if (!String(SITE_CONFIG.mailDomain || '').trim()) out.push(",
+  "replace": "if (false) out.push(",
+  "run": "pages/admin-config.test.mjs",
+  "why": "B12: checklist ignores an empty mailDomain"
+ },
+ {
+  "file": "admin.html",
+  "find": "        showToast('✓ Saved — changes are live immediately.', 'success');\n        renderSetupCard();\n",
+  "replace": "        showToast('✓ Saved — changes are live immediately.', 'success');\n",
+  "run": "pages/admin-config.test.mjs",
+  "why": "B12: checklist not rechecked after save"
+ },
+ {
+  "file": "admin.html",
+  "find": "try { localStorage.setItem(SETUP_HIDDEN_KEY, '1'); } catch {}",
+  "replace": "",
+  "run": "pages/admin-config.test.mjs",
+  "why": "B12: Hide is not remembered across reloads"
  }
 ]
