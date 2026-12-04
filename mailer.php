@@ -105,6 +105,14 @@ if ($deposit !== '') {
 $vars['policy']  = $policy  !== '' ? "\n\n" . $policy  : '';
 $vars['deposit'] = $deposit !== '' ? "\n\n" . $deposit : '';
 
+// The deep link in the operator's booking mail: siteUrl from site-config.js (never the request's
+// Host) plus the booking's Firestore id. Only the admin's own copy gets it: visitor_copy_vars()
+// sets it to '' and every other copy builds from that. No valid id or no siteUrl: no line.
+$bookingId = is_string($in['id'] ?? null) ? $in['id'] : '';
+$siteUrl   = hp_site_config()['siteUrl'];
+$vars['bookingLink'] = ($form === 'booking' && $siteUrl !== '' && preg_match('/^[A-Za-z0-9]{20}$/D', $bookingId))
+    ? "\n\nReview it: " . $siteUrl . 'admin.html#booking=' . $bookingId : '';
+
 // What a visitor copy may say. Anyone can enter any address as "their" email, so
 // nothing the visitor typed goes into the message, except a service name that is
 // one of the saved services and a date that is a real YYYY-MM-DD date.
@@ -114,6 +122,7 @@ function visitor_copy_vars($vars, $settings) {
     $out['replyWindow'] = $vars['replyWindow'];
     $out['policy']      = $vars['policy'];
     $out['deposit']     = $vars['deposit'];
+    $out['bookingLink'] = '';   // the operator's copy only, whatever a saved template says
     $names = [];
     foreach (is_array($settings['services'] ?? null) ? $settings['services'] : [] as $s) {
         if (is_array($s) && is_string($s['name'] ?? null) && $s['name'] !== '') $names[] = $s['name'];

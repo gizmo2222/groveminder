@@ -631,6 +631,48 @@ check 'ical-proxy: an explicit port is accepted' 'HTTP200' "$(post -d '{"url":"h
 check 'ical-proxy: an IPv6 literal is accepted' 'HTTP200' "$(post -g -d '{"url":"https://[2606:4700:4700::1111]/a.ics"}' "$I/ical-proxy.php?mode=ok")"
 kill $PHPI 2>/dev/null
 
+# B13c: {bookingLink} in the operator's booking mail only
+cat > "$WORK/admin/settings.json" <<'EOF'
+{"email":"admin@example.test","emailTemplates":{"booking_visitor":{"subject":"Got it","body":"Thanks. link=[{bookingLink}]"}}}
+EOF
+GOODID=Ab12Cd34Ef56Gh78Ij90
+fresh
+sed -i 's#siteUrl: ""#siteUrl: "https://example.test/sub"#' "$WORK/admin/site-config.js"
+curl -s -X POST -H 'Content-Type: application/json' -d "{\"form\":\"booking\",\"website\":\"\",\"elapsed\":5000,\"id\":\"$GOODID\",\"vars\":{\"name\":\"Ada\",\"email\":\"bl@example.test\"}}" $A/mailer.php >/dev/null; sleep 1
+adm=$(mail_to admin@example.test); vis=$(mail_to bl@example.test)
+check 'B13c: a good id and siteUrl put the review link in the admin mail' "Review it: https://example.test/sub/admin.html#booking=$GOODID" "$adm"
+check '  …(a siteUrl without a trailing slash gets one)' '/sub/admin.html#' "$adm"
+check '  …the visitor copy was sent' 'link=[' "$vis"
+refute '  …but has no link, even from a saved template with {bookingLink}' 'admin.html' "$vis"
+refute '  …nor "Review it"' 'Review it' "$vis"
+for bad in Ab12Cd34Ef56Gh78Ij9 Ab12Cd34Ef56Gh78Ij901 'Ab12Cd34Ef56Gh78Ij9-' 'Ab12Cd34Ef56Gh78Ij9%0A'; do
+  fresh
+  curl -s -X POST -H 'Content-Type: application/json' -d "{\"form\":\"booking\",\"website\":\"\",\"elapsed\":5000,\"id\":\"$bad\",\"vars\":{\"name\":\"Ada\",\"email\":\"bl@example.test\"}}" $A/mailer.php >/dev/null; sleep 1
+  refute "B13c: a bad id ($bad) gives no link" 'admin.html' "$(mail_to admin@example.test)"
+done
+fresh
+curl -s -X POST -H 'Content-Type: application/json' -d '{"form":"booking","website":"","elapsed":5000,"id":["Ab12Cd34Ef56Gh78Ij90"],"vars":{"name":"Ada","email":"bl@example.test"}}' $A/mailer.php >/dev/null; sleep 1
+refute 'B13c: a non-string id gives no link' 'admin.html' "$(mail_to admin@example.test)"
+fresh
+curl -s -X POST -H 'Content-Type: application/json' -d '{"form":"booking","website":"","elapsed":5000,"vars":{"name":"Ada","email":"bl@example.test"}}' $A/mailer.php >/dev/null; sleep 1
+adm=$(mail_to admin@example.test)
+check 'B13c: no id (an old page) still sends the admin mail' 'New booking request' "$adm"
+refute '  …with no link line' 'Review it' "$adm"
+fresh
+curl -s -X POST -H 'Content-Type: application/json' -d "{\"form\":\"question\",\"website\":\"\",\"elapsed\":5000,\"id\":\"$GOODID\",\"vars\":{\"name\":\"Ada\",\"email\":\"bl@example.test\",\"question\":\"hi\"}}" $A/mailer.php >/dev/null; sleep 1
+refute 'B13c: the id means nothing for other forms' 'admin.html' "$(cat "$MAIL")"
+for u in 'http://example.test/' 'https://exa mple.test/' 'ftp://example.test/'; do
+  sed -i "s#siteUrl: \"[^\"]*\"#siteUrl: \"$u\"#" "$WORK/admin/site-config.js"
+  fresh
+  curl -s -X POST -H 'Content-Type: application/json' -d "{\"form\":\"booking\",\"website\":\"\",\"elapsed\":5000,\"id\":\"$GOODID\",\"vars\":{\"name\":\"Ada\",\"email\":\"bl@example.test\"}}" $A/mailer.php >/dev/null; sleep 1
+  refute "B13c: siteUrl '$u' gives no link" 'admin.html' "$(mail_to admin@example.test)"
+done
+sed -i 's#siteUrl: "[^"]*"#siteUrl: ""#' "$WORK/admin/site-config.js"
+fresh
+curl -s -X POST -H 'Content-Type: application/json' -H 'Host: evil.example' -d "{\"form\":\"booking\",\"website\":\"\",\"elapsed\":5000,\"id\":\"$GOODID\",\"vars\":{\"name\":\"Ada\",\"email\":\"bl@example.test\"}}" $A/mailer.php >/dev/null; sleep 1
+refute 'B13c: no siteUrl gives no link (the Host header is never used)' 'admin.html' "$(cat "$MAIL")"
+check 'B13c: index.html sends the new booking id to the mailer' "notify('booking', { name, email, phone, service, date, time, notes }, bookingId)" "$(cat "$ROOT/index.html")"
+
 # Rate limit: 5 per hour per IP
 fresh
 for i in 1 2 3 4 5; do mp $U question '{"name":"x","email":"ada'$i'@example.test"}' >/dev/null; done

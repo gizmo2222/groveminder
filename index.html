@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ftMlH+S0EH3hGnN2P8A4fBt0uiO5eZtUgWnw9I5Xblg=' 'sha256-4QEmqiiWiR2Ffh3W2tUbiRb+acRbvM/u7j+R1vn7Blg=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ftMlH+S0EH3hGnN2P8A4fBt0uiO5eZtUgWnw9I5Xblg=' 'sha256-oJzzqHUZNRkJ42nWs7d5bnCLSl/gdFfz1+roribznIc=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1362,14 +1362,14 @@ function applyStructuredData(services) {
 // ── Email ──────────────────────────────────────────────────────────
 // The server picks the recipients and builds the messages from the saved
 // templates; the page only says which form was sent and what was typed.
-function notify(form, vars) {
+function notify(form, vars, id) {
     // The server repeats the spam checks: it ignores a request that fills the hidden
     // "website" field or arrives within 3 seconds (elapsed, in ms since the page loaded).
     const trap = document.querySelector('input[name="website"][data-notify="' + form + '"]');
     return fetch('mailer.php', {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ form, vars, website: trap ? trap.value : '', elapsed: Math.round(performance.now()) }),
+        body:    JSON.stringify({ form, vars, id: id || undefined, website: trap ? trap.value : '', elapsed: Math.round(performance.now()) }),
     }).then(async res => {
         let data = null;
         try { data = await res.json(); } catch { /* not JSON */ }
@@ -1527,10 +1527,11 @@ document.getElementById('bookingForm').addEventListener('submit', async e => {
     btn.disabled = true;
     btn.textContent = 'Sending…';
     clearSendError(form);
-    let saved = false;
+    let saved = false, bookingId = '';
     try {
-        await db.collection('bookings').add({ name, email, phone, service, date, time, notes, status: 'pending', createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+        const ref = await db.collection('bookings').add({ name, email, phone, service, date, time, notes, status: 'pending', createdAt: firebase.firestore.FieldValue.serverTimestamp() });
         saved = true;
+        bookingId = ref.id;
         form.reset();
         renderCalendar();
     } catch { /* reported below */ }
@@ -1538,7 +1539,7 @@ document.getElementById('bookingForm').addEventListener('submit', async e => {
     btn.textContent = label;
     if (!saved) { showSendError(form, 'bookSuccess'); return; }
     document.getElementById('bookSuccess').style.display = 'block';
-    notify('booking', { name, email, phone, service, date, time, notes }).catch(() => {});
+    notify('booking', { name, email, phone, service, date, time, notes }, bookingId).catch(() => {});
 });
 document.getElementById('qaForm').addEventListener('submit', async e => {
     e.preventDefault();

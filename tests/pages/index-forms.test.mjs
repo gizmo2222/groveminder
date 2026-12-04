@@ -505,6 +505,8 @@ test('booking: valid submit saves a pending booking, thanks the visitor, resets 
     assert.equal(calls[0].body.form, 'booking');
     assert.equal(calls[0].body.vars.date, '2026-03-20');
     assert.equal(calls[0].body.vars.name, 'Jane Smith');
+    assert.equal(calls[0].body.id, Object.keys(demoData(page, 'bookings'))[0]);
+    assert.ok(calls[0].body.id);
     assert.equal(calls[0].body.website, '');
     assert.equal(typeof calls[0].body.elapsed, 'number');
     page.close();

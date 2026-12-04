@@ -16,7 +16,15 @@ function hp_site_config() {
     $get = function ($key) use ($js) {
         return preg_match('/\b' . $key . ':\s*(["\'])((?:\\\\.|(?!\1).)*)\1/', $js, $m) ? stripslashes($m[2]) : '';
     };
+    // siteUrl: the public address, for links in the operator's mail. One https:// address,
+    // no spaces, control characters, quotes or angle brackets, at most 300 characters,
+    // and a trailing slash. Anything else is '' (no link). Never taken from the request.
+    $siteUrl = $get('siteUrl');
+    if (strlen($siteUrl) > 300 || !preg_match('~^https://[^\s\x00-\x1f\x7f"\'<>\\\\]+$~', $siteUrl)
+        || !filter_var($siteUrl, FILTER_VALIDATE_URL)) $siteUrl = '';
+    elseif (substr($siteUrl, -1) !== '/') $siteUrl .= '/';
     return $cfg = [
+        'siteUrl'   => $siteUrl,
         'projectId' => $get('projectId'),
         'siteName'  => $get('siteName'),
         'mailDomain' => $get('mailDomain'),

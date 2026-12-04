@@ -55,6 +55,11 @@ const SITE_CONFIG = {
     // "Job done — ask for a review" button that emails it to the client. Empty = no button.
     googleReviewUrl: "",
 
+    // Optional: the site's public address, e.g. "https://example.com/" (https only; a
+    // trailing slash is added if missing). When set, the new-booking email to you ends
+    // with a "Review it:" link that opens that booking in the admin panel. Empty = no link.
+    siteUrl: "",
+
     // ── Theme ─────────────────────────────────────────────────────────────────
     // Pick one of the named presets (THEMES in site-core.js), or override individual
     // colors with the `colors` block. The admin panel can switch themes at

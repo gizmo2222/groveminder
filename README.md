@@ -133,6 +133,10 @@ const SITE_CONFIG = {
     // adds a "Job done — ask for a review" button to confirmed bookings. Empty = no button.
     googleReviewUrl: "",
 
+    // Optional: the site's public address, e.g. "https://example.com/" (https only).
+    // Set, the new-booking email to you gets a "Review it:" link into the admin panel.
+    siteUrl: "",
+
     defaultServices: [ /* edit or replace */ ],
     defaultTestimonials: [],   // real ones are approved in the admin panel
     defaultFaq: [ /* edit or replace */ ],
@@ -276,6 +280,7 @@ The server only sends the link from `site-config.js`, and only an `https://` add
 - **Settings** — email, Venmo, Cash App, Zelle, iCal sync URL, email templates, auto-add to calendar
 - **Calendar** — click-to-toggle availability, import from Google/Apple/Outlook, and booking requests (with an optional "ask for a review" email once a job is done)
 - **Services** — toggle on/off, edit icon, name, description, and an optional payment link (an `https://` Stripe, Square or PayPal link) that the "Booking confirmed" email adds as a "Pay online:" line for that service. The link is saved in the public `config/settings`, so use a link you are happy for anyone to see. A saved "Booking confirmed" template needs `{payLink}` added to its body by hand; the default template has it.
+- **Booking link in the new-booking email** — set `siteUrl` in `site-config.js` (for example `"https://example.com/"`, `https://` only, never read from the request) and the "New booking request" email to you ends with "Review it: <siteUrl>admin.html#booking=<id>". The server adds the line only when `siteUrl` is valid and the page sent a real booking id; it is never put in the visitor's copy. A saved "New booking request" template needs `{bookingLink}` added to its body by hand; the default template has it.
 - **Rates** — private reference rates (shown publicly only if you choose)
 - **Testimonials** — approve or dismiss submitted ones, edit or remove approved ones
 - **FAQ** — add, edit, delete questions and answers
