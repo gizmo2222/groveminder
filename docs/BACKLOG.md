@@ -47,9 +47,9 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B14b | Reminder, step 2 (design: `docs/backlog-designs.md` B14): `mailer.php` queues a `booking_reminder` in `hp_data_dir()/reminders.json` on `booking_confirmed` when `reminders` is on, drops it on decline, `cron` job (CLI or `X-Cron-Key` from `groveminder-secrets/cron.php`) sends tomorrow's after 09:00, `cron_status`; template, `cron.php.example`, `run.sh` and unit tests | re 2 | M | 3 | done 2026-12-04 |
 | B14c | Reminder, step 3: admin switch and cron status line, `id`/`date` sent on confirm, "Reminder queued" note, template editor entry, README cron setup; page tests and mutations | re 2 | M | 3 | done 2026-12-04 |
 | B15 | Admin tab bar at 360 px: five tabs scroll sideways. Recommend wrapping to two rows under 600 px (keeps one tap per tab, no `<select>`) | fi ui-11, su next | S | 2 | done 2026-12-04 |
-| B16 | CSV export of bookings, testimonials and settings from the admin panel (a backup and proof of ownership) | re 8, su next | S | 2 | todo |
-| B17 | Privacy notice template and a data-request how-to (access and erasure within one month); first check what App Check / reCAPTCHA sets before claiming no cookie banner is needed; footer link | re 7, su next | S | 2 | todo |
-| B18 | Retry button for a failed calendar push on a confirmed booking, driven by the stored `calPushed: false` | fi c5 | S | 2 | todo |
+| B16 | CSV export of bookings, testimonials and settings from the admin panel (a backup and proof of ownership) | re 8, su next | S | 2 | done |
+| B17 | Privacy notice template and a data-request how-to (access and erasure within one month); first check what App Check / reCAPTCHA sets before claiming no cookie banner is needed; footer link | re 7, su next | S | 2 | done |
+| B18 | Retry button for a failed calendar push on a confirmed booking, driven by the stored `calPushed: false` | fi c5 | S | 2 | done |
 | B19 | Optional `timezone` in `SITE_CONFIG` used by the calendar push instead of the browser's zone (fallback stays) | fi e1 | S | 2 | todo |
 | B20 | Email calendar push: take the recipient from the saved settings or the secrets file, not from what the admin page posts (last browser-chosen recipient) | fi phase 4 residual, st | S | 2 | todo |
 | B21 | `.ics` output: fold lines at 75 octets (RFC 5545 SHOULD) in `makeIcal()`; add a unit check | fi phase 2 hunters' note | S | 2 | todo |
@@ -160,6 +160,19 @@ building" list stays out.
   scrolling, and each `.tab-btn` grows to fill its row: at 320-360 px three tabs on top, two below, 46 px tall.
   A page test reads the media query; one mutation entry (161 now).
 
-Next: B16 (CSV export, S), then B17 and B18. B46a (SMS design) is the next design row; B46b follows it. Suites on
-`master`: pages 333, PHP 345 (plus 223 calendar and 58 reminder unit checks), rules 61, setup 9, CSP ok;
-`tests/mutations.json` has 171 entries.
+- **B16** (2026-12-04, `4f646bd`, merge `12d3396`). Settings → Backup: three CSV downloads (bookings, testimonials,
+  settings) from `exportCsv()`; BOM, CRLF, every cell quoted, cells starting `= + - @` tab or CR defused (`csvCell()`);
+  all bookings, not the 100 the list shows; `private/calendar` never exported. `admin-export.test.mjs`, 6 mutations.
+- **B17** (2026-12-04, `3fd40b3`, merge `caac70d`). `theme-template/privacy.html` (no scripts, `default-src 'none'`,
+  `[bracketed]` placeholders, covers reCAPTCHA's `_GRECAPTCHA` and Firebase's IndexedDB) and README → Privacy; optional
+  `SITE_CONFIG.privacyUrl` (https or a bare page name) shows a footer link, text `copy.privacyLink`. Demo shows none.
+- **B18** (2026-12-04, `bda3ac4`, merge `81c9985`). A confirmed card with `calPushed: false` (and a push method set) shows
+  "Retry adding to calendar" (`retryCalPush()`); success saves `calPushed: true`, skipped removes the button, failure keeps
+  it. A failed push on Confirm shows it at once; `calPushResult` remembers this visit's result if the flag fails to save.
+  Also: the g3 mutation's find was made unique again (B16 added a second testimonials query). Still broken from B14b:
+  mutation `rules-1` (mailer.php) searches `admin_copy_vars($vars, $settings, $time), $adminEmail`, which no longer
+  exists (now `$copy = admin_copy_vars(...)` at 363); fix it with the next mailer row (B20).
+
+Next: B19 (calendar push `timezone`, S), then B20 and the rows after it. B46a (SMS design) is the next design row;
+B46b follows it. Suites on `master`: pages 352, PHP 345 (plus 223 calendar and 58 reminder unit checks), rules 61,
+setup 9, CSP ok; `tests/mutations.json` has 193 entries (`rules-1` broken, see B18).
