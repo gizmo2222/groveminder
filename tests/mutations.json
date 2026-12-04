@@ -1118,5 +1118,40 @@
   "replace": "$out['bookingLink'] = $vars['bookingLink'];",
   "run": "php",
   "why": "B13c: booking link leaks into visitor copies"
+ },
+ {
+  "file": "mailer.php",
+  "find": "if ($msg) $queued = gm_queue_reminder(",
+  "replace": "if (false) $queued = gm_queue_reminder(",
+  "run": "php",
+  "why": "B14b: confirm never queues the reminder"
+ },
+ {
+  "file": "mailer.php",
+  "find": "$now->format('H:i') >= '09:00'",
+  "replace": "$now->format('H:i') >= '08:00'",
+  "run": "php",
+  "why": "B14b: reminders go out before 09:00"
+ },
+ {
+  "file": "mailer.php",
+  "find": "!hash_equals($key, $given)",
+  "replace": "!is_string($key)",
+  "run": "php",
+  "why": "B14b: any X-Cron-Key runs the timer"
+ },
+ {
+  "file": "mailer.php",
+  "find": "$e['date'] < $today",
+  "replace": "$e['date'] < '0000-00-00'",
+  "run": "php",
+  "why": "B14b: past reminders are never purged"
+ },
+ {
+  "file": "mailer.php",
+  "find": "if (!empty($e['sentAt'])) continue;",
+  "replace": "",
+  "run": "php",
+  "why": "B14b: a sent reminder is sent again"
  }
 ]

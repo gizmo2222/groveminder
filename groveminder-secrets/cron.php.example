@@ -1,0 +1,17 @@
+<?php
+// GroveMinder timer key, for hosts whose cron can only call a URL (B14 reminders).
+//
+// Put a copy named cron.php in the groveminder-secrets folder NEXT TO your site's web
+// folder, beside calendar.php: if the site is in /home/you/public_html, the file is
+// /home/you/groveminder-secrets/cron.php. Create it by SFTP. tools/deploy.sh never uploads it.
+//
+// Not needed when the host's cron runs a command: php /home/you/public_html/mailer.php cron
+//
+// The URL form: POST to https://your-site/mailer.php with the body {"form":"cron"} and the
+// header X-Cron-Key set to this key. Never put the key in the URL. Without this file, or with
+// a key shorter than 32 characters, mailer.php answers 404 to that request.
+// Make a key in PowerShell: [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
+return [
+    // Empty (or under 32 characters) means the URL form stays off.
+    'key' => '',
+];

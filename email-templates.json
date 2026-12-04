@@ -8,5 +8,6 @@
     "question_admin":    { "subject": "New question from {name}", "body": "Question from {name} ({email}):\n\n{question}\n\n---\nReply directly to this email to respond." },
     "rates_visitor":     { "subject": "Rate info request received", "body": "Hello,\n\nThanks for your interest! I've received your request and will send you rate details {replyWindow}.\n\nTalk soon,\n{siteName}" },
     "rates_admin":       { "subject": "Rate info request — {name} ({service})", "body": "Rate info request from {name} ({email}):\n\nService: {service}\n\n{details}\n\n---\nReply directly to this email to respond." },
-    "review_request":    { "subject": "Thank you — would you leave a review?", "body": "Hi {name},\n\nThank you for having me for your {service}. I hope you're happy with how it turned out.\n\nIf you have a minute, a few words on Google help other people find me:\n{reviewUrl}\n\nThanks again,\n{siteName}" }
+    "review_request":    { "subject": "Thank you — would you leave a review?", "body": "Hi {name},\n\nThank you for having me for your {service}. I hope you're happy with how it turned out.\n\nIf you have a minute, a few words on Google help other people find me:\n{reviewUrl}\n\nThanks again,\n{siteName}" },
+    "booking_reminder":  { "subject": "Reminder — see you tomorrow, {date}", "body": "Hi {name},\n\nJust a reminder that your booking is tomorrow.\n\nService: {service}\nDate:    {date}{time}\n\nNeed to change? Just reply to this email.{policy}\n\nSee you soon!\n{siteName}" }
 }

@@ -10,9 +10,20 @@
 //     template with none of the visitor's own words in it, and are rate limited
 //     (their own quotas, apart from the admin notifications')
 //   • confirm/decline and review-request messages require a signed-in admin
+//
+// It is also the timer's entry (B14): the day-before reminders queued on Confirm
+// go out from here, run by a host cron line or a keyed POST (see gm_cron_run()).
 // ─────────────────────────────────────────────────────────────────────────────
 
 require __DIR__ . '/hp-lib.php';
+
+// The timer, from a host cron line: php /path/to/site/mailer.php cron
+// Command line only, so it runs before any request checks. It prints the counts.
+if (PHP_SAPI === 'cli' && ($_SERVER['argv'][1] ?? '') === 'cron') {
+    $run = gm_cron_run(gm_now());
+    echo json_encode($run), "\n";
+    exit(empty($run['ok']) ? 1 : 0);
+}
 
 hp_require_post();
 $in = hp_input();
@@ -28,6 +39,25 @@ const FORMS = [
 ];
 
 $form = is_string($in['form'] ?? null) ? $in['form'] : '';
+
+// The timer, for hosts whose cron can only call a URL: POST {"form":"cron"} with the
+// X-Cron-Key header. The key lives in ../groveminder-secrets/cron.php (never in a URL,
+// so never in an access log). No file, or a key under 32 characters: there is no such page.
+if ($form === 'cron') {
+    $key = gm_cron_key(gm_cron_secrets_file());
+    if ($key === '') hp_json(['ok' => false, 'error' => 'Not found'], 404);
+    $given = $_SERVER['HTTP_X_CRON_KEY'] ?? '';
+    if (!is_string($given) || !hash_equals($key, $given)) hp_json(['ok' => false, 'error' => 'Not authorized.'], 403);
+    if (!hp_rate_limit('cron', 12, 3600, false)) hp_json(['ok' => false, 'error' => 'Too many runs, try again later.'], 429);
+    $run = gm_cron_run(gm_now());
+    hp_json($run, empty($run['ok']) ? 500 : 200);
+}
+// The admin's status line: when the timer last ran, and what it did.
+if ($form === 'cron_status') {
+    hp_require_admin();
+    hp_json(gm_cron_status());
+}
+
 if (!isset(FORMS[$form])) hp_json(['ok' => false, 'error' => 'Unknown form'], 400);
 $spec = FORMS[$form];
 
@@ -171,17 +201,160 @@ function fill($str, $vars) {
     return preg_replace_callback('/\{(\w+)\}/', function ($m) use ($vars) { return $vars[$m[1]] ?? ''; }, (string)$str);
 }
 
-function send_template($type, $to, $vars, $replyTo, $saved, $defaults) {
+// [subject, body] from the saved template, or the default; null when there is neither.
+function render_template($type, $vars, $saved, $defaults) {
     $tmpl = (!empty($saved[$type]['subject']) || !empty($saved[$type]['body'])) ? $saved[$type] : ($defaults[$type] ?? null);
-    if (!$tmpl || !$to) return true;
-    $subject = hp_one_line(fill($tmpl['subject'] ?? '', $vars), 200);
-    $body    = fill($tmpl['body'] ?? '', $vars);
-    $headers = 'From: ' . hp_mail_from() . "\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8";
+    if (!$tmpl) return null;
+    return [hp_one_line(fill($tmpl['subject'] ?? '', $vars), 200), fill($tmpl['body'] ?? '', $vars)];
+}
+
+function send_template($type, $to, $vars, $replyTo, $saved, $defaults) {
+    $msg = render_template($type, $vars, $saved, $defaults);
+    if (!$msg || !$to) return true;
+    return gm_send_mail($to, $msg[0], $msg[1], $replyTo);
+}
+
+// One plain-text message. $from is the address saved with a queued reminder; '' means hp_mail_from().
+function gm_send_mail($to, $subject, $body, $replyTo = '', $from = '') {
+    $subject = hp_one_line($subject, 200);
+    $replyTo = hp_one_line($replyTo, 200);
+    $from    = preg_match('/^noreply@[a-z0-9.-]+$/', (string)$from) ? $from : hp_mail_from();
+    $headers = 'From: ' . $from . "\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8";
     if ($replyTo) $headers .= "\r\nReply-To: {$replyTo}";
     $encodedSubject = mb_encode_mimeheader($subject, 'UTF-8', 'B', "\r\n", 9);   // folded encoded-words, each <= 75 chars
     // Wrap each line on its own, so existing line breaks reset the count
     $lines = array_map(function ($l) { return wordwrap($l, 76, "\r\n", false); }, explode("\n", str_replace("\r\n", "\n", $body)));
     return @mail($to, $encodedSubject, implode("\r\n", $lines), $headers);
+}
+
+// ── Reminders and the timer (B14) ─────────────────────────────────────────────
+// The queue holds one rendered reminder per booking id, so the timer needs no Firestore
+// read (it has no admin token and no App Check token). It lives in the private data folder.
+
+// The clock. GM_NOW (for example "2027-01-09 09:30") stands in for it in the tests, and is
+// honoured only on the command line (PHP_SAPI 'cli'), never in a web request.
+function gm_now() {
+    $fake = PHP_SAPI === 'cli' ? getenv('GM_NOW') : false;
+    try { return new DateTimeImmutable($fake ?: 'now'); } catch (Exception $e) { return new DateTimeImmutable('now'); }
+}
+
+function gm_valid_id($id) {
+    return is_string($id) && preg_match('/^[A-Za-z0-9]{20}$/D', $id) === 1;
+}
+
+function gm_valid_date($d) {
+    return is_string($d) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $d, $m) === 1 && checkdate((int)$m[2], (int)$m[3], (int)$m[1]);
+}
+
+// The queue, its lock and the heartbeat. Named per site, like the rate-limit files, since
+// two sites in one parent folder share groveminder-data. null when there is no data folder.
+function gm_reminder_paths() {
+    $dir = hp_data_dir();
+    if ($dir === '') return null;
+    $site = substr(md5(__DIR__), 0, 12);
+    return ['queue' => "{$dir}/reminders-{$site}.json", 'lock' => "{$dir}/reminders-{$site}.lock", 'beat' => "{$dir}/cron-last-{$site}.json"];
+}
+
+function gm_read_json($file) {
+    $d = is_file($file) ? json_decode((string)@file_get_contents($file), true) : null;
+    return is_array($d) ? $d : [];
+}
+
+// Written whole to a temporary file, then renamed over the old one, so a reader never sees half.
+function gm_write_json($file, $data) {
+    $tmp = $file . '.' . getmypid() . '.tmp';
+    if (@file_put_contents($tmp, json_encode((object)$data)) === false) return false;
+    if (@rename($tmp, $file)) return true;
+    @unlink($tmp);
+    return false;
+}
+
+// Runs $fn(&$queue) under an exclusive lock and saves the queue. Returns [saved, what $fn returned].
+function gm_with_queue($fn, $paths) {
+    $lock = $paths ? @fopen($paths['lock'], 'c') : false;
+    if (!$lock) { error_log('GroveMinder reminders: the data folder is not usable; queue unchanged'); return [false, null]; }
+    if (!flock($lock, LOCK_EX)) { fclose($lock); return [false, null]; }
+    $queue  = gm_read_json($paths['queue']);
+    $result = $fn($queue);
+    $saved  = gm_write_json($paths['queue'], $queue);
+    flock($lock, LOCK_UN);
+    fclose($lock);
+    return [$saved, $result];
+}
+
+// Confirming again replaces the entry (new date, new text, tries back to 0).
+function gm_queue_reminder($id, $entry, $paths = null) {
+    [$saved] = gm_with_queue(function (&$q) use ($id, $entry) { $q[$id] = $entry; }, $paths ?? gm_reminder_paths());
+    return $saved;
+}
+
+function gm_drop_reminder($id, $paths = null) {
+    [$saved] = gm_with_queue(function (&$q) use ($id) { unset($q[$id]); }, $paths ?? gm_reminder_paths());
+    return $saved;
+}
+
+// The timer's job, under the queue lock:
+//   • drop every entry dated before today, so the visitor's address is kept no longer than needed
+//   • from 09:00 local time (the server's zone), send each unsent entry dated tomorrow; never a
+//     past or same-day booking. sentAt marks a send mail() accepted; a refusal is tried again on
+//     the next run, three tries at most. At most 50 tries a run.
+// Then it writes the heartbeat that cron_status reads. $send is the mail function (tests stub it).
+function gm_cron_run($now, $paths = null, $send = 'gm_send_mail') {
+    $paths = $paths ?? gm_reminder_paths();
+    if (!$paths) return ['ok' => false, 'error' => 'No writable data folder'];
+    $today    = $now->format('Y-m-d');
+    $tomorrow = $now->modify('+1 day')->format('Y-m-d');
+    $due      = $now->format('H:i') >= '09:00';
+    $counts   = ['sent' => 0, 'failed' => 0, 'purged' => 0, 'waiting' => 0];
+    [$saved] = gm_with_queue(function (&$q) use ($now, $today, $tomorrow, $due, $send, &$counts) {
+        foreach (array_keys($q) as $id) {
+            $e = $q[$id];
+            if (!is_array($e) || !gm_valid_date($e['date'] ?? null) || $e['date'] < $today) {
+                unset($q[$id]); $counts['purged']++; continue;
+            }
+            if (!empty($e['sentAt'])) continue;
+            $tries = (int)($e['tries'] ?? 0);
+            $to    = is_string($e['to'] ?? null) ? $e['to'] : '';
+            if ($due && $e['date'] === $tomorrow && $tries < 3 && $counts['sent'] + $counts['failed'] < 50) {
+                $q[$id]['tries'] = ++$tries;
+                $ok = filter_var($to, FILTER_VALIDATE_EMAIL) && !preg_match('/[\s"(),:;<>\[\]\\\\]/', $to)
+                    && $send($to, (string)($e['subject'] ?? ''), (string)($e['body'] ?? ''), (string)($e['replyTo'] ?? ''), (string)($e['from'] ?? ''));
+                if ($ok) { $q[$id]['sentAt'] = $now->format(DATE_ATOM); $counts['sent']++; continue; }
+                $counts['failed']++;
+            }
+            if ($tries < 3) $counts['waiting']++;
+        }
+    }, $paths);
+    $beat = ['ranAt' => $now->getTimestamp(), 'ok' => $saved, 'reminders' => $counts];
+    gm_write_json($paths['beat'], $beat);
+    return $saved ? ['ok' => true, 'reminders' => $counts] : ['ok' => false, 'error' => 'The reminder queue could not be saved', 'reminders' => $counts];
+}
+
+// For the admin's status line. ranAt is a Unix time and ago the seconds since, both null
+// when the timer has never run (no cron line yet).
+function gm_cron_status($paths = null) {
+    $paths = $paths ?? gm_reminder_paths();
+    $beat  = $paths ? gm_read_json($paths['beat']) : [];
+    $ranAt = is_int($beat['ranAt'] ?? null) ? $beat['ranAt'] : null;
+    return ['ok' => true, 'ranAt' => $ranAt, 'ago' => $ranAt === null ? null : max(0, time() - $ranAt),
+            'reminders' => is_array($beat['reminders'] ?? null) ? $beat['reminders'] : null];
+}
+
+// ../groveminder-secrets/cron.php, next to calendar.php: return ['key' => '...'];
+function gm_cron_secrets_file() {
+    return dirname(__DIR__) . '/groveminder-secrets/cron.php';
+}
+
+// The key, or '' when the file is missing, unreadable, or its key is shorter than 32 characters.
+function gm_cron_key($file) {
+    if (!is_file($file)) return '';
+    try {
+        $s = (static function ($f) { return include $f; })($file);
+    } catch (Throwable $e) {
+        return '';
+    }
+    $key = is_array($s) && is_string($s['key'] ?? null) ? $s['key'] : '';
+    return strlen($key) >= 32 ? $key : '';
 }
 
 $ok = true;
@@ -201,4 +374,26 @@ if (!empty($spec['admin']) && $adminEmail) {
     $ok = send_template($spec['admin'], $adminEmail, $vars, $visitorEmail, $saved, $defaults) && $ok;
 }
 
-hp_json($ok ? ['ok' => true] : ['ok' => false, 'error' => 'mail() failed — check server mail configuration']);
+// B14: the day-before reminder. On Confirm, with the reminders switch on in Settings and the
+// booking's id sent by the page, it is rendered now from the confirmation's visitor-safe vars
+// and queued for the timer; a date that is not after today is not queued. Decline drops it.
+// No id (an older page): nothing is queued or dropped, and the reply says reminderQueued: false.
+$reminderId = gm_valid_id($in['id'] ?? null) ? $in['id'] : '';
+$extra = [];
+if ($form === 'booking_confirmed') {
+    $queued = false;
+    if ($reminderId !== '' && ($settings['reminders'] ?? false) === true && $visitorEmail
+        && gm_valid_date($copy['date']) && $copy['date'] > gm_now()->format('Y-m-d')) {
+        $msg = render_template('booking_reminder', $copy, $saved, $defaults);
+        if ($msg) $queued = gm_queue_reminder($reminderId, [
+            'date' => $copy['date'], 'time' => $copy['time'] !== '' ? $time : '',
+            'to' => $visitorEmail, 'subject' => $msg[0], 'body' => $msg[1],
+            'replyTo' => $adminEmail, 'from' => hp_mail_from(), 'queuedAt' => gm_now()->format(DATE_ATOM),
+        ]);
+    }
+    $extra['reminderQueued'] = $queued;
+} elseif ($form === 'booking_declined' && $reminderId !== '') {
+    gm_drop_reminder($reminderId);
+}
+
+hp_json(($ok ? ['ok' => true] : ['ok' => false, 'error' => 'mail() failed — check server mail configuration']) + $extra);
