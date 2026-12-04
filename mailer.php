@@ -9,7 +9,7 @@
 //   • "…_visitor" messages go only to the address the visitor typed, using a
 //     template with none of the visitor's own words in it, and are rate limited
 //     (their own quotas, apart from the admin notifications')
-//   • confirm/decline messages require a signed-in admin
+//   • confirm/decline and review-request messages require a signed-in admin
 // ─────────────────────────────────────────────────────────────────────────────
 
 require __DIR__ . '/hp-lib.php';
@@ -24,6 +24,7 @@ const FORMS = [
     'reference'         => ['visitor' => 'reference_visitor'],
     'booking_confirmed' => ['visitor' => 'booking_confirmed', 'adminOnly' => true],
     'booking_declined'  => ['visitor' => 'booking_declined',  'adminOnly' => true],
+    'review_request'    => ['visitor' => 'review_request',    'adminOnly' => true],
 ];
 
 $form = is_string($in['form'] ?? null) ? $in['form'] : '';
@@ -49,6 +50,16 @@ if (!$public) {
     if ($busy) hp_json(['ok' => false, 'error' => 'Too many messages — please try again later.'], 429);
 }
 
+// The review link comes only from googleReviewUrl in site-config.js, never from the page:
+// one https:// address, no spaces or control characters, at most 500 characters.
+$reviewUrl = '';
+if ($form === 'review_request') {
+    $reviewUrl = hp_site_config()['googleReviewUrl'];
+    if (strlen($reviewUrl) > 500 || !preg_match('~^https://[^\s\x00-\x1f\x7f]+$~', $reviewUrl)) {
+        hp_json(['ok' => false, 'error' => 'Review link not set'], 400);
+    }
+}
+
 // ── Template variables ────────────────────────────────────────────────────────
 $raw  = is_array($in['vars'] ?? null) ? $in['vars'] : [];
 $vars = [];
@@ -59,6 +70,7 @@ $vars['time']     = $time !== '' ? " at {$time}" : '';
 $vars['siteName'] = hp_site_config()['siteName'];
 // The reply promise in the visitor copies: copy.replyWindow in site-config.js, or the default.
 $vars['replyWindow'] = hp_one_line(hp_site_config()['replyWindow'], 60) ?: 'within 24 hours';
+$vars['reviewUrl']   = $reviewUrl;
 
 $visitorEmail = filter_var($vars['email'], FILTER_VALIDATE_EMAIL) ?: '';
 // FILTER_VALIDATE_EMAIL accepts quoted local parts such as "a,b@evil.test"@x.test, which a
@@ -111,13 +123,14 @@ function visitor_copy_vars($vars, $settings) {
     return $out;
 }
 
-// What Confirm and Decline may say. The booking they answer was written to Firestore by
+// What Confirm, Decline and the review request may say. The booking they answer was written to Firestore by
 // anyone, so they get the visitor-copy rules, plus a name only if it looks like a name
 // (letters, spaces, ' and -: no digits, dots or slashes, so no links) and a clock time.
 function admin_copy_vars($vars, $settings, $time) {
     $out = visitor_copy_vars($vars, $settings);
     $out['name'] = preg_match("/^\\p{L}[\\p{L} '\\-]{0,49}$/u", $vars['name']) ? $vars['name'] : 'there';
     if (preg_match('/^([01]?\d|2[0-3]):[0-5]\d$/', $time)) $out['time'] = " at {$time}";
+    $out['reviewUrl'] = $vars['reviewUrl'];   // from site-config.js, checked above
     return $out;
 }
 

@@ -50,6 +50,11 @@ const SITE_CONFIG = {
         // priceRange: "$$",
     },
 
+    // Optional Google review link: the "Ask for reviews" link from the Google
+    // Business Profile (https://g.page/r/...). When set, a confirmed booking gets a
+    // "Job done — ask for a review" button that emails it to the client. Empty = no button.
+    googleReviewUrl: "",
+
     // ── Theme ─────────────────────────────────────────────────────────────────
     // Pick one of the named presets (THEMES in site-core.js), or override individual
     // colors with the `colors` block. The admin panel can switch themes at

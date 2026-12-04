@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-u5IDn/NPcprHRw1Ihl4exmAabVaZPHxWl+WlYkxJ+9g=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-Y6Ir05UNrrWQOPE4GfT0fWh+WsXhPGsZ+8pjVZiQwAU=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -708,6 +708,7 @@
 
         .booking-badge.confirmed { background: color-mix(in srgb, var(--success) 12%, transparent); color: var(--success); }
         .booking-badge.declined  { background: color-mix(in srgb, var(--danger) 10%, transparent);  color: var(--danger); }
+        .booking-badge.reviewed  { background: color-mix(in srgb, var(--primary) 8%, transparent); color: var(--primary); }
 
         /* ── Theme Picker ───────────────────────────────────── */
         .theme-picker {
@@ -1959,8 +1960,11 @@ function renderBookingList(container, bookings, listType) {
                 ${listType !== 'declined'  ? `<button class="btn-sm btn-danger-outline bk-decline">Decline</button>` : ''}
                 ${listType === 'confirmed' ? `<span class="booking-badge confirmed">Confirmed</span>` : ''}
                 ${listType === 'declined'  ? `<span class="booking-badge declined">Declined</span>` : ''}
+                ${listType === 'confirmed' && b.reviewRequestedAt ? REVIEW_BADGE : ''}
+                ${listType === 'confirmed' && !b.reviewRequestedAt && b.email && reviewLinkSet() ? `<button class="btn-sm bk-review">Job done — ask for a review</button>` : ''}
             </div>`;
         card.querySelector('.bk-confirm')?.addEventListener('click', () => confirmBooking(b, card));
+        card.querySelector('.bk-review')?.addEventListener('click', () => requestReview(b, card));
         card.querySelector('.bk-decline')?.addEventListener('click', () => declineBooking(b, card));
         container.appendChild(card);
     });
@@ -2012,6 +2016,27 @@ async function confirmBooking(booking, card) {
 async function declineBooking(booking, card) {
     if (!await setBookingStatus(booking, card, 'declined', 'Booking declined.', "Couldn't decline this booking — try again.")) return;
     if (booking.email) await sendMail('booking_declined', buildVars(booking));
+}
+
+// Post-job review request: every client with an email gets the same button once the job
+// is confirmed. The link itself is added by mailer.php from site-config.js.
+const REVIEW_BADGE = '<span class="booking-badge reviewed">Review requested</span>';
+function reviewLinkSet() {
+    return typeof SITE_CONFIG.googleReviewUrl === 'string' && SITE_CONFIG.googleReviewUrl.trim() !== '';
+}
+
+async function requestReview(booking, card) {
+    const btn = card.querySelector('.bk-review');
+    if (!btn) return;
+    btn.disabled = true;
+    if (!await sendMail('review_request', buildVars(booking))) { btn.disabled = false; return; }
+    try {
+        await db.collection('bookings').doc(booking.id).update({ reviewRequestedAt: firebase.firestore.FieldValue.serverTimestamp() });
+    } catch { /* the email went out; the badge stays for this visit */ }
+    booking.reviewRequestedAt = true;
+    btn.insertAdjacentHTML('afterend', REVIEW_BADGE);
+    btn.remove();
+    showToast('✓ Review request sent.', 'success');
 }
 
 // Resolves true (added), false (failed) or null (nothing to do)
@@ -2066,6 +2091,7 @@ const EMAIL_TEMPLATE_TYPES = [
     { key: 'question_admin',    label: 'New question',               hint: 'Sent to you when someone asks a question. Available: {name} {email} {question}' },
     { key: 'rates_visitor',     label: 'Rate info request received', hint: 'Sent to visitor after requesting rate info. Available: {name} {service} {siteName} {replyWindow}' },
     { key: 'rates_admin',       label: 'Rate info request',          hint: 'Sent to you when someone requests rate info. Available: {name} {email} {service} {details}' },
+    { key: 'review_request',    label: 'Review request',             hint: 'Sent to the client when you press "Job done — ask for a review". Available: {name} {service} {date} {time} {siteName} {reviewUrl}' },
 ];
 
 // Defaults live in email-templates.json so the server and this editor share one copy

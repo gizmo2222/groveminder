@@ -330,14 +330,19 @@ test('config built from saved settings does not alias the DEFAULTS arrays', asyn
 const subj = (page, k) => page.$('#tmpl-subj-' + k);
 const body = (page, k) => page.$('#tmpl-body-' + k);
 
-test('the template editor lists the nine mail types with the shipped defaults', async () => {
+test('the template editor lists the ten mail types with the shipped defaults', async () => {
     const page = await open();
-    assert.equal(page.$$('#email-templates-list details').length, 9);
+    assert.equal(page.$$('#email-templates-list details').length, 10);
     const def = JSON.parse(TEMPLATES);
     assert.equal(subj(page, 'booking_visitor').value, def.booking_visitor.subject);
     assert.equal(body(page, 'booking_confirmed').value, def.booking_confirmed.body);
     assert.match(page.$$('#email-templates-list summary')[0].textContent, /Booking request received/);
     assert.match(page.$('#email-templates-list .cal-instructions-body p').textContent, /\{name\}/);
+    // B11: the review request is listed, with its own placeholder and default
+    assert.equal(subj(page, 'review_request').value, def.review_request.subject);
+    assert.match(body(page, 'review_request').value, /\{reviewUrl\}/);
+    assert.match(page.$$('#email-templates-list summary')[9].textContent, /Review request/);
+    assert.match(page.$$('#email-templates-list .tmpl-hint')[9].textContent, /\{reviewUrl\}/);
     page.close();
 });
 
@@ -347,7 +352,7 @@ test('edited templates are saved trimmed and come back in the editor', async () 
     body(page, 'booking_declined').value = '\n</textarea><b>"x" & y</b>\nline2  \n';
     await save(page);
     const t = settings(page).emailTemplates;
-    assert.equal(Object.keys(t).length, 9);
+    assert.equal(Object.keys(t).length, 10);
     assert.deepEqual(t.booking_declined, { subject: 'Sorry {name}', body: '</textarea><b>"x" & y</b>\nline2' });
     assert.equal(t.booking_visitor.subject, JSON.parse(TEMPLATES).booking_visitor.subject);
 
@@ -376,7 +381,7 @@ test('readTemplatesFromUI skips a type whose fields are missing', async () => {
     subj(page, 'rates_visitor').remove();
     const t = page.eval('readTemplatesFromUI()');
     assert.equal('rates_visitor' in t, false);
-    assert.equal(Object.keys(t).length, 8);
+    assert.equal(Object.keys(t).length, 9);
     page.close();
 });
 

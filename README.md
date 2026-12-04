@@ -123,6 +123,10 @@ const SITE_CONFIG = {
     // values above; business: false leaves that description out.
     business: {},
 
+    // Optional: the Google Business Profile "Ask for reviews" link (step 9). Set, it
+    // adds a "Job done — ask for a review" button to confirmed bookings. Empty = no button.
+    googleReviewUrl: "",
+
     defaultServices: [ /* edit or replace */ ],
     defaultTestimonials: [],   // real ones are approved in the admin panel
     defaultFaq: [ /* edit or replace */ ],
@@ -232,6 +236,14 @@ If the business has a [Google Business Profile](https://business.google.com/), p
 
 3. Save, then open the profile in a private window and check that the button lands on the calendar.
 
+To ask clients for a Google review after a job:
+
+1. In the profile, open **Ask for reviews** and copy the link it shows (it starts `https://g.page/r/`).
+2. Paste it as `googleReviewUrl` in `site-config.js` and push the theme.
+3. In the admin panel, each confirmed booking with an email now has a **Job done — ask for a review** button. It sends the "Review request" email (editable under Settings → Email templates; `{reviewUrl}` is the link) and then shows "Review requested", so a client is asked once. Every client gets the same button: Google does not allow asking only the happy ones.
+
+The server only sends the link from `site-config.js`, and only an `https://` address of at most 500 characters with no spaces.
+
 
 | File | Purpose |
 |---|---|
@@ -256,7 +268,7 @@ If the business has a [Google Business Profile](https://business.google.com/), p
 ## Admin features
 
 - **Settings** — email, Venmo, Cash App, Zelle, iCal sync URL, email templates, auto-add to calendar
-- **Calendar** — click-to-toggle availability, import from Google/Apple/Outlook, and booking requests
+- **Calendar** — click-to-toggle availability, import from Google/Apple/Outlook, and booking requests (with an optional "ask for a review" email once a job is done)
 - **Services** — toggle on/off, edit icon, name, description
 - **Rates** — private reference rates (shown publicly only if you choose)
 - **Testimonials** — approve or dismiss submitted ones, edit or remove approved ones

@@ -23,6 +23,7 @@ function hp_site_config() {
         'replyWindow' => $get('replyWindow'),
         'cancellationPolicy' => $get('cancellationPolicy'),
         'depositNote' => $get('depositNote'),
+        'googleReviewUrl' => $get('googleReviewUrl'),
     ];
 }
 
