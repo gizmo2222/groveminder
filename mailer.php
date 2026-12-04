@@ -134,6 +134,21 @@ function admin_copy_vars($vars, $settings, $time) {
     return $out;
 }
 
+// The booked service's payment link, for the confirmation only. It comes from the saved
+// service (never the page), found by a name already checked against the saved list, and
+// must be one plain https:// address. Anything else is dropped without a word.
+function pay_link_line($service, $settings) {
+    if ($service === '') return '';
+    foreach (is_array($settings['services'] ?? null) ? $settings['services'] : [] as $s) {
+        if (!is_array($s) || ($s['name'] ?? null) !== $service) continue;
+        $url = is_string($s['payLink'] ?? null) ? trim($s['payLink']) : '';
+        $ok  = strlen($url) <= 500 && preg_match('~^https://[^\s"\'<>\\\\\x00-\x1f\x7f]+$~', $url)
+            && filter_var($url, FILTER_VALIDATE_URL);
+        return $ok ? "\n\nPay online: " . $url : '';
+    }
+    return '';
+}
+
 // The per-recipient quota key: one mailbox, however the address is spelled. Lower case,
 // no +tag, and for Gmail no dots. Delivery still uses the address as typed.
 function recipient_key($email) {
@@ -163,7 +178,9 @@ function send_template($type, $to, $vars, $replyTo, $saved, $defaults) {
 $ok = true;
 if (!empty($spec['visitor']) && $visitorEmail) {
     if (!$public) {
-        $ok = send_template($spec['visitor'], $visitorEmail, admin_copy_vars($vars, $settings, $time), $adminEmail, $saved, $defaults) && $ok;
+        $copy = admin_copy_vars($vars, $settings, $time);
+        $copy['payLink'] = $form === 'booking_confirmed' ? pay_link_line($copy['service'], $settings) : '';
+        $ok = send_template($spec['visitor'], $visitorEmail, $copy, $adminEmail, $saved, $defaults) && $ok;
     } elseif (hp_rate_limit('mail-visitor-to', 2, 86400, false, recipient_key($visitorEmail))
            && hp_rate_limit('mail-visitor', 50, 86400, false)) {
         // At most 2 copies a day to one address, 50 a day in all. Over the limit the

@@ -249,6 +249,15 @@ test('publicService drops a private rate and keeps public or missing ones', asyn
     page.close();
 });
 
+test('B6: publicService keeps the payment link, with or without a private rate', async () => {
+    const page = await open();
+    const ps = page.window.publicService;
+    const priv = { id: 'a', name: 'A', payLink: 'https://pay.test/a', rate: { base: '5', public: false } };
+    assert.deepEqual(JSON.parse(JSON.stringify(ps(priv))), { id: 'a', name: 'A', payLink: 'https://pay.test/a' });
+    assert.equal(ps({ id: 'b', payLink: 'https://pay.test/b' }).payLink, 'https://pay.test/b');
+    page.close();
+});
+
 // ── harvestUI / saveConfig ────────────────────────────────────────
 
 test('harvestUI reads the fields, trimmed, into config', async () => {
