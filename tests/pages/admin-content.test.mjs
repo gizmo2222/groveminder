@@ -499,6 +499,16 @@ test('tab buttons switch the visible panel', async () => {
     page.close();
 });
 
+// B15: under 600 px the five tabs wrap to two rows instead of scrolling sideways.
+test('the tab bar wraps on small screens instead of scrolling', () => {
+    const html = readFileSync(path.join(ROOT, 'admin.html'), 'utf8');
+    const small = html.slice(html.indexOf('@media (max-width: 600px)'));
+    const block = small.slice(0, small.indexOf('}', small.indexOf('.tab-nav {')) + 1);
+    assert.match(block, /\.tab-nav \{[^}]*flex-wrap: wrap/);
+    assert.doesNotMatch(block, /\.tab-nav \{[^}]*overflow-x/);
+    assert.match(block, /\.tab-btn \{[^}]*flex: 1 1 auto/);
+});
+
 test('the Calendar tab loads the booking lists and the Testimonials tab the pending ones', async () => {
     const page = await open();
     assert.match(page.$('#bookings-pending').textContent, /Loading/);

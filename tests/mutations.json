@@ -1118,5 +1118,12 @@
   "replace": "$out['bookingLink'] = $vars['bookingLink'];",
   "run": "php",
   "why": "B13c: booking link leaks into visitor copies"
+ },
+ {
+  "file": "admin.html",
+  "find": ".tab-nav { padding: 0 1rem; flex-wrap: wrap; }",
+  "replace": ".tab-nav { padding: 0 1rem; overflow-x: auto; }",
+  "run": "pages/admin-content.test.mjs",
+  "why": "B15: tab bar scrolls sideways again on small screens"
  }
 ]
