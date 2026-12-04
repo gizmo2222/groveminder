@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-8CO1yvHgPAnp/ygQ5RkEplcPGB5Md+nyg4QYoKdf6sk=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-PfIVlrWcHXTFuv6B5p5zvgRO9KS7k8/QjoLXVKZq6fw=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -784,6 +784,10 @@
         .mb-75 { margin-bottom: 0.75rem; }
         .mt-75 { margin-top: 0.75rem; }
         .btn-block { width: 100%; margin-top: 0.5rem; }
+        .setup-card { background: var(--white); border: 1px solid var(--line-strong); border-radius: 10px; padding: 1.25rem 1.5rem; margin-bottom: 2rem; }
+        .setup-card[hidden] { display: none; }
+        .setup-card .section-heading { margin-bottom: 0.4rem; }
+        .setup-list { margin: 0.75rem 0 1rem 1.25rem; color: var(--text); font-size: 0.9rem; line-height: 1.6; }
         .btn-pad { padding: 0.6rem 1rem; }
         .btn-danger-outline { color: var(--danger); border-color: var(--danger); }
         .count-strong { font-weight: 700; color: var(--primary); }
@@ -872,6 +876,12 @@
 
             <!-- Settings Tab -->
             <div id="tab-settings" class="tab-panel active">
+                <div id="setup-card" class="setup-card" hidden>
+                    <h2 class="section-heading">Finish setting up</h2>
+                    <p class="note">A few things are still missing. Each one says where to fix it.</p>
+                    <ul id="setup-list" class="setup-list"></ul>
+                    <button type="button" id="setup-hide" class="btn-sm">Hide</button>
+                </div>
                 <div id="appearance-section">
                 <h2 class="section-heading">Appearance</h2>
                 <p class="note mb-1">Pick a colour palette for your public site. The change applies immediately for visitors after you save.</p>
@@ -1251,6 +1261,7 @@ async function saveConfig() {
         await db.collection('private').doc('rates').set({ services: rates });
         await db.collection('config').doc('settings').set({ ...config, services: config.services.map(publicService) });
         showToast('✓ Saved — changes are live immediately.', 'success');
+        renderSetupCard();
     } catch {
         showToast('Save failed. Check your connection.', 'error');
     }
@@ -1272,7 +1283,44 @@ function populateUI() {
     renderApprovedList();
     renderFaqList();
     renderTemplateEditor();
+    renderSetupCard();
 }
+
+// ── First-run checklist ───────────────────────────────────────────
+const SETUP_HIDDEN_KEY = 'groveminder-setup-hidden';
+const PLACEHOLDER_SERVICE = /^Service (One|Two|Three)$/;
+
+function setupHidden() {
+    try { return localStorage.getItem(SETUP_HIDDEN_KEY) === '1'; } catch { return false; }
+}
+
+function missingSetup() {
+    const out = [];
+    if (!(config.email || '').trim()) out.push('Add a contact email (Settings tab).');
+    if (!(config.availableDates || []).length) out.push('Mark some available dates (Calendar tab).');
+    const active = (config.services || []).filter(s => s.active !== false);
+    if (!active.length || active.every(s => PLACEHOLDER_SERVICE.test((s.name || '').trim()))) {
+        out.push('Replace the placeholder services with your own (Services tab).');
+    }
+    if (!String(SITE_CONFIG.mailDomain || '').trim()) out.push('Set mailDomain in site-config.js so emails can be sent.');
+    if (!String(SITE_CONFIG.appCheckSiteKey || '').trim()) out.push('Set appCheckSiteKey in site-config.js (see README step 8).');
+    return out;
+}
+
+function renderSetupCard() {
+    const card = document.getElementById('setup-card');
+    if (!card) return;
+    const items = missingSetup();
+    const list = document.getElementById('setup-list');
+    list.textContent = '';
+    items.forEach(t => { const li = document.createElement('li'); li.textContent = t; list.appendChild(li); });
+    card.hidden = !items.length || setupHidden();
+}
+
+document.getElementById('setup-hide').addEventListener('click', () => {
+    try { localStorage.setItem(SETUP_HIDDEN_KEY, '1'); } catch {}
+    renderSetupCard();
+});
 
 function harvestUI() {
     config.email         = document.getElementById('cfg-email').value.trim();
@@ -1387,6 +1435,7 @@ function toggleDate(dateStr, el) {
 function updateCalCount() {
     const n = config.availableDates.length;
     document.getElementById('calCount').textContent = `${n} date${n !== 1 ? 's' : ''} available`;
+    renderSetupCard();
 }
 
 function clearMonth() {

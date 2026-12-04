@@ -622,3 +622,72 @@ test('saving writes edited approved testimonials to config/settings', async () =
     assert.deepEqual(demoData(page, 'config').settings.testimonials.map(t => t.name), ['Saved Ann', 'Bob']);
     page.close();
 });
+
+// ── B12: first-run checklist ──────────────────────────────────────
+
+const setupItems = page => page.$$('#setup-list li').map(li => li.textContent);
+const setupShown = page => !page.$('#setup-card').hidden;
+
+test('b12: the checklist lists what is missing in the demo (mail domain, App Check)', async () => {
+    const page = await open();
+    assert.ok(setupShown(page));
+    assert.equal(setupItems(page).length, 2);
+    assert.match(setupItems(page)[0], /mailDomain/);
+    assert.match(setupItems(page)[1], /appCheckSiteKey.*README step 8/);
+    page.close();
+});
+
+test('b12: it lists email, dates and placeholder services, and hides when complete', async () => {
+    const page = await open({ pre(w) {
+        const s = getStore(w, 'config');
+        s.settings.email = '';
+        s.settings.availableDates = [];
+        s.settings.services = [{ id: 'a', name: 'Service One', active: true }, { id: 'b', name: 'Service Two', active: true }];
+        setStore(w, 'config', s);
+    } });
+    const items = setupItems(page);
+    assert.equal(items.length, 5);
+    assert.match(items[0], /contact email/);
+    assert.match(items[1], /available dates/);
+    assert.match(items[2], /placeholder services/);
+    page.eval("config.email = 'a@example.test'; config.availableDates = ['2026-03-20']; config.services = [{ name: 'Weeding', active: true }]; SITE_CONFIG.mailDomain = 'example.test'; SITE_CONFIG.appCheckSiteKey = 'k'; renderSetupCard();");
+    assert.equal(setupShown(page), false);
+    page.close();
+});
+
+test('b12: a theme config without mailDomain or appCheckSiteKey does not throw', async () => {
+    const page = await open();
+    page.eval('SITE_CONFIG.mailDomain = undefined; SITE_CONFIG.appCheckSiteKey = undefined; renderSetupCard();');
+    assert.deepEqual(page.errors.map(e => e.message), []);
+    assert.equal(setupItems(page).length, 2);
+    page.close();
+});
+
+test('b12: the checklist rechecks after a save and after a date toggle', async () => {
+    const page = await open();
+    page.eval("SITE_CONFIG.mailDomain = 'example.test'; SITE_CONFIG.appCheckSiteKey = 'k'; renderSetupCard();");
+    assert.equal(setupShown(page), false);
+    fill(page, '#cfg-email', '');
+    click(page, '#saveBtn');
+    await page.settle(50);
+    assert.ok(setupShown(page));
+    assert.match(setupItems(page).join('|'), /contact email/);
+    fill(page, '#cfg-email', 'a@example.test');
+    page.eval('config.availableDates = []; updateCalCount();');
+    assert.match(setupItems(page).join('|'), /available dates/);
+    page.close();
+});
+
+test('b12: Hide persists across a reload with the same storage', async () => {
+    const page = await open();
+    assert.ok(setupShown(page));
+    click(page, '#setup-hide');
+    assert.equal(setupShown(page), false);
+    assert.equal(page.window.localStorage.getItem('groveminder-setup-hidden'), '1');
+    const storage = {};
+    for (let i = 0; i < page.window.localStorage.length; i++) { const k = page.window.localStorage.key(i); storage[k] = page.window.localStorage.getItem(k); }
+    page.close();
+    const again = await open({ storage });
+    assert.equal(setupShown(again), false);
+    again.close();
+});
