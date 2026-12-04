@@ -27,9 +27,9 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 
 | Id | Item | Source | Size | Value | Status |
 |---|---|---|---|---|---|
-| B1 | `tools/csp-hashes.mjs --check` fails loudly (non-zero, named page) when a CSP `<meta>` or the inline-script pattern stops matching; add a test | fi tooling-9, su 4, st | S | 3 | todo |
-| B2 | README setup list: add the two live-console steps, enforce App Check (M3) and restrict the web API key to the site's domains (L11) | fi M3/L11, su 2, st | S | 3 | todo |
-| B3 | README upgrade note for v1.3.0 (no config changes, new pin only), next to the v1.1.0 and v1.2.0 notes | st | S | 3 | todo |
+| B1 | `tools/csp-hashes.mjs --check` fails loudly (non-zero, named page) when a CSP `<meta>` or the inline-script pattern stops matching; add a test | fi tooling-9, su 4, st | S | 3 | done 2026-12-04 |
+| B2 | README setup list: add the two live-console steps, enforce App Check (M3) and restrict the web API key to the site's domains (L11) | fi M3/L11, su 2, st | S | 3 | done 2026-12-04 |
+| B3 | README upgrade note for v1.3.0 (no config changes, new pin only), next to the v1.1.0 and v1.2.0 notes | st | S | 3 | done 2026-12-04 |
 | B4 | Reply-time promise: `booking_visitor` default text states the expected reply window, from an optional `copy` key with a default | re 1 (first half), su 5 | S | 3 | todo |
 | B5 | Cancellation policy and deposit note: optional `copy` text shown on the booking form and in the confirmation mail, optional "deposit requested" line using the payment handles | re 4, su 8 | S | 3 | todo |
 | B6 | Optional payment link per service (e.g. Stripe Payment Link URL) set in admin services, shown after a booking is confirmed; rules accept the new field (design first) | re 5, su 8 | S | 3 | todo |
@@ -96,3 +96,16 @@ building" list stays out.
   were split into the step rows above. Each design step (`a`) is `todo`; when its design is written the
   session marks it `needs-decision`. The later steps stay `blocked` until Nick approves that design,
   then the orchestrator sets them to `todo`.
+
+## Done
+
+- **B1** (2026-12-04, `96a5f48`). `tools/csp-hashes.mjs` exits 1 naming the page when the CSP `<meta>`, its
+  `script-src 'self'` hash list or the inline scripts are missing, or an inline `<script>` has attributes;
+  `--root <folder>` runs it on a copy. `tests/pages/csp-tool.test.mjs` (9 tests, in `test:pages`, now 295).
+  For B7 and B39: JSON-LD and other non-JS `type`s are skipped on purpose; the tool exports `INLINE_SCRIPT`.
+- **B2** (2026-12-04). README setup step 8 "Lock down the live project": restrict the browser API key to the
+  site, its `firebaseapp.com` auth domain and (optionally) `localhost:8080`, then App Check register, watch,
+  enforce. The security review points at it. B9 (doing it in the consoles) is still Nick's.
+- **B3** (2026-12-04). README v1.3.0 upgrade note: no rules, config-key or template changes; moves the pin
+  (and its `# vX` comment, checked on a copy of holly-poppins' `deploy.yml`), then a mail check and step 8.
+  B10 can follow it as written once Nick says yes.
