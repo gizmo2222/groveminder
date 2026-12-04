@@ -15,6 +15,7 @@
 //              written as groveminder-demo:<collection> and marked seeded.
 //   beforeApp  fn(window) run after demo-firebase.js and before the page's own
 //              script, e.g. to wrap firebase.firestore() and inject failures.
+//   hash       URL fragment to open the page with, e.g. '#booking=abc'.
 //   fetch      fn(url, init) used as the network under demo-firebase's fetch
 //              stand-in (only URLs it does not answer itself reach it).
 //
@@ -62,7 +63,7 @@ export async function loadPage(page, opts = {}) {
 
     const html = read(page);
     const dom = new JSDOM(html, {
-        url: ORIGIN + page,
+        url: ORIGIN + page + (opts.hash || ''),
         runScripts: 'dangerously',
         resources: { interceptors: [interceptor(files)] },
         pretendToBeVisual: true,

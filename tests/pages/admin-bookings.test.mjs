@@ -553,3 +553,72 @@ test('g3: pending testimonials load without a where() (no composite index) and s
     assert.ok(txt.indexOf('Newer') < txt.indexOf('Lovely'), 'newest first');
     page.close();
 });
+
+// B13b: admin.html#booking=<id> deep link
+const link = (id, bookings, extra = {}) => open({ hash: '#booking=' + id, seed: { bookings }, ...extra });
+const tabOn = page => page.$('.tab-btn.active').dataset.tab;
+
+test('B13b: a link to a pending booking opens Calendar, highlights the card, focuses Confirm, clears the hash', async () => {
+    const { page } = await link('p2', { p1: B('p1'), p2: B('p2', { name: 'Bea' }) });
+    assert.equal(tabOn(page), 'calendar');
+    const flashed = page.$$('.booking-card.bk-flash');
+    assert.equal(flashed.length, 1);
+    assert.equal(flashed[0].dataset.id, 'p2');
+    assert.equal(page.document.activeElement, flashed[0].querySelector('.bk-confirm'));
+    assert.equal(page.window.location.hash, '');
+    assert.equal(page.window.history.length, 1, 'no new history entry');
+    page.close();
+});
+
+test('B13b: an unknown id toasts not found and clears the hash', async () => {
+    const { page } = await link('nope', { p1: B('p1') });
+    assert.equal(toastText(page), 'Booking not found');
+    assert.equal(page.$$('.bk-flash').length, 0);
+    assert.equal(page.window.location.hash, '');
+    page.close();
+});
+
+test('B13b: a confirmed or declined booking toasts that it was already handled', async () => {
+    let r = await link('c1', { c1: B('c1', { status: 'confirmed' }) });
+    assert.equal(toastText(r.page), 'This booking was already confirmed');
+    assert.equal(r.page.$$('.bk-flash').length, 0);
+    r.page.close();
+    r = await link('d1', { d1: B('d1', { status: 'declined' }) });
+    assert.equal(toastText(r.page), 'This booking was already declined');
+    r.page.close();
+});
+
+test('B13b: a malformed hash is ignored and left alone', async () => {
+    for (const hash of ['#booking=', '#booking=a-b', '#booking=' + 'a'.repeat(41), '#other=p1']) {
+        const { page } = await open({ hash, seed: { bookings: { p1: B('p1') } } });
+        assert.equal(tabOn(page), 'settings', hash);
+        assert.equal(toastText(page), '', hash);
+        assert.equal(page.window.location.hash, hash);
+        page.close();
+    }
+});
+
+test('B13b: a link opened while signed out is handled after sign-in', async () => {
+    const state = mk();
+    const out = win => { netHook(state)(win); win.firebase.auth().currentUser = null; };
+    const page = await loadPage('admin.html', { now: NOW, beforeApp: out, hash: '#booking=p1', seed: { bookings: { p1: B('p1') } } });
+    await page.settle(20);
+    assert.equal(page.$('#screen-admin').classList.contains('visible'), false);
+    assert.equal(page.window.location.hash, '#booking=p1', 'kept until sign-in');
+    await page.window.firebase.auth().signInWithEmailAndPassword('a@b.c', 'x');
+    await page.settle(20);
+    assert.equal(tabOn(page), 'calendar');
+    assert.equal(page.$$('.bk-flash').length, 1);
+    assert.equal(page.window.location.hash, '');
+    page.close();
+});
+
+test('B13b: a hashchange while the panel is open is handled', async () => {
+    const { page } = await open({ seed: { bookings: { p1: B('p1') } } });
+    assert.equal(tabOn(page), 'settings');
+    page.window.location.hash = '#booking=p1';
+    await page.settle(20);
+    assert.equal(tabOn(page), 'calendar');
+    assert.equal(page.$$('.bk-flash').length, 1);
+    page.close();
+});
