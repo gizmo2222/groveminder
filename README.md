@@ -182,6 +182,30 @@ GitHub Actions checks out the theme and GroveMinder at the pinned version, then 
 
 **Note:** pushing *this* repo publishes the **demo** to `metacrystal.com/groveminder/` (see [Demo](#demo)) through the same script in demo mode. It does not change any site built on it: a site moves to a newer version only when its theme's pinned `ref` is changed.
 
+### 8. Lock down the live project (console only)
+
+The code can't do these two steps; they are settings in the Firebase and Google Cloud consoles. Without them, anyone can use the site's public API key from their own script (security review M3 and L11).
+
+1. **Restrict the web API key to your site.** In Google Cloud console → APIs and Services → Credentials, open the **Browser key** that Firebase created for the project (its value is `apiKey` in `site-config.js`).
+   - Under **Application restrictions**, choose **Websites** and add the site's address with `/*`, for example `https://hollypoppins.com/*` and `https://www.hollypoppins.com/*`.
+   - Also add the sign-in domain, `https://<project-id>.firebaseapp.com/*` (the `authDomain` in `site-config.js`), or the admin login stops working.
+   - If you preview the theme against the live project (`.\tools\preview.ps1 -Theme ..\my-site`), add `http://localhost:8080/*` too, or leave it out and preview only the demo.
+   - Click **Save**, wait five minutes, then check that the public site loads its calendar and the admin panel signs in.
+   - While you are there, check that public sign-ups are still off (step 1.5).
+2. **Turn on App Check and enforce it for Firestore.** This stops scripts that skip the page from writing bookings and testimonials in bulk.
+   1. Create a reCAPTCHA v3 key at [google.com/recaptcha/admin](https://www.google.com/recaptcha/admin/create) for the site's domain. It gives a site key and a secret key.
+   2. In the Firebase console → App Check → Apps, register the web app with reCAPTCHA and paste the **secret** key.
+   3. In the theme repo's `site-config.js`, set `appCheckSiteKey` to the **site** key, then commit and push to deploy:
+
+      ```powershell
+      git commit -am "Turn on App Check"; if ($?) { git push }
+      ```
+
+   4. Wait a few days, then open App Check → APIs → Cloud Firestore. Nearly all requests should be verified. Check that a booking from the site still emails you and that the admin's calendar sync and push still work.
+   5. Click **Enforce** for Cloud Firestore. A visitor whose browser still has a page from before App Check was turned on gets errors until they reload it.
+
+   A site whose `authDomain` is its own domain must also add that domain to `frame-src` in `admin.html`'s CSP (see the v1.2.0 notes).
+
 ## Files
 
 | File | Purpose |
@@ -226,7 +250,7 @@ GitHub Actions checks out the theme and GroveMinder at the pinned version, then 
 - **Hidden rates are private.** A rate with **Show rate publicly** unticked is saved to `private/rates`, so only the admin can read it.
 - **Admins only.** The admin panel signs out any account that has no entry in `admins`.
 - **Locked-down scripts.** The Firebase scripts carry Subresource Integrity hashes, and both pages set a Content-Security-Policy that allows only this site, Firebase, Google sign-in and reCAPTCHA, and Google Fonts. Inline scripts are allowed by hash (see Tests).
-- **App Check (optional).** With `appCheckSiteKey` set in `site-config.js`, the pages run Firebase App Check with reCAPTCHA v3. Once it is enforced for Firestore, scripts that use the public API key directly are refused. The steps are in v1.2.0 below.
+- **App Check (optional).** With `appCheckSiteKey` set in `site-config.js`, the pages run Firebase App Check with reCAPTCHA v3. Once it is enforced for Firestore, scripts that use the public API key directly are refused. The steps are in setup step 8, together with restricting the API key to the site's domains.
 
 The latest review, with the open findings, is [docs/security-review-2026-11-06.md](docs/security-review-2026-11-06.md).
 
