@@ -444,6 +444,50 @@ check 'booking_confirmed with an invalid address sends nothing, still ok' '"ok":
 refute '  ...nothing in the log' 'RCPT TO' "$(cat "$MAIL")"
 check 'an admin-only form is not exempt from the admin check on the live copy' 'HTTP401' "$(post -d '{"form":"booking_confirmed","vars":{"email":"a@b.test"}}' $U/mailer.php)"
 
+# B11: the post-job review request. Admin only; the link comes only from site-config.js.
+check 'B11: review_request without a token is refused' 'HTTP401' "$(post -d '{"form":"review_request","vars":{"email":"a@b.test"}}' $U/mailer.php)"
+check '  ...site-config.js ships with googleReviewUrl empty' '1' "$(grep -c '^    googleReviewUrl: "",' "$ROOT/site-config.js")"
+rv() { sed -i 's#^\(\s*\)googleReviewUrl: .*#\1googleReviewUrl: "'"$1"'",#' "$WORK/admin/site-config.js"; }
+RQ='{"name":"Rae","email":"rae@example.test","service":"Garden Tidy","date":"2026-12-24","reviewUrl":"https://evil.test/r"}'
+fresh
+m=$(mp $A review_request "$RQ"); sleep 1
+check 'B11: no link set: review_request is 400' 'HTTP400' "$m"
+check '  ...saying so' 'Review link not set' "$m"
+check '  ...and nothing is sent, not even with a reviewUrl posted' '0' "$(count "$(mail_to rae@example.test)")"
+rv 'http://g.page/r/abc/review'
+check 'B11: an http:// link is refused' 'Review link not set' "$(mp $A review_request "$RQ")"
+rv 'https://g.page/r/a b/review'
+check 'B11: a link with a space is refused' 'HTTP400' "$(mp $A review_request "$RQ")"
+rv "https://g.page/r/$(printf 'x%.0s' $(seq 1 490))"
+check 'B11: a link over 500 characters is refused' 'HTTP400' "$(mp $A review_request "$RQ")"
+rv 'https://g.page/r/wren-test/review'
+fresh
+check 'B11: with a link set, review_request is ok' '"ok":true' "$(mp $A review_request "$RQ")"; sleep 1
+m=$(mail_to rae@example.test)
+check '  ...the review request goes to the client' 'would you leave a review?' "$m"
+check '  ...with the link from site-config.js' 'https://g.page/r/wren-test/review' "$m"
+refute '  ...never the posted reviewUrl' 'evil.test' "$m"
+check '  ...with the name and the saved service' 'Hi Rae,' "$m"
+check '  ...and the service' 'Garden Tidy' "$m"
+check '  ...Reply-To is the admin' 'Reply-To: admin@example.test' "$m"
+check '  ...no copy goes to the admin' '0' "$(count "$(mail_to admin@example.test)")"
+fresh
+mp $A review_request '{"name":"Visit https://evil.test now","email":"rae@example.test","service":"Not a service"}' >/dev/null; sleep 1
+m=$(mail_to rae@example.test)
+check 'B11: a name that is not name-shaped becomes "there"' 'Hi there,' "$m"
+refute '  ...and neither it nor an unsaved service is in the message' 'evil.test' "$m"
+refute '  ...the unsaved service is dropped' 'Not a service' "$m"
+cat > "$WORK/admin/settings.json" <<'EOF'
+{"email":"admin@example.test","services":[{"name":"Garden Tidy"}],"emailTemplates":{"booking_confirmed":{"subject":"Confirmed","body":"Link: [{reviewUrl}]"}}}
+EOF
+fresh
+mp $A booking_confirmed '{"name":"Rae","email":"rae@example.test","service":"Garden Tidy","date":"2026-12-24"}' >/dev/null; sleep 1
+check 'B11: {reviewUrl} is empty in any other template' 'Link: []' "$(mail_to rae@example.test)"
+cat > "$WORK/admin/settings.json" <<'EOF'
+{"email":"admin@example.test","services":[{"name":"Garden Tidy"}]}
+EOF
+rv ''
+
 # mail() failing: a third server whose SMTP port is closed
 mkdir -p "$WORK/fail"; cp "$WORK/admin"/* "$WORK/fail/"
 php "${PHPOPTS[@]}" -d smtp_port=$((SMTP+50)) -S 127.0.0.1:$((PORT+2)) -t "$WORK/fail" >/dev/null 2>&1 & PHPF=$!

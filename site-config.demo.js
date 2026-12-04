@@ -38,6 +38,9 @@ const SITE_CONFIG = {
     // A fictional business: keep it out of search results (no JSON-LD block).
     business: false,
 
+    // A made-up review link, so the demo shows the "ask for a review" button.
+    googleReviewUrl: "https://g.page/r/wrens-garden-care-demo/review",
+
     // ── Theme ─────────────────────────────────────────────────────────────────
     // Pick one of the named presets (THEMES in site-core.js), or override individual
     // colors with the `colors` block. The admin panel can switch themes at

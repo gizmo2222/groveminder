@@ -137,6 +137,96 @@ test('renderBookingList: empty list, and buttons per list type', async () => {
     page.close();
 });
 
+// ── B11: post-job review request ─────────────────────────────────
+const review = (page, list = 'confirmed') => page.$(`#bookings-${list} .bk-review`);
+const reviewBadge = (page, list = 'confirmed') => page.$(`#bookings-${list} .booking-badge.reviewed`);
+
+test('B11: the review button shows only on a confirmed booking with an email when the link is set', async () => {
+    const { page } = await open({ seed: { bookings: {
+        c1: B('c1', { status: 'confirmed' }),
+        c2: B('c2', { status: 'confirmed', email: '', createdAt: 900 }),
+        p1: B('p1', { createdAt: 800 }),
+        d1: B('d1', { status: 'declined', createdAt: 700 }),
+    } } });
+    await page.window.loadBookings();
+    assert.equal(page.$$('#bookings-confirmed .bk-review').length, 1, 'only the confirmed card with an email');
+    assert.equal(review(page).textContent, 'Job done — ask for a review');
+    assert.match(review(page).className, /\bbtn-sm\b/);
+    assert.equal(review(page).getAttribute('style'), null, 'no inline style');
+    assert.equal(review(page, 'pending'), null);
+    assert.equal(review(page, 'declined'), null);
+    assert.equal(reviewBadge(page), null);
+    page.close();
+});
+
+test('B11: no review button when googleReviewUrl is empty or missing', async () => {
+    for (const googleReviewUrl of ['', '   ', undefined]) {
+        const { page } = await open({ config: { googleReviewUrl: googleReviewUrl ?? null }, seed: { bookings: { c1: B('c1', { status: 'confirmed' }) } } });
+        await page.window.loadBookings();
+        assert.equal(review(page), null, `link ${JSON.stringify(googleReviewUrl)}`);
+        assert.ok(page.$('#bookings-confirmed .bk-decline'), 'the card is otherwise the same');
+        page.close();
+    }
+});
+
+test('B11: Job done posts review_request, records reviewRequestedAt and shows the badge, also after a reload', async () => {
+    const { page, state } = await open({ seed: { bookings: { c1: B('c1', { status: 'confirmed' }) } } });
+    await page.window.loadBookings();
+    const btn = review(page);
+    click(page, btn);
+    assert.equal(btn.disabled, true, 'locked at once');
+    btn.click();   // a second click on the disabled button does nothing
+    await page.settle(20);
+    assert.equal(mail(state).length, 1);
+    assert.equal(mail(state)[0].body.form, 'review_request');
+    assert.deepEqual(mail(state)[0].body.vars, { name: 'Ann', email: 'ann@example.com', phone: '555', service: 'Pruning', date: '2026-04-02', time: '9:00', notes: 'gate code' });
+    assert.ok(!('reviewUrl' in mail(state)[0].body.vars), 'the server adds the link');
+    assert.equal(mail(state)[0].headers['X-Firebase-Token'], 'demo');
+    assert.equal(typeof col(page, 'c1').reviewRequestedAt, 'number', 'server timestamp written');
+    assert.equal(col(page, 'c1').status, 'confirmed');
+    assert.equal(review(page), null);
+    assert.equal(reviewBadge(page).textContent, 'Review requested');
+    assert.equal(toastText(page), '✓ Review request sent.');
+    await page.window.loadBookings();
+    assert.equal(review(page), null, 'no button after a reload');
+    assert.ok(reviewBadge(page), 'the badge instead');
+    page.close();
+});
+
+test('B11: a booking already asked shows the badge even with the link unset', async () => {
+    const { page } = await open({ config: { googleReviewUrl: '' }, seed: { bookings: { c1: B('c1', { status: 'confirmed', reviewRequestedAt: 5 }) } } });
+    await page.window.loadBookings();
+    assert.equal(review(page), null);
+    assert.ok(reviewBadge(page));
+    page.close();
+});
+
+test('B11: a failed review mail re-enables the button and records nothing', async () => {
+    const state = mk({ reply: url => url.includes('mailer') ? { ok: false, error: 'Review link not set' } : undefined });
+    const { page } = await open({ seed: { bookings: { c1: B('c1', { status: 'confirmed' }) } } }, state);
+    await page.window.loadBookings();
+    click(page, review(page));
+    await page.settle(20);
+    assert.equal(mail(state).length, 1);
+    assert.equal(review(page).disabled, false);
+    assert.equal(reviewBadge(page), null);
+    assert.ok(!('reviewRequestedAt' in col(page, 'c1')));
+    assert.equal(toastText(page), 'Email delivery failed — check the server mail setup.');
+    page.close();
+});
+
+test('B11: a failed reviewRequestedAt write still shows the badge for this visit', async () => {
+    const { page, state } = await open({ seed: { bookings: { c1: B('c1', { status: 'confirmed' }) } } });
+    await page.window.loadBookings();
+    failUpdates(page);
+    click(page, review(page));
+    await page.settle(20);
+    assert.equal(mail(state).length, 1);
+    assert.ok(reviewBadge(page));
+    assert.ok(!('reviewRequestedAt' in col(page, 'c1')));
+    page.close();
+});
+
 test('confirm with no calendar method: status saved, mail sent, nothing pushed', async () => {
     const { page, state } = await open({ seed: { bookings: { p1: B('p1') } } });
     await page.window.loadBookings();

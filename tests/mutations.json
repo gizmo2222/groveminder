@@ -992,5 +992,33 @@
   "replace": "",
   "run": "pages/index-forms.test.mjs",
   "why": "B7: no JSON-LD block at all"
+ },
+ {
+  "file": "mailer.php",
+  "find": "$vars['reviewUrl']   = $reviewUrl;",
+  "replace": "$vars['reviewUrl']   = hp_one_line($raw['reviewUrl'] ?? '', 500) ?: $reviewUrl;",
+  "run": "php",
+  "why": "B11: a reviewUrl posted by the page replaces the link from site-config.js"
+ },
+ {
+  "file": "mailer.php",
+  "find": "preg_match('~^https://[^\\s\\x00-\\x1f\\x7f]+$~', $reviewUrl)",
+  "replace": "preg_match('~^https?://[^\\s\\x00-\\x1f\\x7f]+$~', $reviewUrl)",
+  "run": "php",
+  "why": "B11: an http:// review link is sent"
+ },
+ {
+  "file": "admin.html",
+  "find": "!b.reviewRequestedAt && b.email && reviewLinkSet() ?",
+  "replace": "!b.reviewRequestedAt && b.email ?",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B11: the review button shows with no googleReviewUrl set"
+ },
+ {
+  "file": "admin.html",
+  "find": "if (!await sendMail('review_request', buildVars(booking))) { btn.disabled = false; return; }",
+  "replace": "await sendMail('review_request', buildVars(booking));",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B11: a failed review mail is recorded as sent"
  }
 ]
