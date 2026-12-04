@@ -157,6 +157,7 @@ const COPY_DEFAULTS = {
     replyWindow:            "within 24 hours",
     cancellationPolicy:     "",
     depositNote:            "",
+    privacyLink:            "Privacy",
 };
 
 function siteCopy(key) {

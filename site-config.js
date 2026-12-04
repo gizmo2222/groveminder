@@ -60,6 +60,11 @@ const SITE_CONFIG = {
     // with a "Review it:" link that opens that booking in the admin panel. Empty = no link.
     siteUrl: "",
 
+    // Optional: where the privacy notice is, shown as a "Privacy" link in the footer.
+    // A page uploaded next to this one ("privacy.html", from theme-template/privacy.html,
+    // listed in THEME_FILES) or an https address. Empty = no link. See README → Privacy.
+    privacyUrl: "",
+
     // ── Theme ─────────────────────────────────────────────────────────────────
     // Pick one of the named presets (THEMES in site-core.js), or override individual
     // colors with the `colors` block. The admin panel can switch themes at
@@ -96,6 +101,7 @@ const SITE_CONFIG = {
         // replyWindow:            "within 24 hours",      // reply promise on the forms and in the visitor emails
         // cancellationPolicy:     "Free to cancel or move up to 48 hours before; later than that, half the fee is due.",  // booking form and confirmation email; empty = not shown
         // depositNote:            "A deposit of $20 holds your date.",  // booking form, and in the confirmation email with your payment handles; empty = not shown
+        // privacyLink:            "Privacy",              // footer link text, shown when privacyUrl is set
     },
 
     // ── Default content ───────────────────────────────────────────────────────

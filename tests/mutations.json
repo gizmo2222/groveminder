@@ -1237,5 +1237,40 @@
   "replace": "const rows = [];",
   "run": "pages/admin-export.test.mjs",
   "why": "B16: approved testimonials are left out of the backup"
+ },
+ {
+  "file": "index.html",
+  "find": "/^\\/?[\\w-]+(\\.html?)?$/.test(privacy)",
+  "replace": "/./.test(privacy)",
+  "run": "pages/index-privacy.test.mjs",
+  "why": "B17: a javascript: or other-site address becomes the footer privacy link"
+ },
+ {
+  "file": "index.html",
+  "find": "/^https:\\/\\/[^\\s\"<>]+$/i",
+  "replace": "/^https?:\\/\\/[^\\s\"<>]+$/i",
+  "run": "pages/index-privacy.test.mjs",
+  "why": "B17: a plain http privacy address is accepted"
+ },
+ {
+  "file": "index.html",
+  "find": "$('footerPrivacyWrap').hidden = false;",
+  "replace": "",
+  "run": "pages/index-privacy.test.mjs",
+  "why": "B17: a valid privacyUrl never shows the footer link"
+ },
+ {
+  "file": "index.html",
+  "find": "SITE_CONFIG.privacyUrl.trim() : ''",
+  "replace": "SITE_CONFIG.privacyUrl : ''",
+  "run": "pages/index-privacy.test.mjs",
+  "why": "B17: a privacyUrl with stray spaces shows no link"
+ },
+ {
+  "file": "site-core.js",
+  "find": "privacyLink:            \"Privacy\",",
+  "replace": "privacyLink:            \"\",",
+  "run": "pages/index-privacy.test.mjs",
+  "why": "B17: the footer privacy link has no text by default"
  }
 ]

@@ -88,13 +88,13 @@ symbols: `applyStructuredData()` (index.html, B7), `requestReview()` (admin.html
 
 | File | Lines | What is there |
 |---|---|---|
-| `site-config.js` | 1-96 | `SITE_CONFIG`: the one data file a site edits. `firebase` 11-18, `appCheckSiteKey` 23, identity (`siteName`, `navEmoji`, `tagline`, `heroDesc`) 26-29, `mailDomain` 35, `heroImage` 39, `theme` 45, `colors` overrides 49, `themePicker` 60, `copy` overrides 65, `defaultServices` 81, `defaultTestimonials` 89, `defaultFaq` 91 |
+| `site-config.js` | 1-96 | `SITE_CONFIG`: the one data file a site edits. `firebase` 11-18, `appCheckSiteKey` 23, identity (`siteName`, `navEmoji`, `tagline`, `heroDesc`) 26-29, `mailDomain` 35, `heroImage` 39, `theme` 45, `colors` overrides 49, `themePicker` 60, `copy` overrides 65, `privacyUrl` 66 (B17, footer link to the privacy notice; key positions since then: search), `defaultServices` 81, `defaultTestimonials` 89, `defaultFaq` 91 |
 | `site-config.demo.js` | 1-83 | The demo's `SITE_CONFIG` with `demo: true` (27); deployed as `site-config.js` by this repo |
 | `site-core.js` | 11-60 | `THEMES`: the five presets (grove, coastal, lavender, slate, terracotta), six colours each |
 | | 62-82 | `THEME_VARS` 62 (theme key to CSS variable name), `applyTheme(themeKey, overrides)` 66 sets the CSS variables, `siteTheme(savedKey)` 76 picks preset vs. saved |
 | | 83-112 | `SITE_COLORS` 83, document title, generated favicon (canvas, `navEmoji` on `--primary`) |
 | | 113-147 | `startAppCheck()`: optional Firebase App Check with reCAPTCHA v3; resolves either way |
-| | 148-162 | `COPY_DEFAULTS` 148 and `siteCopy(key)` 159: default UI wording, overridable from `SITE_CONFIG.copy` |
+| | 148-162 | `COPY_DEFAULTS` 148 and `siteCopy(key)` 163: default UI wording, overridable from `SITE_CONFIG.copy` (`privacyLink` 160, B17) |
 | `demo-firebase.js` | 1-263 | Offline Firebase stand-in, active only when `SITE_CONFIG.demo`. `localStorage` store (`load`/`save` 19-26, `newId` 26), `seed()` 29, `resetDemo()` 75, fake Firestore (`docSnap` 83, `querySnap` 87, `resolve` 94, `docRef` 100, `query` 123), `db`/`auth` objects 144-169, `fetch` override that answers the PHP endpoints 172-203 (`cron_status` 181 answers a run an hour ago, B14c), demo bar CSS 205, `note()` 221, `addBanner()` 237 (sets `--gm-bar-h`) |
 | `email-templates.json` | 1-12 | Default subject/body for the eleven mail types (`booking_visitor`, `booking_admin`, `booking_confirmed`, `booking_declined`, `reference_visitor`, `question_*`, `rates_*`, `review_request`, `booking_reminder` (B14b)); `{placeholders}` filled by `mailer.php` |
 
@@ -112,8 +112,8 @@ symbols: `applyStructuredData()` (index.html, B7), `requestReview()` (admin.html
 | 1047-1080 | `#qa`: FAQ accordion and `#qaForm` 1059 |
 | 1083-1125 | `#rates` and `#ratesForm` 1095 |
 | 1128-1145 | `#pay` (Venmo, Cash App, Zelle handles) |
-| 1148-1151 | Footer |
-| 1153-1189 | Inline script 1, `applyMeta()`: brand, hero and labels from `SITE_CONFIG` before Firebase loads |
+| 1150-1153 | Footer; `#footerPrivacyWrap` / `#footerPrivacy` 1152 (B17, hidden unless `privacyUrl` is set) |
+| 1153-1189 | Inline script 1, `applyMeta()`: brand, hero and labels from `SITE_CONFIG` before Firebase loads; privacy link 1195-1201 (B17: an https address or a bare page name only) |
 | 1192-1197 | Firebase compat scripts (app, firestore) with SRI, then `demo-firebase.js` |
 | 1198-1629 | Inline script 2: `appCheckReady` 1201, `db` 1202, `DEFAULTS` 1205, `localIso()` 1220; `loadConfig()` 1224 reads `config/settings`; `applyConfig(cfg)` 1233 renders services, rates, testimonials, FAQ, pay; `notify(form, vars)` 1314 posts to `mailer.php`, `showSendError()` 1330, `clearSendError()` 1342; `esc()` 1346; `looksLikeBot()` 1353 and `validateForm()` 1358; `renderCalendar()` 1398 (month grid; prev/next 1446); mobile nav 1454; booking, Q&A and rates submits 1462, 1492, 1512; Zelle copy button 1533; `highlightStars()` 1554; reference form submit 1568; `initFaqAccordion()` 1603 |
 
@@ -213,9 +213,9 @@ exists), `bookings` and `testimonials` collections, `admins/{uid}` allow-list.
 | `tests/rules.test.js` | 15-58 | Emulator setup, `anon`/`user`/`admin` contexts, fixtures |
 | | 60-304 | 58 tests grouped by collection (admins, config, private, testimonials, bookings, catch-all); optional fields as empty strings and wrong types 183; remaining access branches 276 |
 | `tests/pages/harness.mjs` | 1-168 | `loadPage(page, {now, config, storage, seed, beforeApp, fetch})` 47 in jsdom, fixed clock, CDN scripts stubbed; `fill` 142, `toastText` 151, `submit` 153, `click` 157, `demoData` 165; `GM_ROOT` (30) points it at another copy of the product |
-| `tests/pages/*.test.mjs` | | `smoke`, `index-calendar` (a1, a2, a5), `index-forms` (a3, a4, a6, g6), `admin-config` (b1-b7), `admin-bookings` (c2, c5, c8, g3), `admin-calendar` (c3, c4, c6, c7, c9), `admin-content`, `admin-export` (B16 CSV), `demo-core` (f1, f4, `site-core.js`), `csp-tool` (`tools/csp-hashes.mjs` on scratch copies). |
+| `tests/pages/*.test.mjs` | | `smoke`, `index-calendar` (a1, a2, a5), `index-forms` (a3, a4, a6, g6), `admin-config` (b1-b7), `admin-bookings` (c2, c5, c8, g3), `admin-calendar` (c3, c4, c6, c7, c9), `admin-content`, `admin-export` (B16 CSV), `index-privacy` (B17 footer link and `theme-template/privacy.html`), `demo-core` (f1, f4, `site-core.js`), `csp-tool` (`tools/csp-hashes.mjs` on scratch copies). |
 | `tests/pages/coverage.mjs` | 1-84 | V8 function coverage of the page scripts, inline blocks included |
-| `tests/mutate.mjs` | 1-112 | Mutation runner for `tests/mutations.json` (177 entries, `{file, find, replace, run, why}`) |
+| `tests/mutate.mjs` | 1-112 | Mutation runner for `tests/mutations.json` (182 entries, `{file, find, replace, run, why}`) |
 | `tests/package.json` | 1-21 | `test:rules`, `test:csp`, `test:pages`, `coverage:pages`, `test:mutations`; dev dependencies only |
 | `tools/csp-hashes.mjs` | 1-77 | Rewrites or checks the CSP hash lists (line endings normalised); `processPage()` 37 exits 1 naming the page when the `<meta>`, its `script-src 'self'` list or the inline scripts cannot be found, or an inline `<script>` has attributes; `--root` 58 points it at a copy |
 | `tools/preview.ps1` | 1-66 | Local preview builder and server |
@@ -224,6 +224,7 @@ exists), `bookings` and `testimonials` collections, `admins/{uid}` allow-list.
 | `tests/tools/setup.test.mjs` | | `setup.ps1` on scratch theme folders with a fake `firebase.cmd` (Windows only) |
 | `tools/deploy.sh` | 1-119 | SFTP upload used by both deploy workflows; env-driven, pinned host key |
 | `.github/workflows/deploy.yml` | 1-33 | Demo deploy on push to `master` |
+| `theme-template/privacy.html` | 1-89 | Privacy notice template for a theme repo (B17): no scripts, `default-src 'none'` CSP, `[bracketed]` placeholders, README → Privacy |
 | `theme-template/deploy.yml` | 1-49 | Deploy workflow for a theme repo (four `CHANGE` values; the product pin at 35 is still the tag `v1.0.0`, see repo-1 in the findings file) |
 
 ### Docs
