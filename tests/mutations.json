@@ -950,5 +950,26 @@
   "replace": "s.textContent = COPY_DEFAULTS.replyWindow;",
   "run": "pages/index-forms.test.mjs",
   "why": "B4: the forms ignore copy.replyWindow"
+ },
+ {
+  "file": "mailer.php",
+  "find": "if (preg_match('/^[A-Za-z0-9_.@+\\-]+$/', $h)) $pay[] = $label . $h;",
+  "replace": "if ($h !== '') $pay[] = $label . $h;",
+  "run": "php",
+  "why": "B5: a payment handle that is not handle-shaped reaches the mail"
+ },
+ {
+  "file": "mailer.php",
+  "find": "    $out['policy']      = $vars['policy'];",
+  "replace": "",
+  "run": "php",
+  "why": "B5: the confirmation loses the cancellation policy"
+ },
+ {
+  "file": "index.html",
+  "find": "$(id).hidden = !siteCopy(key);",
+  "replace": "$(id).hidden = true;",
+  "run": "pages/index-forms.test.mjs",
+  "why": "B5: the policy never shows on the form"
  }
 ]

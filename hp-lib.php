@@ -21,6 +21,8 @@ function hp_site_config() {
         'siteName'  => $get('siteName'),
         'mailDomain' => $get('mailDomain'),
         'replyWindow' => $get('replyWindow'),
+        'cancellationPolicy' => $get('cancellationPolicy'),
+        'depositNote' => $get('depositNote'),
     ];
 }
 

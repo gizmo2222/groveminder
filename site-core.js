@@ -155,6 +155,8 @@ const COPY_DEFAULTS = {
     rateDetailsPlaceholder: "What you need, how often, any special considerations...",
     rateNotesExample:       "+$10 for weekends",
     replyWindow:            "within 24 hours",
+    cancellationPolicy:     "",
+    depositNote:            "",
 };
 
 function siteCopy(key) {

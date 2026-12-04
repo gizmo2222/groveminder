@@ -72,6 +72,8 @@ const SITE_CONFIG = {
         // rateDetailsPlaceholder: "What you need, how often, any special considerations...",
         // rateNotesExample:       "+$10 for weekends",    // example in the admin's rate notes
         // replyWindow:            "within 24 hours",      // reply promise on the forms and in the visitor emails
+        // cancellationPolicy:     "Free to cancel or move up to 48 hours before; later than that, half the fee is due.",  // booking form and confirmation email; empty = not shown
+        // depositNote:            "A deposit of $20 holds your date.",  // booking form, and in the confirmation email with your payment handles; empty = not shown
     },
 
     // ── Default content ───────────────────────────────────────────────────────
