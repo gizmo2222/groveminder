@@ -799,8 +799,8 @@
  },
  {
   "file": "admin.html",
-  "find": "const snap = await db.collection('testimonials')",
-  "replace": "const snap = await db.collection('testimonials').where('approved', '==', false)",
+  "find": "        const snap = await db.collection('testimonials')",
+  "replace": "        const snap = await db.collection('testimonials').where('approved', '==', false)",
   "run": "pages/admin-bookings.test.mjs",
   "why": "g3: the pending query must not need a composite index"
  },
@@ -1272,5 +1272,82 @@
   "replace": "privacyLink:            \"\",",
   "run": "pages/index-privacy.test.mjs",
   "why": "B17: the footer privacy link has no text by default"
+ },
+ {
+  "file": "admin.html",
+  "find": "return pushed === false && calConfig.method !== 'none';",
+  "replace": "return pushed === false;",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B18: the retry button shows with no push method set"
+ },
+ {
+  "file": "admin.html",
+  "find": "return pushed === false && calConfig.method !== 'none';",
+  "replace": "return !pushed && calConfig.method !== 'none';",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B18: a booking never pushed (calPushed unset) gets the retry button"
+ },
+ {
+  "file": "admin.html",
+  "find": "const pushed = calPushResult.has(b.id) ? calPushResult.get(b.id) : b.calPushed;",
+  "replace": "const pushed = b.calPushed;",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B18: a retry whose flag failed to save is offered again on reload"
+ },
+ {
+  "file": "admin.html",
+  "find": "${listType === 'confirmed' && calPushFailed(b) ? CAL_RETRY_BTN : ''}",
+  "replace": "${calPushFailed(b) ? CAL_RETRY_BTN : ''}",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B18: declined cards get the retry button"
+ },
+ {
+  "file": "admin.html",
+  "find": "card.querySelector('.bk-calretry')?.addEventListener('click', () => retryCalPush(b, card));",
+  "replace": "",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B18: the retry button on a loaded card does nothing"
+ },
+ {
+  "file": "admin.html",
+  "find": "        if (!pushed) addCalRetry(booking);",
+  "replace": "",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B18: a failed push on Confirm shows no retry button until a reload"
+ },
+ {
+  "file": "admin.html",
+  "find": "if (pushed === false) { btn.disabled = false; return; }",
+  "replace": "if (pushed === false) { return; }",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B18: a failed retry leaves the button disabled"
+ },
+ {
+  "file": "admin.html",
+  "find": "if (pushed === null) return;             // nothing to push",
+  "replace": "// nothing to push",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B18: a skipped retry records calPushed true"
+ },
+ {
+  "file": "admin.html",
+  "find": "try { await db.collection('bookings').doc(booking.id).update({ calPushed: true }); } catch { /* it is in the calendar now */ }",
+  "replace": "",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B18: a successful retry is not recorded"
+ },
+ {
+  "file": "admin.html",
+  "find": "calPushResult.set(booking.id, true);",
+  "replace": "",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B18: a retry whose flag failed to save is offered again this visit"
+ },
+ {
+  "file": "admin.html",
+  "find": "        calPushResult.set(booking.id, pushed);",
+  "replace": "",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B18: the confirm result is not remembered, so no retry button until a reload"
  }
 ]

@@ -314,6 +314,7 @@ Each run sends the reminders for tomorrow's bookings once the server's clock has
 ## Admin features
 
 - **Settings** — email, Venmo, Cash App, Zelle, iCal sync URL, email templates, auto-add to calendar
+- **Calendar push retry** — when adding a confirmed booking to your calendar fails, its card shows "Retry adding to calendar" until a try succeeds. The button needs a method set in Settings → Auto-add to Calendar; a retry sends no email.
 - **Reminders** — a switch in Settings, "Email a reminder the day before" (off by default), with a line showing when the server timer last ran; it needs the cron line from step 10 of the setup. Confirmed bookings show "Reminder queued" when one was queued.
 - **Calendar** — click-to-toggle availability, import from Google/Apple/Outlook, and booking requests (with an optional "ask for a review" email once a job is done)
 - **Services** — toggle on/off, edit icon, name, description, and an optional payment link (an `https://` Stripe, Square or PayPal link) that the "Booking confirmed" email adds as a "Pay online:" line for that service. The link is saved in the public `config/settings`, so use a link you are happy for anyone to see. A saved "Booking confirmed" template needs `{payLink}` added to its body by hand; the default template has it.
