@@ -891,3 +891,67 @@ test('nav toggle opens the menu and a link click closes it', async () => {
     assert.ok(!page.$('#navLinks').classList.contains('open'));
     page.close();
 });
+
+// ── B7: JSON-LD ─────────────────────────────────────────────────
+
+const ld = page => {
+    const el = page.$('script#ldBusiness');
+    return el ? { type: el.getAttribute('type'), text: el.textContent, data: JSON.parse(el.textContent) } : null;
+};
+
+test('B7: business: false (the demo) leaves the JSON-LD block out', async () => {
+    const page = await load();
+    assert.equal(ld(page), null);
+    assert.deepEqual(page.errors, []);
+    page.close();
+});
+
+test('B7: an old site-config with no business key still gets a LocalBusiness with the active services', async () => {
+    const page = await load({ email: 'wren@example.com' }, { config: { business: null, heroImage: 'hero.jpg' } });
+    const b = ld(page);
+    const here = page.window.location.href.split(/[?#]/)[0];
+    assert.equal(b.type, 'application/ld+json');
+    assert.equal(b.data['@context'], 'https://schema.org');
+    assert.equal(b.data['@type'], 'LocalBusiness');
+    assert.equal(b.data.name, "Wren's Garden Care");
+    assert.match(b.data.description, /^Garden upkeep/);
+    assert.equal(b.data.email, 'wren@example.com');
+    assert.equal(b.data.url, here);
+    assert.equal(b.data.image, new URL('hero.jpg', here).href);
+    assert.equal('telephone' in b.data, false);
+    const offers = b.data.hasOfferCatalog.itemListElement;
+    const shown = [...page.document.querySelectorAll('.service-name')].map(e => e.textContent);
+    assert.ok(offers.length > 0);
+    assert.deepEqual(offers.map(o => o.itemOffered.name), shown);
+    assert.equal(offers[0].itemOffered['@type'], 'Service');
+    assert.equal(page.document.querySelectorAll('script[type="application/ld+json"]').length, 1);
+    assert.deepEqual(page.errors, []);
+    page.close();
+});
+
+test('B7: business details are added; a bad type or url falls back; "<" cannot close the block', async () => {
+    let page = await load({}, { config: { business: {
+        type: 'HomeAndConstructionBusiness', url: 'https://wren.example/', areaServed: ' Portland, OR ',
+        telephone: '+1-503-555-0100', address: '', priceRange: '$$',
+    } } });
+    const b = ld(page).data;
+    assert.equal(b['@type'], 'HomeAndConstructionBusiness');
+    assert.equal(b.url, 'https://wren.example/');
+    assert.equal(b.areaServed, 'Portland, OR');
+    assert.equal(b.telephone, '+1-503-555-0100');
+    assert.equal(b.priceRange, '$$');
+    assert.equal('address' in b, false, 'empty strings are left out');
+    page.close();
+
+    page = await load({ services: [
+        { id: 'x', icon: '', name: '</script><img src=x>', desc: 'd', active: true },
+        { id: 'y', name: 'Off', desc: '', active: false },
+    ] }, { config: { business: { type: 'Local Business"', url: 'http://[bad' } } });
+    const raw = ld(page);
+    assert.equal(raw.data['@type'], 'LocalBusiness');
+    assert.equal(raw.data.url, page.window.location.href.split(/[?#]/)[0]);
+    assert.ok(!raw.text.includes('<'), raw.text);
+    assert.deepEqual(raw.data.hasOfferCatalog.itemListElement.map(o => o.itemOffered.name), ['</script><img src=x>']);
+    assert.equal(page.document.querySelector('img[src="x"]'), null);
+    page.close();
+});

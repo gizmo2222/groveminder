@@ -38,6 +38,18 @@ const SITE_CONFIG = {
     // to this one and name it here (e.g. "logo.png"). Empty = use the emoji.
     heroImage: "",
 
+    // Optional details for search engines. The public page describes the site as a
+    // schema.org LocalBusiness (name, description, email, services) in a JSON-LD
+    // block; anything set here is added to it. Set business: false to leave it out.
+    business: {
+        // type:       "LocalBusiness",          // or a narrower schema.org type, e.g. "HomeAndConstructionBusiness"
+        // url:        "https://example.com/",   // the site's address; default = the page's own address
+        // areaServed: "Portland, OR",
+        // telephone:  "+1-503-555-0100",
+        // address:    "Portland, OR 97201",     // as you want it shown; leave out for a home business
+        // priceRange: "$$",
+    },
+
     // ── Theme ─────────────────────────────────────────────────────────────────
     // Pick one of the named presets (THEMES in site-core.js), or override individual
     // colors with the `colors` block. The admin panel can switch themes at

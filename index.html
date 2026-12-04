@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ftMlH+S0EH3hGnN2P8A4fBt0uiO5eZtUgWnw9I5Xblg=' 'sha256-2YeXC+yEJz0IDKCyRmB0iUusZSc2Xj+LiMASOQ3yC04=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ftMlH+S0EH3hGnN2P8A4fBt0uiO5eZtUgWnw9I5Xblg=' 'sha256-4QEmqiiWiR2Ffh3W2tUbiRb+acRbvM/u7j+R1vn7Blg=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1313,6 +1313,50 @@ function applyConfig(cfg) {
             <div class="faq-answer"><div class="faq-answer-inner">${esc(item.a)}</div></div>
         </div>`).join('');
     initFaqAccordion();
+
+    // Search engines read the business and its services from a JSON-LD block
+    applyStructuredData(active);
+}
+
+// ── Structured data ────────────────────────────────────────────────
+// A schema.org LocalBusiness built from SITE_CONFIG and the active services,
+// written into a <script type="application/ld+json"> data block (never run as a
+// script, so it needs no CSP hash). SITE_CONFIG.business adds optional details;
+// business: false leaves the block out.
+function applyStructuredData(services) {
+    const old = document.getElementById('ldBusiness');
+    if (old) old.remove();
+    const b = SITE_CONFIG.business;
+    if (b === false) return;
+    const biz = (b && typeof b === 'object') ? b : {};
+    const str = v => (typeof v === 'string' && v.trim()) ? v.trim() : undefined;
+    const abs = v => { try { return v ? new URL(v, location.href).href : undefined; } catch { return undefined; } };
+    const url = abs(str(biz.url)) || location.href.split(/[?#]/)[0];
+    const type = /^[A-Za-z]{1,60}$/.test(biz.type || '') ? biz.type : 'LocalBusiness';
+    const data = {
+        '@context':  'https://schema.org',
+        '@type':     type,
+        name:        str(SITE_CONFIG.siteName),
+        description: str(SITE_CONFIG.heroDesc),
+        url,
+        image:       abs(str(SITE_CONFIG.heroImage)),
+        email:       str(CONTACT_EMAIL),
+        telephone:   str(biz.telephone),
+        address:     str(biz.address),
+        areaServed:  str(biz.areaServed),
+        priceRange:  str(biz.priceRange),
+    };
+    const offers = services.filter(s => str(s.name)).map(s => ({
+        '@type': 'Offer',
+        itemOffered: { '@type': 'Service', name: str(s.name), description: str(s.desc) },
+    }));
+    if (offers.length) data.hasOfferCatalog = { '@type': 'OfferCatalog', name: 'Services', itemListElement: offers };
+    const el = document.createElement('script');
+    el.type = 'application/ld+json';
+    el.id = 'ldBusiness';
+    // "<" escaped, so the text can never close the block when the page is saved as HTML
+    el.textContent = JSON.stringify(data).replace(/</g, '\\u003c');
+    document.head.appendChild(el);
 }
 
 // ── Email ──────────────────────────────────────────────────────────
