@@ -36,14 +36,14 @@ Preview a theme repo laid over the product, or this folder's own `site-config.js
 
 PHP is never run in the preview, so emails and calendar sync do not work there.
 
-### Tests (all four pass on `master` after the phase 10 merge, 2026-11-11)
+### Tests (all four pass on `master` after the backlog B6 merge, 2026-12-04)
 
 | Suite | Command (repo root) | Needs | Covers |
 |---|---|---|---|
-| PHP checks (218, plus 223 unit checks) | `bash tests/php/run.sh` | PHP, Python, curl, Git Bash | All four endpoints under `php -S`, Firestore pointed at a closed port, mail to a local SMTP sink |
+| PHP checks (274, plus 223 unit checks) | `bash tests/php/run.sh` | PHP, Python, curl, Git Bash | All four endpoints under `php -S`, Firestore pointed at a closed port, mail to a local SMTP sink |
 | CSP hashes | `Set-Location tests; npm run test:csp; Set-Location ..` | Node | The sha256 hash list in each page's CSP `<meta>` matches its inline `<script>` blocks |
-| Firestore rules (58) | `Set-Location tests; npm run test:rules; Set-Location ..` | Node, Firebase CLI, a JDK | Every rule in `firestore.rules` under the emulator, a pass and a fail case each, plus empty-string and wrong-type optional fields |
-| Pages (295) | `Set-Location tests; npm run test:pages; Set-Location ..` | Node | `index.html` and `admin.html` in jsdom, demo mode, no network; a `todo` test would mark a known bug not yet fixed (none left since phase 10) |
+| Firestore rules (61) | `Set-Location tests; npm run test:rules; Set-Location ..` | Node, Firebase CLI, a JDK | Every rule in `firestore.rules` under the emulator, a pass and a fail case each, plus empty-string and wrong-type optional fields |
+| Pages (308) | `Set-Location tests; npm run test:pages; Set-Location ..` | Node | `index.html` and `admin.html` in jsdom, demo mode, no network; a `todo` test would mark a known bug not yet fixed (none left since phase 10) |
 
 Page function coverage: `npm run coverage:pages` in `tests` (lists functions no test reaches).
 Mutation check: `npm run test:mutations` in `tests` applies each entry of `tests/mutations.json`
@@ -79,6 +79,9 @@ mode. Do not change the deploy files or GitHub secrets as part of routine work.
 
 Line numbers were refreshed against the code in overhaul phase 9 (branch `overhaul/phase-9`,
 2026-11-11). Search for the symbol if a range has drifted since.
+Backlog rows since then (B4-B7, B11) moved ranges in `index.html`, `admin.html` and `mailer.php`; new
+symbols: `applyStructuredData()` (index.html, B7), `requestReview()` (admin.html, B11), `pay_link_line()`
+(mailer.php, B6, payment link in `booking_confirmed`). See `docs/BACKLOG.md` Done.
 
 ### Configuration and shared logic
 
@@ -92,7 +95,7 @@ Line numbers were refreshed against the code in overhaul phase 9 (branch `overha
 | | 113-147 | `startAppCheck()`: optional Firebase App Check with reCAPTCHA v3; resolves either way |
 | | 148-162 | `COPY_DEFAULTS` 148 and `siteCopy(key)` 159: default UI wording, overridable from `SITE_CONFIG.copy` |
 | `demo-firebase.js` | 1-258 | Offline Firebase stand-in, active only when `SITE_CONFIG.demo`. `localStorage` store (`load`/`save` 19-26, `newId` 26), `seed()` 29, `resetDemo()` 75, fake Firestore (`docSnap` 83, `querySnap` 87, `resolve` 94, `docRef` 100, `query` 123), `db`/`auth` objects 144-169, `fetch` override that answers the PHP endpoints 172-198, demo bar CSS 200, `note()` 216, `addBanner()` 232 (sets `--gm-bar-h`) |
-| `email-templates.json` | 1-11 | Default subject/body for the nine mail types (`booking_visitor`, `booking_admin`, `booking_confirmed`, `booking_declined`, `reference_visitor`, `question_*`, `rates_*`); `{placeholders}` filled by `mailer.php` |
+| `email-templates.json` | 1-11 | Default subject/body for the ten mail types (`booking_visitor`, `booking_admin`, `booking_confirmed`, `booking_declined`, `reference_visitor`, `question_*`, `rates_*`, `review_request`); `{placeholders}` filled by `mailer.php` |
 
 ### Public site: `index.html` (1631 lines)
 
@@ -203,7 +206,7 @@ exists), `bookings` and `testimonials` collections, `admins/{uid}` allow-list.
 | `tests/pages/harness.mjs` | 1-168 | `loadPage(page, {now, config, storage, seed, beforeApp, fetch})` 47 in jsdom, fixed clock, CDN scripts stubbed; `fill` 142, `toastText` 151, `submit` 153, `click` 157, `demoData` 165; `GM_ROOT` (30) points it at another copy of the product |
 | `tests/pages/*.test.mjs` | | `smoke`, `index-calendar` (a1, a2, a5), `index-forms` (a3, a4, a6, g6), `admin-config` (b1-b7), `admin-bookings` (c2, c5, c8, g3), `admin-calendar` (c3, c4, c6, c7, c9), `admin-content`, `demo-core` (f1, f4, `site-core.js`), `csp-tool` (`tools/csp-hashes.mjs` on scratch copies). |
 | `tests/pages/coverage.mjs` | 1-84 | V8 function coverage of the page scripts, inline blocks included |
-| `tests/mutate.mjs` | 1-112 | Mutation runner for `tests/mutations.json` (133 entries, `{file, find, replace, run, why}`) |
+| `tests/mutate.mjs` | 1-112 | Mutation runner for `tests/mutations.json` (149 entries, `{file, find, replace, run, why}`) |
 | `tests/package.json` | 1-21 | `test:rules`, `test:csp`, `test:pages`, `coverage:pages`, `test:mutations`; dev dependencies only |
 | `tools/csp-hashes.mjs` | 1-77 | Rewrites or checks the CSP hash lists (line endings normalised); `processPage()` 37 exits 1 naming the page when the `<meta>`, its `script-src 'self'` list or the inline scripts cannot be found, or an inline `<script>` has attributes; `--root` 58 points it at a copy |
 | `tools/preview.ps1` | 1-66 | Local preview builder and server |

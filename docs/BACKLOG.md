@@ -17,8 +17,9 @@ Constraints every row keeps:
   GitHub secrets are not touched without Nick's yes.
 - A row that changes the data model or who may do what (new Firestore fields with rules, new ways into
   admin actions, deleting data) starts with a short design written under the row's id in
-  `docs/backlog-designs.md`; the session then marks the row `needs-decision` and moves on. Code follows
-  only after Nick approves.
+  `docs/backlog-designs.md`. Since 2026-12-04 (see Decisions) the session takes the design's
+  recommendations as approved and builds it in the same go; the row is `needs-decision` only when the
+  design has a fork its recommendation does not settle.
 - After editing an inline `<script>` in either page, run `node tools/csp-hashes.mjs`.
 
 Sources: **st** = `overhaul-state.md` Deferred, **fi** = `overhaul-findings.md` (by id), **su** =
@@ -32,12 +33,12 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B3 | README upgrade note for v1.3.0 (no config changes, new pin only), next to the v1.1.0 and v1.2.0 notes | st | S | 3 | done 2026-12-04 |
 | B4 | Reply-time promise: `booking_visitor` default text states the expected reply window, from an optional `copy` key with a default | re 1 (first half), su 5 | S | 3 | done |
 | B5 | Cancellation policy and deposit note: optional `copy` text shown on the booking form and in the confirmation mail, optional "deposit requested" line using the payment handles | re 4, su 8 | S | 3 | done |
-| B6 | Optional payment link per service (e.g. Stripe Payment Link URL) set in admin services, shown after a booking is confirmed; rules accept the new field (design first). Design in `docs/backlog-designs.md`: `services[].payLink` in `config/settings`, checked in `mailer.php` and sent as `{payLink}` in the confirmation only. Questions: public settings or `private/rates`? Any https host or an allow-list? Recommend: public, any https host | re 5, su 8 | S | 3 | needs-decision |
-| B7 | `LocalBusiness`/`Service` JSON-LD built from `SITE_CONFIG` in `index.html` (check `csp-hashes.mjs` skips `application/ld+json`), plus a README step for the Google Business Profile appointment link with UTM tags | re 6, su 9 | S | 3 | todo |
+| B6 | Optional payment link per service (e.g. Stripe Payment Link URL) set in admin services, shown after a booking is confirmed; rules accept the new field (design first). Design in `docs/backlog-designs.md`: `services[].payLink` in `config/settings`, checked in `mailer.php` and sent as `{payLink}` in the confirmation only. Approved 2026-12-04 as recommended: public settings, any https host | re 5, su 8 | S | 3 | done 2026-12-04 |
+| B7 | `LocalBusiness`/`Service` JSON-LD built from `SITE_CONFIG` in `index.html` (check `csp-hashes.mjs` skips `application/ld+json`), plus a README step for the Google Business Profile appointment link with UTM tags | re 6, su 9 | S | 3 | done 2026-12-04 |
 | B8 | Pin `theme-template/deploy.yml:35` to a commit SHA instead of the movable tag `v1.0.0`. Recommend: pin the SHA of the release cut after this backlog (or `v1.3.0`, `d4673904cc69af5ddde0a93adfd8825aaa78c88c`, if that comes first). Deploy file: needs Nick's yes | fi repo-1, su 1, st | S | 3 | needs-decision |
 | B9 | Turn on M3 (App Check enforcement) and L11 (API key restriction) in the Firebase / Google Cloud console for the demo and holly-poppins. Console work only Nick can do; B2 documents the steps | fi M3/L11, su 2, st | S | 3 | needs-decision |
 | B10 | Bump holly-poppins' product pin from `b8fb94f` (v1.2.0) to the latest release SHA and let its deploy run. Separate repo and a live deploy: needs Nick's yes. Recommend: do it once, after the release that follows this backlog | st | S | 3 | needs-decision |
-| B11 | Post-job review request: optional `googleReviewUrl` in `SITE_CONFIG`, a "job done" button on confirmed bookings, a new template and `FORMS` entry; sent to every client, no screening by sentiment | re 3, su 7 | M | 3 | todo |
+| B11 | Post-job review request: optional `googleReviewUrl` in `SITE_CONFIG`, a "job done" button on confirmed bookings, a new template and `FORMS` entry; sent to every client, no screening by sentiment | re 3, su 7 | M | 3 | done 2026-12-04 |
 | B12 | Guided setup: `tools/setup.ps1` checklist (Firebase project, rules deploy, admin uid, secrets, theme repo) with `-WhatIf` and a test, plus a first-run panel in admin that flags missing settings | re 9, su 10 | M | 3 | todo |
 | B13a | One-click confirm or decline from the admin email, step 1: design and security review (token = HMAC over booking id, action and expiry with a key in the secrets folder; single use; the GET only shows a confirm page, so a mail scanner's fetch changes nothing) | re 1, su 5 | M | 3 | todo |
 | B13b | One-click links, step 2: the PHP endpoint and token check, with `run.sh` tests | re 1 | M | 3 | blocked: waits for B13a approval |
@@ -96,6 +97,12 @@ building" list stays out.
   were split into the step rows above. Each design step (`a`) is `todo`; when its design is written the
   session marks it `needs-decision`. The later steps stay `blocked` until Nick approves that design,
   then the orchestrator sets them to `todo`.
+- 2026-12-04, Nick (standing): take all the recommended decisions and work the whole backlog. B6's
+  design is approved as recommended (public `config/settings`, any https host). From now on a
+  design-first row is written and built in one go, its recommendations taken as approved; it is
+  `needs-decision` only if a fork is left that its recommendation does not settle. Rows `blocked`
+  waiting for a design's approval unblock once that design is written. B8 and B10 stay
+  `needs-decision`; B9 is Nick's console work. The header constraints still apply.
 
 ## Done
 
@@ -115,3 +122,15 @@ building" list stays out.
 - **B5** (2026-12-04, `626788f`, merge `1d9afff`). The optional `copy.cancellationPolicy` and `copy.depositNote`
   (empty means hidden) show under the booking form and reach `booking_confirmed` through `{policy}{deposit}`.
   The deposit line lists the saved handles that are handle-shaped. Saved templates need the placeholders added by hand (see README).
+- **B7** (2026-12-04, `a9c1cea`, merge `710be97`). `index.html` writes a `LocalBusiness` JSON-LD block with its
+  active services from `SITE_CONFIG` (`applyStructuredData()`, optional `business` key, `business: false` turns
+  it off; `<` escaped). README step 9 covers the Google Business Profile booking link with UTM tags.
+- **B11** (2026-12-04, `3db4f0a`, merge `7f64237`). Optional `googleReviewUrl`: confirmed bookings get a "Job done,
+  ask for a review" button (`requestReview()`), which sends the new `review_request` mail (tenth type) through
+  `mailer.php` (admin only) and records `reviewRequestedAt` on the booking. No button when the key is empty.
+- **B6** (2026-12-04, `279ba2e`, merge `e0f821b`). Each service has an optional `payLink`, saved in public
+  `config/settings`. `pay_link_line()` in `mailer.php` adds "Pay online:" to the `booking_confirmed` copy only,
+  for the booked service's saved https link (500 chars max; posted links ignored). Saved templates need `{payLink}`.
+
+Next: B12 (guided setup). Its worker brief is in the session notes folder as `B12-brief.md`; it is an M row for a
+Sonnet worker in its own worktree.
