@@ -443,6 +443,35 @@ v1.2.0 also makes `ical-proxy.php` refuse private and internal addresses and fee
 
 `tools/deploy.sh` never uploads this file, so deploys neither add nor overwrite it.
 
+#### v1.3.0
+
+v1.3.0 is the overhaul release: about 40 bug fixes across both pages and the PHP endpoints, 16 security fixes in `mailer.php`, `hp-lib.php`, `cal-push.php` and `ical-proxy.php`, a keyboard star picker on the reference form, contrast, focus and mobile layout fixes, and the test suites.
+
+Nothing to change in the theme: the Firestore rules, the `site-config.js` keys and the default email templates are the same as in v1.2.0. Only the pin moves.
+
+1. In this repo, note the release's commit SHA, then go to the theme repo (for example `F:\dev\holly-poppins`):
+
+   ```powershell
+   $sha = git rev-parse "v1.3.0^{commit}"
+   ```
+
+   ```powershell
+   Set-Location F:\dev\holly-poppins
+   ```
+
+2. Pin the new release by its commit SHA and push to deploy:
+
+   ```powershell
+   $f = "$PWD\.github\workflows\deploy.yml"; $t = [System.IO.File]::ReadAllText($f); $t = $t -replace 'ref: [0-9a-f]{40}', "ref: $sha"; [System.IO.File]::WriteAllText($f, $t)
+   ```
+
+   ```powershell
+   git commit -am "Use GroveMinder v1.3.0"; if ($?) { git push }
+   ```
+
+3. Once the deploy has finished, do a hard refresh of the public site and the admin panel, then send a test booking and confirm it from the admin panel, so you see both emails arrive (and the calendar push, if you use one).
+4. If the site has not done them yet, do the two console steps in [setup step 8](#8-lock-down-the-live-project-console-only): restrict the API key and enforce App Check.
+
 ## Tests
 
 The tests run only on this machine. The rules tests use the Firestore emulator with a `demo-` project, and the PHP checks use `php -S`, with Firestore pointed at a closed local port and mail sent to a local SMTP sink. Nothing reaches a live project or site.
