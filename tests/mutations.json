@@ -1062,5 +1062,26 @@
   "replace": "",
   "run": "pages/admin-config.test.mjs",
   "why": "B12: Hide is not remembered across reloads"
+ },
+ {
+  "file": "mailer.php",
+  "find": "{20}$/D', $bookingId",
+  "replace": "{1,40}$/D', $bookingId",
+  "run": "php",
+  "why": "B13c: booking id length not checked"
+ },
+ {
+  "file": "hp-lib.php",
+  "find": "'~^https://[^\\s\\x00-\\x1f\\x7f\"\\'<>\\\\\\\\]+$~', $siteUrl",
+  "replace": "'~^https?://[^\\s\\x00-\\x1f\\x7f\"\\'<>\\\\\\\\]+$~', $siteUrl",
+  "run": "php",
+  "why": "B13c: siteUrl may be plain http"
+ },
+ {
+  "file": "mailer.php",
+  "find": "$out['bookingLink'] = '';",
+  "replace": "$out['bookingLink'] = $vars['bookingLink'];",
+  "run": "php",
+  "why": "B13c: booking link leaks into visitor copies"
  }
 ]
