@@ -771,9 +771,11 @@
             .admin-header .btn-primary { padding: 0.55rem 0.8rem; }
             .admin-header .btn-ghost { padding: 0.5rem 0.7rem; }
             .admin-user, .view-site-text { display: none; }
-            .tab-btn { padding: 1rem 0.8rem; }
+            /* Five tabs wrap to two rows instead of scrolling sideways (backlog B15):
+               each row fills the width, every tab stays one tap away. */
+            .tab-btn { padding: 0.85rem 0.6rem; flex: 1 1 auto; margin-bottom: 0; }
             .admin-content { padding: 1.5rem 1rem; }
-            .tab-nav { padding: 0 1rem; overflow-x: auto; }
+            .tab-nav { padding: 0 1rem; flex-wrap: wrap; }
         }
         /* ── Shared utility classes (replace inline styles) ──── */
         .note { color: var(--text-light); font-size: 0.875rem; }
