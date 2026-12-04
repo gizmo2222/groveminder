@@ -134,6 +134,20 @@ test('B4: the reply promise on the forms comes from copy.replyWindow, default wi
     page.close();
 });
 
+test('B5: cancellation policy and deposit note show on the booking form only when set', async () => {
+    let page = await load();
+    assert.equal(page.$('#bookPolicy').hidden, true);
+    assert.equal(page.$('#bookDeposit').hidden, true);
+    page.close();
+    page = await loadPage('index.html', { now: NOW, config: { copy: { cancellationPolicy: 'Cancel <i>free</i> up to 48 hours before.', depositNote: 'A $20 deposit holds the date.' } } });
+    assert.equal(page.$('#bookPolicy').hidden, false);
+    assert.equal(page.$('#bookPolicy').textContent, 'Cancel <i>free</i> up to 48 hours before.');
+    assert.equal(page.$('#bookPolicy i'), null);
+    assert.equal(page.$('#bookDeposit').hidden, false);
+    assert.equal(page.$('#bookDeposit').textContent, 'A $20 deposit holds the date.');
+    page.close();
+});
+
 test('booking date field gets min = today and max = two years on', async () => {
     const page = await load();
     assert.equal(page.$('#b-date').min, '2026-03-15');

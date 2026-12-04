@@ -77,6 +77,22 @@ $saved     = is_array($settings['emailTemplates'] ?? null) ? $settings['emailTem
 $defaults  = json_decode(@file_get_contents(__DIR__ . '/email-templates.json'), true) ?: [];
 $adminEmail = filter_var($settings['email'] ?? '', FILTER_VALIDATE_EMAIL) ?: '';
 
+// The cancellation policy and deposit note for the confirmation copy, from site-config.js.
+// Each placeholder brings its own blank line, so a template reads the same when it is unset.
+// The deposit line lists the saved payment handles, kept to handle characters only.
+$policy  = hp_one_line(hp_site_config()['cancellationPolicy'], 500);
+$deposit = hp_one_line(hp_site_config()['depositNote'], 300);
+if ($deposit !== '') {
+    $pay = [];
+    foreach (['venmoHandle' => 'Venmo @', 'cashappHandle' => 'Cash App $', 'zelleHandle' => 'Zelle '] as $k => $label) {
+        $h = hp_one_line($settings[$k] ?? '', 100);
+        if (preg_match('/^[A-Za-z0-9_.@+\-]+$/', $h)) $pay[] = $label . $h;
+    }
+    if ($pay) $deposit .= "\nPay by: " . implode(', ', $pay);
+}
+$vars['policy']  = $policy  !== '' ? "\n\n" . $policy  : '';
+$vars['deposit'] = $deposit !== '' ? "\n\n" . $deposit : '';
+
 // What a visitor copy may say. Anyone can enter any address as "their" email, so
 // nothing the visitor typed goes into the message, except a service name that is
 // one of the saved services and a date that is a real YYYY-MM-DD date.
@@ -84,6 +100,8 @@ function visitor_copy_vars($vars, $settings) {
     $out = array_fill_keys(['name', 'email', 'phone', 'notes', 'question', 'details', 'time', 'service', 'date'], '');
     $out['siteName'] = $vars['siteName'];
     $out['replyWindow'] = $vars['replyWindow'];
+    $out['policy']      = $vars['policy'];
+    $out['deposit']     = $vars['deposit'];
     $names = [];
     foreach (is_array($settings['services'] ?? null) ? $settings['services'] : [] as $s) {
         if (is_array($s) && is_string($s['name'] ?? null) && $s['name'] !== '') $names[] = $s['name'];

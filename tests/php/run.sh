@@ -410,6 +410,27 @@ check '  ...with the visitor name when it looks like a name' 'Hi Fay,' "$m"
 check '  ...and the real date and time' 'Date:    2026-12-24 at 14:00' "$m"
 check '  ...Reply-To is the admin' 'Reply-To: admin@example.test' "$m"
 check '  ...no copy goes to the admin' '0' "$(count "$(mail_to admin@example.test)")"
+refute 'B5: no policy set, the confirmation has no policy line' 'cancel' "$m"
+refute '  ...and no deposit line' 'Pay by' "$m"
+fresh
+cat > "$WORK/admin/settings.json" <<'EOF'
+{"email":"admin@example.test","services":[{"name":"Garden Tidy"}],"venmoHandle":"wren-demo","cashappHandle":"bad handle\nBcc: x@evil.test","zelleHandle":"pay@example.test"}
+EOF
+sed -i 's#// cancellationPolicy: .*#cancellationPolicy: "Free to cancel up to 48 hours before.",#; s#// depositNote: .*#depositNote: "A deposit of $20 holds your date.",#' "$WORK/admin/site-config.js"
+mp $A booking_confirmed '{"name":"Ivy","email":"ivy@example.test","service":"Garden Tidy","date":"2026-12-24"}' >/dev/null; sleep 1
+m=$(mail_to ivy@example.test)
+check 'B5: copy.cancellationPolicy is in the confirmation' 'Free to cancel up to 48 hours before.' "$m"
+check '  ...so is copy.depositNote' 'A deposit of $20 holds your date.' "$m"
+check '  ...with the saved handles that look like handles' 'Pay by: Venmo @wren-demo, Zelle pay@example.test' "$m"
+refute '  ...and not one that does not' 'evil.test' "$m"
+check '  ...the template still ends as before' 'Looking forward to it!' "$m"
+fresh
+mp $A booking '{"email":"ivy2@example.test","service":"Garden Tidy","date":"2026-12-24"}' >/dev/null; sleep 1
+refute '  ...the request copy carries neither' 'Free to cancel' "$(mail_to ivy2@example.test)"
+sed -i 's#^\(\s*\)cancellationPolicy: .*#\1// cancellationPolicy: x#; s#^\(\s*\)depositNote: .*#\1// depositNote: x#' "$WORK/admin/site-config.js"
+cat > "$WORK/admin/settings.json" <<'EOF'
+{"email":"admin@example.test","services":[{"name":"Garden Tidy"}]}
+EOF
 fresh
 check 'booking_declined sends the declined template' 'Unfortunately' "$(mp $A booking_declined '{"name":"Gus","email":"gus@example.test","service":"Garden Tidy","date":"2026-12-25"}' >/dev/null; sleep 1; mail_to gus@example.test)"
 check '  ...with a saved service kept' 'Garden Tidy' "$(mail_to gus@example.test)"

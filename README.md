@@ -112,6 +112,10 @@ const SITE_CONFIG = {
         // roleExample, ratesIntro, rateDetailsPlaceholder, rateNotesExample
         // replyWindow: "within 24 hours" (the reply promise on the forms and, through
         // {replyWindow}, in the default visitor emails)
+        // cancellationPolicy, depositNote: empty by default. When set, each shows under
+        // the booking form and, through {policy} and {deposit}, in the confirmation email
+        // (the deposit line lists the saved Venmo, Cash App and Zelle handles). A saved
+        // "Booking confirmed" template needs {policy}{deposit} added to its body by hand.
     },
 
     defaultServices: [ /* edit or replace */ ],
