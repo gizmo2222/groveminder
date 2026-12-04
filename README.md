@@ -462,7 +462,11 @@ Nothing to change in the theme: the Firestore rules, the `site-config.js` keys a
 2. Pin the new release by its commit SHA and push to deploy:
 
    ```powershell
-   $f = "$PWD\.github\workflows\deploy.yml"; $t = [System.IO.File]::ReadAllText($f); $t = $t -replace 'ref: [0-9a-f]{40}', "ref: $sha"; [System.IO.File]::WriteAllText($f, $t)
+   $f = "$PWD\.github\workflows\deploy.yml"; $t = [System.IO.File]::ReadAllText($f); $t = $t -replace 'ref: [0-9a-f]{40}[^\r\n]*', "ref: $sha  # v1.3.0"; [System.IO.File]::WriteAllText($f, $t)
+   ```
+
+   ```powershell
+   Select-String -Path .github\workflows\deploy.yml -Pattern 'ref:'
    ```
 
    ```powershell
