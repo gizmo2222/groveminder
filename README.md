@@ -319,6 +319,7 @@ Each run sends the reminders for tomorrow's bookings once the server's clock has
 - **Rates** — private reference rates (shown publicly only if you choose)
 - **Testimonials** — approve or dismiss submitted ones, edit or remove approved ones
 - **FAQ** — add, edit, delete questions and answers
+- **Backup** — at the bottom of Settings, download bookings (every one, not just the newest 100), testimonials (approved and pending) and settings (hidden rates included) as CSV files for Excel, Numbers or Google Sheets. Calendar passwords and keys are never in them. Cells that start with `=`, `+`, `-` or `@` get a leading `'` so a spreadsheet never runs visitor text as a formula.
 - **Appearance** — pick a colour theme (Grove, Coastal, Lavender, Slate, Terracotta); hidden when the site sets `themePicker: false`
 
 ## Security and spam protection
