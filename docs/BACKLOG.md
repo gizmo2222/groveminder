@@ -30,9 +30,9 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B1 | `tools/csp-hashes.mjs --check` fails loudly (non-zero, named page) when a CSP `<meta>` or the inline-script pattern stops matching; add a test | fi tooling-9, su 4, st | S | 3 | done 2026-12-04 |
 | B2 | README setup list: add the two live-console steps, enforce App Check (M3) and restrict the web API key to the site's domains (L11) | fi M3/L11, su 2, st | S | 3 | done 2026-12-04 |
 | B3 | README upgrade note for v1.3.0 (no config changes, new pin only), next to the v1.1.0 and v1.2.0 notes | st | S | 3 | done 2026-12-04 |
-| B4 | Reply-time promise: `booking_visitor` default text states the expected reply window, from an optional `copy` key with a default | re 1 (first half), su 5 | S | 3 | todo |
-| B5 | Cancellation policy and deposit note: optional `copy` text shown on the booking form and in the confirmation mail, optional "deposit requested" line using the payment handles | re 4, su 8 | S | 3 | todo |
-| B6 | Optional payment link per service (e.g. Stripe Payment Link URL) set in admin services, shown after a booking is confirmed; rules accept the new field (design first) | re 5, su 8 | S | 3 | todo |
+| B4 | Reply-time promise: `booking_visitor` default text states the expected reply window, from an optional `copy` key with a default | re 1 (first half), su 5 | S | 3 | done |
+| B5 | Cancellation policy and deposit note: optional `copy` text shown on the booking form and in the confirmation mail, optional "deposit requested" line using the payment handles | re 4, su 8 | S | 3 | done |
+| B6 | Optional payment link per service (e.g. Stripe Payment Link URL) set in admin services, shown after a booking is confirmed; rules accept the new field (design first). Design in `docs/backlog-designs.md`: `services[].payLink` in `config/settings`, checked in `mailer.php` and sent as `{payLink}` in the confirmation only. Questions: public settings or `private/rates`? Any https host or an allow-list? Recommend: public, any https host | re 5, su 8 | S | 3 | needs-decision |
 | B7 | `LocalBusiness`/`Service` JSON-LD built from `SITE_CONFIG` in `index.html` (check `csp-hashes.mjs` skips `application/ld+json`), plus a README step for the Google Business Profile appointment link with UTM tags | re 6, su 9 | S | 3 | todo |
 | B8 | Pin `theme-template/deploy.yml:35` to a commit SHA instead of the movable tag `v1.0.0`. Recommend: pin the SHA of the release cut after this backlog (or `v1.3.0`, `d4673904cc69af5ddde0a93adfd8825aaa78c88c`, if that comes first). Deploy file: needs Nick's yes | fi repo-1, su 1, st | S | 3 | needs-decision |
 | B9 | Turn on M3 (App Check enforcement) and L11 (API key restriction) in the Firebase / Google Cloud console for the demo and holly-poppins. Console work only Nick can do; B2 documents the steps | fi M3/L11, su 2, st | S | 3 | needs-decision |
@@ -109,3 +109,9 @@ building" list stays out.
 - **B3** (2026-12-04). README v1.3.0 upgrade note: no rules, config-key or template changes; moves the pin
   (and its `# vX` comment, checked on a copy of holly-poppins' `deploy.yml`), then a mail check and step 8.
   B10 can follow it as written once Nick says yes.
+- **B4** (2026-12-04, `834bcee`, merge `3e9a9d1`). The optional `copy.replyWindow` (default "within 24 hours") is
+  shown on the booking and Q&A forms and their success notes, and reaches the booking, question and rates
+  visitor emails through `{replyWindow}`. `hp_site_config()` reads it and `mailer.php` caps it at 60 chars.
+- **B5** (2026-12-04, `626788f`, merge `1d9afff`). The optional `copy.cancellationPolicy` and `copy.depositNote`
+  (empty means hidden) show under the booking form and reach `booking_confirmed` through `{policy}{deposit}`.
+  The deposit line lists the saved handles that are handle-shaped. Saved templates need the placeholders added by hand (see README).
