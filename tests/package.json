@@ -8,6 +8,7 @@
     "test:csp": "node ../tools/csp-hashes.mjs --check",
     "test:pages": "node --test \"pages/*.test.mjs\"",
     "coverage:pages": "node pages/coverage.mjs --list",
+    "test:setup": "node --test \"tools/*.test.mjs\"",
     "test:mutations": "node mutate.mjs mutations.json"
   },
   "devDependencies": {
