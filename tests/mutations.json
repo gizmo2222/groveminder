@@ -1195,5 +1195,47 @@
   "replace": "JSON.stringify({ form, vars, ...extra })",
   "run": "pages/admin-bookings.test.mjs",
   "why": "B14c: an extra field can replace form or vars"
+ },
+ {
+  "file": "admin.html",
+  "find": "if (/^[=+\\-@\\t\\r]/.test(s)) s = \"'\" + s;",
+  "replace": "if (/^=/.test(s)) s = \"'\" + s;",
+  "run": "pages/admin-export.test.mjs",
+  "why": "B16: a cell starting + - @ or tab runs as a formula in a spreadsheet"
+ },
+ {
+  "file": "admin.html",
+  "find": "replace(/\"/g, '\"\"')",
+  "replace": "replace(/\"/, '\"\"')",
+  "run": "pages/admin-export.test.mjs",
+  "why": "B16: a second quote in a cell breaks the CSV"
+ },
+ {
+  "file": "admin.html",
+  "find": "new Blob([String.fromCharCode(0xFEFF) + text]",
+  "replace": "new Blob([text]",
+  "run": "pages/admin-export.test.mjs",
+  "why": "B16: without the BOM Excel misreads accented text"
+ },
+ {
+  "file": "admin.html",
+  "find": "const snap = await db.collection('bookings').orderBy('createdAt', 'desc').get();",
+  "replace": "const snap = await db.collection('bookings').orderBy('createdAt', 'desc').limit(100).get();",
+  "run": "pages/admin-export.test.mjs",
+  "why": "B16: the backup drops bookings past the newest 100"
+ },
+ {
+  "file": "admin.html",
+  "find": "rows.forEach(r => Object.keys(r).forEach(k => { if (!first.includes(k)) extra.add(k); }));",
+  "replace": "",
+  "run": "pages/admin-export.test.mjs",
+  "why": "B16: fields outside the known columns are lost"
+ },
+ {
+  "file": "admin.html",
+  "find": "const rows = (config.testimonials || []).map(t => ({ status: 'approved', ...t }));",
+  "replace": "const rows = [];",
+  "run": "pages/admin-export.test.mjs",
+  "why": "B16: approved testimonials are left out of the backup"
  }
 ]

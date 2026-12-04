@@ -145,7 +145,9 @@ symbols: `applyStructuredData()` (index.html, B7), `requestReview()` (admin.html
 | 2009-2175 | Bookings: `loadBookings()` 2009, `renderBookingList()` 2049, `noteHtml()` 2086, `showPendingEmptyIfNone()` 2090, `escHtml()` 2095, `authHeaders()` 2100 (`X-Firebase-Token`), `setBookingStatus()` 2105, `confirmBooking()` 2120 and `declineBooking()` 2132 (both send the booking `id`, B14c), `REMINDER_BADGE` 2140, `remindersQueued` 2141 and `noteReminderQueued()` 2143 (B14c: saves `reminderQueued` on the booking, "Reminder queued" note), `requestReview()` 2161 (B11) |
 | 2176-2301 | `calPush(booking)` 2176 posts to `cal-push.php`; `EMAIL_TEMPLATE_TYPES` 2217 (eleven, `booking_reminder` B14c); `sendMail(form, vars, extra)` 2240 posts to `mailer.php` and returns its reply; `fmtAgo()` 2257 and `loadCronStatus()` 2266 (B14c, admin-only `cron_status`, fills `#cron-status`); `buildVars()` 2290 |
 | 2302-2341 | Email templates: `renderTemplateEditor()` 2302, `readTemplatesFromUI()` 2331 |
-| 2342-2349 | `showToast()` |
+| 1030-1036 | Settings → Backup (B16): `#exportBookingsBtn`, `#exportTestimonialsBtn`, `#exportSettingsBtn` |
+| 2351-2424 | CSV backup (B16): `csvCell()` 2354 (quotes, defuses `= + - @` tab CR), `toCsv()` 2363, `downloadCsv()` (BOM, CRLF), `exportCsv()`, `bookingRows()` 2400 (all, not 100), `testimonialRows()` 2408, `settingsRows()` 2416 (no `private/calendar`) |
+| 2425-2432 | `showToast()` |
 
 ### PHP endpoints
 
@@ -211,9 +213,9 @@ exists), `bookings` and `testimonials` collections, `admins/{uid}` allow-list.
 | `tests/rules.test.js` | 15-58 | Emulator setup, `anon`/`user`/`admin` contexts, fixtures |
 | | 60-304 | 58 tests grouped by collection (admins, config, private, testimonials, bookings, catch-all); optional fields as empty strings and wrong types 183; remaining access branches 276 |
 | `tests/pages/harness.mjs` | 1-168 | `loadPage(page, {now, config, storage, seed, beforeApp, fetch})` 47 in jsdom, fixed clock, CDN scripts stubbed; `fill` 142, `toastText` 151, `submit` 153, `click` 157, `demoData` 165; `GM_ROOT` (30) points it at another copy of the product |
-| `tests/pages/*.test.mjs` | | `smoke`, `index-calendar` (a1, a2, a5), `index-forms` (a3, a4, a6, g6), `admin-config` (b1-b7), `admin-bookings` (c2, c5, c8, g3), `admin-calendar` (c3, c4, c6, c7, c9), `admin-content`, `demo-core` (f1, f4, `site-core.js`), `csp-tool` (`tools/csp-hashes.mjs` on scratch copies). |
+| `tests/pages/*.test.mjs` | | `smoke`, `index-calendar` (a1, a2, a5), `index-forms` (a3, a4, a6, g6), `admin-config` (b1-b7), `admin-bookings` (c2, c5, c8, g3), `admin-calendar` (c3, c4, c6, c7, c9), `admin-content`, `admin-export` (B16 CSV), `demo-core` (f1, f4, `site-core.js`), `csp-tool` (`tools/csp-hashes.mjs` on scratch copies). |
 | `tests/pages/coverage.mjs` | 1-84 | V8 function coverage of the page scripts, inline blocks included |
-| `tests/mutate.mjs` | 1-112 | Mutation runner for `tests/mutations.json` (171 entries, `{file, find, replace, run, why}`) |
+| `tests/mutate.mjs` | 1-112 | Mutation runner for `tests/mutations.json` (177 entries, `{file, find, replace, run, why}`) |
 | `tests/package.json` | 1-21 | `test:rules`, `test:csp`, `test:pages`, `coverage:pages`, `test:mutations`; dev dependencies only |
 | `tools/csp-hashes.mjs` | 1-77 | Rewrites or checks the CSP hash lists (line endings normalised); `processPage()` 37 exits 1 naming the page when the `<meta>`, its `script-src 'self'` list or the inline scripts cannot be found, or an inline `<script>` has attributes; `--root` 58 points it at a copy |
 | `tools/preview.ps1` | 1-66 | Local preview builder and server |

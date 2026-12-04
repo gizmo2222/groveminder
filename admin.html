@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-MiJo64VS46GcAMDGvQC0ju1v1EzeaxcgDeoECW8+bTk=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-ousd7iTQmibQ0Kh1xUkLJpZgxdM7vb5KT1v+ErAwUWI=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1026,6 +1026,15 @@
                 <h2 class="section-heading">Email Templates</h2>
                 <p class="note mb-125">Customize messages sent automatically. Use <code>{name}</code>, <code>{service}</code>, <code>{date}</code>, <code>{time}</code>, <code>{email}</code>, <code>{siteName}</code> as placeholders.</p>
                 <div id="email-templates-list"></div>
+
+                <h2 class="section-heading">Backup</h2>
+                <p class="note">Download your data as CSV files that open in Excel, Numbers or Google Sheets. Keep a copy somewhere safe: it is your record of every booking and review.</p>
+                <div class="row-center mt-75">
+                    <button type="button" class="btn-sm" id="exportBookingsBtn">Download bookings</button>
+                    <button type="button" class="btn-sm" id="exportTestimonialsBtn">Download testimonials</button>
+                    <button type="button" class="btn-sm" id="exportSettingsBtn">Download settings</button>
+                </div>
+                <p class="field-hint">Calendar passwords and keys are never included.</p>
 
             </div>
 
@@ -2339,6 +2348,80 @@ function readTemplatesFromUI() {
 }
 
 // ── Toast ─────────────────────────────────────────────────────────
+// ── CSV backup (B16) ──────────────────────────────────────────────
+// One cell: timestamps as ISO text, objects as JSON, everything quoted. A leading
+// = + - @ tab or CR gets a ' so a spreadsheet never runs visitor text as a formula.
+function csvCell(v) {
+    if (v && typeof v.toDate === 'function') v = v.toDate().toISOString();
+    else if (v && typeof v === 'object') v = JSON.stringify(v);
+    let s = v == null ? '' : String(v);
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return '"' + s.replace(/"/g, '""') + '"';
+}
+
+// Rows of objects → CSV text. Known columns first, then any other field in name order.
+function toCsv(rows, first) {
+    const extra = new Set();
+    rows.forEach(r => Object.keys(r).forEach(k => { if (!first.includes(k)) extra.add(k); }));
+    const cols = [...first, ...[...extra].sort()];
+    return [cols, ...rows.map(r => cols.map(c => r[c]))]
+        .map(line => line.map(csvCell).join(','))
+        .join('\r\n') + '\r\n';
+}
+
+function csvFileName(what) {
+    const slug = String(SITE_CONFIG.siteName || 'site').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'site';
+    return `${slug}-${what}-${localIso(new Date())}.csv`;
+}
+
+// The BOM makes Excel read the file as UTF-8.
+function downloadCsv(what, text) {
+    const url = URL.createObjectURL(new Blob([String.fromCharCode(0xFEFF) + text], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = csvFileName(what);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function exportCsv(what, build) {
+    try {
+        const { rows, first } = await build();
+        downloadCsv(what, toCsv(rows, first));
+        showToast(`Downloaded ${rows.length} ${rows.length === 1 ? 'row' : 'rows'}.`);
+    } catch (e) {
+        showToast(`Couldn't download the ${what}: ${e.message}`, 'error');
+    }
+}
+
+// Every booking, not just the 100 newest the Calendar tab shows
+async function bookingRows() {
+    const snap = await db.collection('bookings').orderBy('createdAt', 'desc').get();
+    const rows = [];
+    snap.forEach(doc => rows.push({ id: doc.id, ...doc.data() }));
+    return { rows, first: ['id', 'status', 'createdAt', 'date', 'time', 'service', 'name', 'email', 'phone', 'notes'] };
+}
+
+// Approved testimonials live in the settings; pending ones in their own collection
+async function testimonialRows() {
+    const snap = await db.collection('testimonials').orderBy('createdAt', 'desc').get();
+    const rows = (config.testimonials || []).map(t => ({ status: 'approved', ...t }));
+    snap.forEach(doc => rows.push({ status: 'pending', id: doc.id, ...doc.data() }));
+    return { rows, first: ['status', 'name', 'role', 'stars', 'quote', 'createdAt', 'id'] };
+}
+
+// One row per setting as loaded (hidden rates included); private/calendar is left out
+async function settingsRows() {
+    const rows = Object.keys(config).sort().map(k => ({ setting: k, value: config[k] }));
+    return { rows, first: ['setting', 'value'] };
+}
+
+document.getElementById('exportBookingsBtn').addEventListener('click', () => exportCsv('bookings', bookingRows));
+document.getElementById('exportTestimonialsBtn').addEventListener('click', () => exportCsv('testimonials', testimonialRows));
+document.getElementById('exportSettingsBtn').addEventListener('click', () => exportCsv('settings', settingsRows));
+
 function showToast(msg, type = 'success') {
     const t = document.getElementById('toast');
     t.textContent = msg;
