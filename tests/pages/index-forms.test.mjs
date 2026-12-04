@@ -119,6 +119,21 @@ test('applyMeta never parses the site name as HTML; copy overrides win', async (
     page.close();
 });
 
+test('B4: the reply promise on the forms comes from copy.replyWindow, default within 24 hours', async () => {
+    let page = await load();
+    const spans = [...page.window.document.querySelectorAll('.reply-window')];
+    assert.equal(spans.length, 3);
+    assert.ok(spans.every(s => s.textContent === 'within 24 hours'));
+    assert.match(page.$('#bookSuccess').textContent, /in touch within 24 hours to confirm/);
+    page.close();
+    page = await loadPage('index.html', { now: NOW, config: { copy: { replyWindow: 'within two working days <b>' } } });
+    assert.match(page.$('#bookSuccess').textContent, /in touch within two working days <b> to confirm/);
+    assert.match(page.$('.form-note').textContent, /get back to you within two working days <b>\./);
+    assert.match(page.$('#qaSuccess').textContent, /reply to your email within two working days <b>\./);
+    assert.equal(page.$('.form-note b'), null);
+    page.close();
+});
+
 test('booking date field gets min = today and max = two years on', async () => {
     const page = await load();
     assert.equal(page.$('#b-date').min, '2026-03-15');

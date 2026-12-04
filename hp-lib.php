@@ -20,6 +20,7 @@ function hp_site_config() {
         'projectId' => $get('projectId'),
         'siteName'  => $get('siteName'),
         'mailDomain' => $get('mailDomain'),
+        'replyWindow' => $get('replyWindow'),
     ];
 }
 

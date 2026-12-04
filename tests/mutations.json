@@ -929,5 +929,26 @@
   "replace": "foreach ((array)@gethostbynamel($host) as $ip)",
   "run": "php",
   "why": "ical-proxy 502: an unresolvable name gives no false address"
+ },
+ {
+  "file": "mailer.php",
+  "find": "    $out['replyWindow'] = $vars['replyWindow'];",
+  "replace": "",
+  "run": "php",
+  "why": "B4: visitor copies lose the reply promise"
+ },
+ {
+  "file": "hp-lib.php",
+  "find": "        'replyWindow' => $get('replyWindow'),",
+  "replace": "        'replyWindow' => '',",
+  "run": "php",
+  "why": "B4: copy.replyWindow in site-config.js is ignored"
+ },
+ {
+  "file": "index.html",
+  "find": "s.textContent = siteCopy('replyWindow');",
+  "replace": "s.textContent = COPY_DEFAULTS.replyWindow;",
+  "run": "pages/index-forms.test.mjs",
+  "why": "B4: the forms ignore copy.replyWindow"
  }
 ]

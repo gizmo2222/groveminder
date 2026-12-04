@@ -57,6 +57,8 @@ foreach (['notes', 'question', 'details'] as $k)          $vars[$k] = hp_multi_l
 $time = hp_one_line($raw['time'] ?? '', 20);
 $vars['time']     = $time !== '' ? " at {$time}" : '';
 $vars['siteName'] = hp_site_config()['siteName'];
+// The reply promise in the visitor copies: copy.replyWindow in site-config.js, or the default.
+$vars['replyWindow'] = hp_one_line(hp_site_config()['replyWindow'], 60) ?: 'within 24 hours';
 
 $visitorEmail = filter_var($vars['email'], FILTER_VALIDATE_EMAIL) ?: '';
 // FILTER_VALIDATE_EMAIL accepts quoted local parts such as "a,b@evil.test"@x.test, which a
@@ -81,6 +83,7 @@ $adminEmail = filter_var($settings['email'] ?? '', FILTER_VALIDATE_EMAIL) ?: '';
 function visitor_copy_vars($vars, $settings) {
     $out = array_fill_keys(['name', 'email', 'phone', 'notes', 'question', 'details', 'time', 'service', 'date'], '');
     $out['siteName'] = $vars['siteName'];
+    $out['replyWindow'] = $vars['replyWindow'];
     $names = [];
     foreach (is_array($settings['services'] ?? null) ? $settings['services'] : [] as $s) {
         if (is_array($s) && is_string($s['name'] ?? null) && $s['name'] !== '') $names[] = $s['name'];

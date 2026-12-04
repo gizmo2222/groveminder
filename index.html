@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-HSiik1YpCkJwt+pyxQ70aTs8nRzMJyV8PqCgnjIoEPU=' 'sha256-2YeXC+yEJz0IDKCyRmB0iUusZSc2Xj+LiMASOQ3yC04=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Ymp6mBk8ls4N3mZGTgqadQWf+Rnh1Tded0T4v7QN1kM=' 'sha256-2YeXC+yEJz0IDKCyRmB0iUusZSc2Xj+LiMASOQ3yC04=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -983,8 +983,8 @@
                             <textarea id="b-notes" maxlength="2000" name="notes"></textarea>
                         </div>
                         <button type="submit" class="btn-primary btn-block">Send Booking Request</button>
-                        <p class="form-note">I'll review your request and get back to you within 24 hours. No commitment until you hear from me.</p>
-                        <div class="success-msg" id="bookSuccess">✓ Request sent! I'll be in touch within 24 hours to confirm your booking.</div>
+                        <p class="form-note">I'll review your request and get back to you <span class="reply-window">within 24 hours</span>. No commitment until you hear from me.</p>
+                        <div class="success-msg" id="bookSuccess">✓ Request sent! I'll be in touch <span class="reply-window">within 24 hours</span> to confirm your booking.</div>
                     </form>
                 </div>
             </div>
@@ -1071,7 +1071,7 @@
                             <textarea id="q-question" maxlength="2000" name="question" required class="field-tall" placeholder="What would you like to know?"></textarea>
                         </div>
                         <button type="submit" class="btn-primary btn-block">Ask Away</button>
-                        <div class="success-msg" id="qaSuccess">✓ Question received! I'll reply to your email within 24 hours.</div>
+                        <div class="success-msg" id="qaSuccess">✓ Question received! I'll reply to your email <span class="reply-window">within 24 hours</span>.</div>
                     </form>
                 </div>
             </div>
@@ -1182,6 +1182,7 @@
     $('r-role').placeholder      = `e.g. ${siteCopy('roleExample')}`;
     $('ratesIntro').textContent  = siteCopy('ratesIntro');
     $('ra-details').placeholder  = siteCopy('rateDetailsPlaceholder');
+    document.querySelectorAll('.reply-window').forEach(s => { s.textContent = siteCopy('replyWindow'); });
     $('footerSiteName').textContent  = `${e} ${n}`;
     $('footerCopyright').textContent = n;
     $('footerYear').textContent      = new Date().getFullYear();

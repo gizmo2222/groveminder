@@ -71,6 +71,7 @@ const SITE_CONFIG = {
         // ratesIntro:             "Rates vary depending on the service, hours, and any special requirements. ...",
         // rateDetailsPlaceholder: "What you need, how often, any special considerations...",
         // rateNotesExample:       "+$10 for weekends",    // example in the admin's rate notes
+        // replyWindow:            "within 24 hours",      // reply promise on the forms and in the visitor emails
     },
 
     // ── Default content ───────────────────────────────────────────────────────
