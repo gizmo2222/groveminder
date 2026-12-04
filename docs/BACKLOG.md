@@ -44,8 +44,8 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B13b | One-click links, step 2 (design: `docs/backlog-designs.md` B13): admin deep link `admin.html#booking=<id>` opens Calendar, highlights the card and focuses Confirm, toasts not-found or not-pending; page tests and mutations | re 1 | M | 3 | done |
 | B13c | One-click links, step 3: `index.html` sends `id` in the booking notify; `mailer.php` builds `{bookingLink}` from optional `SITE_CONFIG.siteUrl` (https, id `^[A-Za-z0-9]{20}$`, admin copy only); default `booking_admin` line; `run.sh` tests, README and site-config notes | re 1 | M | 3 | done |
 | B14a | Day-before reminder, step 1: design the timer shared with B30 (host cron calling an admin-only PHP endpoint with a key from the secrets folder; how a theme turns it on; what happens when it does not run) | re 2, su 6 | S | 3 | done 2026-12-04 |
-| B14b | Reminder, step 2 (design: `docs/backlog-designs.md` B14): `mailer.php` queues a `booking_reminder` in `hp_data_dir()/reminders.json` on `booking_confirmed` when `reminders` is on, drops it on decline, `cron` job (CLI or `X-Cron-Key` from `groveminder-secrets/cron.php`) sends tomorrow's after 09:00, `cron_status`; template, `cron.php.example`, `run.sh` and unit tests | re 2 | M | 3 | done |
-| B14c | Reminder, step 3: admin switch and cron status line, `id`/`date` sent on confirm, "Reminder queued" note, template editor entry, README cron setup; page tests and mutations | re 2 | M | 3 | done |
+| B14b | Reminder, step 2 (design: `docs/backlog-designs.md` B14): `mailer.php` queues a `booking_reminder` in `hp_data_dir()/reminders.json` on `booking_confirmed` when `reminders` is on, drops it on decline, `cron` job (CLI or `X-Cron-Key` from `groveminder-secrets/cron.php`) sends tomorrow's after 09:00, `cron_status`; template, `cron.php.example`, `run.sh` and unit tests | re 2 | M | 3 | done 2026-12-04 |
+| B14c | Reminder, step 3: admin switch and cron status line, `id`/`date` sent on confirm, "Reminder queued" note, template editor entry, README cron setup; page tests and mutations | re 2 | M | 3 | done 2026-12-04 |
 | B15 | Admin tab bar at 360 px: five tabs scroll sideways. Recommend wrapping to two rows under 600 px (keeps one tap per tab, no `<select>`) | fi ui-11, su next | S | 2 | done 2026-12-04 |
 | B16 | CSV export of bookings, testimonials and settings from the admin panel (a backup and proof of ownership) | re 8, su next | S | 2 | todo |
 | B17 | Privacy notice template and a data-request how-to (access and erasure within one month); first check what App Check / reCAPTCHA sets before claiming no cookie banner is needed; footer link | re 7, su next | S | 2 | todo |
@@ -83,7 +83,7 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B44 | Share the duplicated page helpers (`esc`/`escHtml`, `localIso`, `DEFAULTS`, `publicService` in the demo seed) through `site-core.js`; CSP review | fi shared-1..4, st | M | 1 | todo |
 | B45 | PHP dedupe: URL checked twice in `ical-proxy.php`, contact lines built three times in `mailer.php`, JSON and curl setup repeated; leave php-7 (the `cal-push.php` IP helpers) unless the SSRF path is re-reviewed | fi php-6, php-8..10, st | M | 1 | todo |
 | B46a | SMS reminders through the operator's own Twilio (or similar) account, off by default, step 1: design the provider settings in the secrets file and the opt-in on the booking form | re 17 | S | 1 | todo |
-| B46b | SMS, step 2: send path in PHP behind B14's timer, with tests | re 17 | M | 1 | blocked: waits for B46a approval and B14b |
+| B46b | SMS, step 2: send path in PHP behind B14's timer, with tests | re 17 | M | 1 | todo |
 | B46c | SMS, step 3: admin setting and README; off by default | re 17 | S | 1 | blocked: waits for B46b |
 
 Not carried over, as decided in the findings: shared-5 (`document.title` in `site-core.js`, theme repos
@@ -148,17 +148,18 @@ building" list stays out.
 - **B13c** (2026-12-04, `9cf9918` and `ba78108`, merge `ff826b7`). `index.html` posts the new booking `id`;
   `hp_site_config()` reads optional `siteUrl` (https, 300 chars, trailing `/`); `mailer.php` sets `{bookingLink}` in
   `$vars` (the `booking_admin` send uses them), blanked in `visitor_copy_vars()`. Saved templates need `{bookingLink}`.
-- **B14b** (2026-12-04, branch `backlog/B14b`). `mailer.php` queues `booking_reminder` on `booking_confirmed` (top-level `id`,
+- **B14b** (2026-12-04, `0df0e43`, merge `db6d078`). `mailer.php` queues `booking_reminder` on `booking_confirmed` (top-level `id`,
   `reminders` on, date after today) in a per-site `reminders-<hash>.json` under `flock`, drops it on decline; `cron` (CLI, or
   `X-Cron-Key`, 404 without a 32-char key, bucket `cron` 12/h) sends tomorrow's from 09:00, 3 tries, 50 a run; `cron_status`.
-- **B14c** (2026-12-04, branch `backlog/B14c`). Settings → Reminders switch (`config.reminders`, off by default) and a status
+- **B14c** (2026-12-04, `6ea14e1`, merge `5749df9`). Settings → Reminders switch (`config.reminders`, off by default) and a status
   line from `cron_status` (`loadCronStatus()`, `fmtAgo()`); Confirm and Decline send the booking `id`; `reminderQueued: true`
   saves the flag and shows "Reminder queued"; `booking_reminder` in the template editor; README step 10. Pages 333, mutations 171.
-
+  Open, small: when `mail()` fails on confirm, `mailer.php` answers `ok:false` with `reminderQueued:true`, so the page
+  shows no note for a reminder that is queued (the queue itself is right). Worth a one-line fix with a later mailer row.
 - **B15** (2026-12-04, `0f9c5ee`, merge `267b43d`). Under 600 px the admin `.tab-nav` wraps (`flex-wrap`) instead of
   scrolling, and each `.tab-btn` grows to fill its row: at 320-360 px three tabs on top, two below, 46 px tall.
   A page test reads the media query; one mutation entry (161 now).
 
-Next: B14b (mailer queue and cron, M, Opus worker: it touches throttling and the secrets folder, so read it line by
-line before merging), then B14c. The design is in `docs/backlog-designs.md` B14. Suites on `master`: pages 319,
-PHP 292, rules 61, setup 9, CSP ok; `tests/mutations.json` has 160 entries.
+Next: B16 (CSV export, S), then B17 and B18. B46a (SMS design) is the next design row; B46b follows it. Suites on
+`master`: pages 333, PHP 345 (plus 223 calendar and 58 reminder unit checks), rules 61, setup 9, CSP ok;
+`tests/mutations.json` has 171 entries.
