@@ -80,7 +80,7 @@ mode. Do not change the deploy files or GitHub secrets as part of routine work.
 
 Line numbers were refreshed against the code in overhaul phase 9 (branch `overhaul/phase-9`,
 2026-11-11). Search for the symbol if a range has drifted since.
-Backlog rows since then (B4-B7, B11) moved ranges in `index.html`, `admin.html` and `mailer.php`; new
+Backlog rows since then (B4-B7, B11) moved ranges in `index.html` and `mailer.php` (the `admin.html` table was refreshed after B12); new
 symbols: `applyStructuredData()` (index.html, B7), `requestReview()` (admin.html, B11), `pay_link_line()`
 (mailer.php, B6, payment link in `booking_confirmed`). See `docs/BACKLOG.md` Done.
 
@@ -117,34 +117,34 @@ symbols: `applyStructuredData()` (index.html, B7), `requestReview()` (admin.html
 | 1192-1197 | Firebase compat scripts (app, firestore) with SRI, then `demo-firebase.js` |
 | 1198-1629 | Inline script 2: `appCheckReady` 1201, `db` 1202, `DEFAULTS` 1205, `localIso()` 1220; `loadConfig()` 1224 reads `config/settings`; `applyConfig(cfg)` 1233 renders services, rates, testimonials, FAQ, pay; `notify(form, vars)` 1314 posts to `mailer.php`, `showSendError()` 1330, `clearSendError()` 1342; `esc()` 1346; `looksLikeBot()` 1353 and `validateForm()` 1358; `renderCalendar()` 1398 (month grid; prev/next 1446); mobile nav 1454; booking, Q&A and rates submits 1462, 1492, 1512; Zelle copy button 1533; `highlightStars()` 1554; reference form submit 1568; `initFaqAccordion()` 1603 |
 
-### Admin panel: `admin.html` (2156 lines)
+### Admin panel: `admin.html` (2234 lines, ranges refreshed after backlog B12, 2026-12-04)
 
 | Lines | What is there |
 |---|---|
 | 1-17 | Head: CSP `<meta>`, fonts, `site-config.js`, `site-core.js` |
-| 18-822 | All CSS. Theme variables 24-34, shared tokens `--line` 35 and `--line-strong` 36, `--gm-bar-h` note 107; login 49, admin layout 89, form elements 181, calendar grid 259, services 352, toggle switch 369, buttons 422, inline error/success 471, toast 494, calendar sync 515, testimonial cards 582, FAQ rows 607, rates 619, booking cards 649, theme picker 712, responsive 761. Utility classes from 772 that replaced inline styles: `.note` 773 (hint text), `.ctl` 807 (form control, with `bold`, `fs-85`, `gap`, `area`, `min-60`, `mono`, `lg`, `stars` variants), plus `.btn-block`, `.btn-danger-outline`, `.err`, `.field-group`, `.flex-1`, `.row-center`, `.tmpl-hint` and similar one-liners |
-| 827-847 | `#screen-login` with `#loginForm` 834 |
-| 850-867 | `#screen-admin` header and `.tab-nav` 861 (settings, calendar, services, testimonials, faq) |
-| 873-1001 | `#tab-settings`, in page order: `#appearance-section` theme picker 874, contact email, payment handles, import available dates (iCal URL), auto-add to calendar (push method and credentials), email template editor |
-| 1002-1034 | `#tab-calendar`: availability grid, "Sync from Calendar", booking requests |
-| 1035-1047 | `#tab-services` (services and rates) |
-| 1048-1063 | `#tab-testimonials` (pending and approved) |
-| 1064-1074 | `#tab-faq` |
-| 1079-1092 | Inline script 1, `applyMeta()`: brand on the login screen; hides the theme picker when `themePicker: false` (1090) |
-| 1095-1102 | Firebase compat scripts (app, auth, firestore) with SRI, then `demo-firebase.js` |
-| 1104-1191 | Inline script 2 start: Firebase init 1108, `DEFAULTS` 1112, `config` state 1124; auth: `isAdminUser()` 1128 (checks `admins/{uid}`), `showLoginError()` 1133, `onAuthStateChanged` 1142 (signs out non-admins), login 1169 and logout 1189 handlers |
-| 1192-1288 | Config: `loadConfig()` 1192 (merges `config/settings` with `private/rates`), `publicService()` 1223, `saveConfig()` 1229 (splits hidden rates into `private/rates`), `populateUI()` 1262, `harvestUI()` 1276 |
-| 1289-1317 | Appearance: `renderThemePicker()` 1289, `selectTheme()` 1310 |
-| 1318-1413 | Availability calendar: `renderAdminCalendar()` 1334, `toggleDate()` 1373, `updateCalCount()` 1386, `clearMonth()` 1391, `addWeekdays()` 1398 |
-| 1414-1499 | Services and rates: `renderServicesList()` 1414, `readServicesFromUI()` 1465; tab switching 1488 |
-| 1500-1629 | iCal sync: `syncCalendar()` 1503 (via `ical-proxy.php`), `MAX_EVENT_DAYS` 1555 (366-day cap per event), `localIso()` 1558, `parseIcal()` 1562, `icalDT()` 1601, `fmtDate()` 1616, `importDates()` 1620 |
-| 1630-1755 | Testimonials: `loadPendingSubmissions()` 1630, `approvePending()` 1668, `rejectPending()` 1695, `renderApprovedList()` 1711, `readApprovedFromUI()` 1739 |
-| 1756-1790 | FAQ: `renderFaqList()` 1756, `readFaqFromUI()` 1777 |
-| 1791-1896 | Calendar push settings in `private/calendar`: `loadCalConfig()` 1800, `populateCalUI()` 1812, `harvestCalUI()` 1825, `saveCalConfig()` 1837, `updateCalFields()` 1843; CalDAV "Find my calendar" handler 1852 |
-| 1897-2017 | Bookings: `loadBookings()` 1898, `renderBookingList()` 1937, `noteHtml()` 1969, `showPendingEmptyIfNone()` 1973, `escHtml()` 1978, `authHeaders()` 1983 (`X-Firebase-Token`), `setBookingStatus()` 1988, `confirmBooking()` 2003, `declineBooking()` 2012 |
-| 2018-2106 | `calPush(booking)` 2018 posts to `cal-push.php`; `sendMail(form, vars)` 2079 posts to `mailer.php`; `buildVars()` 2095 |
-| 2107-2146 | Email templates: `renderTemplateEditor()` 2107, `readTemplatesFromUI()` 2136 |
-| 2147-2154 | `showToast()` |
+| 18-827 | All CSS. Theme variables 24-34, shared tokens `--line` 35 and `--line-strong` 36, `--gm-bar-h` note 107; login 49, admin layout 89, form elements 181, calendar grid 259, services 352, toggle switch 369, buttons 422, inline error/success 471, toast 494, calendar sync 515, testimonial cards 582, FAQ rows 607, rates 619, booking cards 649, theme picker 712, responsive 761. Utility classes from 772 that replaced inline styles: `.note` (hint text), `.ctl` (form control, with `bold`, `fs-85`, `gap`, `area`, `min-60`, `mono`, `lg`, `stars` variants), plus `.btn-block`, `.btn-danger-outline`, `.err`, `.field-group`, `.flex-1`, `.row-center`, `.tmpl-hint` and similar one-liners; first-run `.setup-card` 787 (B12) |
+| 832-852 | `#screen-login` with `#loginForm` 839 |
+| 855-877 | `#screen-admin` header and `.tab-nav` 866 (settings, calendar, services, testimonials, faq) |
+| 878-1012 | `#tab-settings`, in page order: `#setup-card` 879 (B12 "Finish setting up" checklist, `#setup-list`, `#setup-hide`), `#appearance-section` theme picker 885, contact email, payment handles, import available dates (iCal URL), auto-add to calendar (push method and credentials), email template editor |
+| 1013-1045 | `#tab-calendar`: availability grid, "Sync from Calendar", booking requests |
+| 1046-1058 | `#tab-services` (services and rates) |
+| 1059-1074 | `#tab-testimonials` (pending and approved) |
+| 1075-1085 | `#tab-faq` |
+| 1090-1104 | Inline script 1, `applyMeta()`: brand on the login screen; hides the theme picker when `themePicker: false` |
+| 1106-1113 | Firebase compat scripts (app, auth, firestore) with SRI, then `demo-firebase.js` |
+| 1115-1202 | Inline script 2 start: Firebase init, `DEFAULTS`, `config` state; auth: `isAdminUser()` 1139 (checks `admins/{uid}`), `showLoginError()` 1144, `onAuthStateChanged` 1153 (signs out non-admins), login and logout handlers |
+| 1203-1337 | Config: `loadConfig()` 1203 (merges `config/settings` with `private/rates`), `publicService()` 1234, `saveConfig()` 1240 (splits hidden rates into `private/rates`), `populateUI()` 1274; setup card (B12): `setupHidden()` 1293 (localStorage `groveminder-setup-hidden`), `missingSetup()` 1297, `renderSetupCard()` 1310; `harvestUI()` 1325 |
+| 1338-1382 | Appearance: `renderThemePicker()` 1338, `selectTheme()` 1359 |
+| 1383-1463 | Availability calendar: `renderAdminCalendar()` 1383, `toggleDate()` 1422, `updateCalCount()` 1435, `clearMonth()` 1441, `addWeekdays()` 1448 |
+| 1464-1555 | Services and rates: `renderServicesList()` 1464, `readServicesFromUI()` 1517; tab switching |
+| 1556-1682 | iCal sync: `syncCalendar()` 1556 (via `ical-proxy.php`), `MAX_EVENT_DAYS` 1608 (366-day cap per event), `localIso()` 1611, `parseIcal()` 1615, `icalDT()` 1654, `fmtDate()` 1669, `importDates()` 1673 |
+| 1683-1808 | Testimonials: `loadPendingSubmissions()` 1683, `approvePending()` 1721, `rejectPending()` 1748, `renderApprovedList()` 1764, `readApprovedFromUI()` 1792 |
+| 1809-1852 | FAQ: `renderFaqList()` 1809, `readFaqFromUI()` 1830 |
+| 1853-1950 | Calendar push settings in `private/calendar`: `loadCalConfig()` 1853, `populateCalUI()` 1865, `harvestCalUI()` 1878, `saveCalConfig()` 1890, `updateCalFields()` 1896; CalDAV "Find my calendar" handler |
+| 1951-2094 | Bookings: `loadBookings()` 1951, `renderBookingList()` 1990, `noteHtml()` 2025, `showPendingEmptyIfNone()` 2029, `escHtml()` 2034, `authHeaders()` 2039 (`X-Firebase-Token`), `setBookingStatus()` 2044, `confirmBooking()` 2059, `declineBooking()` 2068, `requestReview()` 2080 (B11) |
+| 2095-2184 | `calPush(booking)` 2095 posts to `cal-push.php`; `sendMail(form, vars)` 2157 posts to `mailer.php`; `buildVars()` 2173 |
+| 2185-2224 | Email templates: `renderTemplateEditor()` 2185, `readTemplatesFromUI()` 2214 |
+| 2225-2232 | `showToast()` |
 
 ### PHP endpoints
 

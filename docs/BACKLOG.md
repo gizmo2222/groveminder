@@ -39,13 +39,13 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B9 | Turn on M3 (App Check enforcement) and L11 (API key restriction) in the Firebase / Google Cloud console for the demo and holly-poppins. Console work only Nick can do; B2 documents the steps | fi M3/L11, su 2, st | S | 3 | needs-decision |
 | B10 | Bump holly-poppins' product pin from `b8fb94f` (v1.2.0) to the latest release SHA and let its deploy run. Separate repo and a live deploy: needs Nick's yes. Recommend: do it once, after the release that follows this backlog | st | S | 3 | needs-decision |
 | B11 | Post-job review request: optional `googleReviewUrl` in `SITE_CONFIG`, a "job done" button on confirmed bookings, a new template and `FORMS` entry; sent to every client, no screening by sentiment | re 3, su 7 | M | 3 | done 2026-12-04 |
-| B12 | Guided setup: `tools/setup.ps1` checklist (Firebase project, rules deploy, admin uid, secrets, theme repo) with `-WhatIf` and a test, plus a first-run panel in admin that flags missing settings | re 9, su 10 | M | 3 | todo |
-| B13a | One-click confirm or decline from the admin email, step 1: design and security review (token = HMAC over booking id, action and expiry with a key in the secrets folder; single use; the GET only shows a confirm page, so a mail scanner's fetch changes nothing) | re 1, su 5 | M | 3 | todo |
-| B13b | One-click links, step 2: the PHP endpoint and token check, with `run.sh` tests | re 1 | M | 3 | blocked: waits for B13a approval |
-| B13c | One-click links, step 3: links in the `booking_admin` mail and the status write, with page and mutation tests | re 1 | M | 3 | blocked: waits for B13b |
-| B14a | Day-before reminder, step 1: design the timer shared with B30 (host cron calling an admin-only PHP endpoint with a key from the secrets folder; how a theme turns it on; what happens when it does not run) | re 2, su 6 | S | 3 | todo |
-| B14b | Reminder, step 2: the endpoint that finds tomorrow's confirmed bookings, mails each once and records `remindedAt`, with PHP tests | re 2 | M | 3 | blocked: waits for B14a approval |
-| B14c | Reminder, step 3: the template (with a "need to change?" reply line), the admin switch and the README setup step | re 2 | M | 3 | blocked: waits for B14b |
+| B12 | Guided setup: `tools/setup.ps1` checklist (Firebase project, rules deploy, admin uid, secrets, theme repo) with `-WhatIf` and a test, plus a first-run panel in admin that flags missing settings | re 9, su 10 | M | 3 | done 2026-12-04 |
+| B13a | One-click confirm or decline from the admin email, step 1: design and security review (token = HMAC over booking id, action and expiry with a key in the secrets folder; single use; the GET only shows a confirm page, so a mail scanner's fetch changes nothing) | re 1, su 5 | M | 3 | done 2026-12-04 |
+| B13b | One-click links, step 2 (design: `docs/backlog-designs.md` B13): admin deep link `admin.html#booking=<id>` opens Calendar, highlights the card and focuses Confirm, toasts not-found or not-pending; page tests and mutations | re 1 | M | 3 | todo |
+| B13c | One-click links, step 3: `index.html` sends `id` in the booking notify; `mailer.php` builds `{bookingLink}` from optional `SITE_CONFIG.siteUrl` (https, id `^[A-Za-z0-9]{20}$`, admin copy only); default `booking_admin` line; `run.sh` tests, README and site-config notes | re 1 | M | 3 | blocked: waits for B13b |
+| B14a | Day-before reminder, step 1: design the timer shared with B30 (host cron calling an admin-only PHP endpoint with a key from the secrets folder; how a theme turns it on; what happens when it does not run) | re 2, su 6 | S | 3 | done 2026-12-04 |
+| B14b | Reminder, step 2 (design: `docs/backlog-designs.md` B14): `mailer.php` queues a `booking_reminder` in `hp_data_dir()/reminders.json` on `booking_confirmed` when `reminders` is on, drops it on decline, `cron` job (CLI or `X-Cron-Key` from `groveminder-secrets/cron.php`) sends tomorrow's after 09:00, `cron_status`; template, `cron.php.example`, `run.sh` and unit tests | re 2 | M | 3 | todo |
+| B14c | Reminder, step 3: admin switch and cron status line, `id`/`date` sent on confirm, "Reminder queued" note, template editor entry, README cron setup; page tests and mutations | re 2 | M | 3 | blocked: waits for B14b |
 | B15 | Admin tab bar at 360 px: five tabs scroll sideways. Recommend wrapping to two rows under 600 px (keeps one tap per tab, no `<select>`) | fi ui-11, su next | S | 2 | todo |
 | B16 | CSV export of bookings, testimonials and settings from the admin panel (a backup and proof of ownership) | re 8, su next | S | 2 | todo |
 | B17 | Privacy notice template and a data-request how-to (access and erasure within one month); first check what App Check / reCAPTCHA sets before claiming no cookie banner is needed; footer link | re 7, su next | S | 2 | todo |
@@ -132,5 +132,16 @@ building" list stays out.
   `config/settings`. `pay_link_line()` in `mailer.php` adds "Pay online:" to the `booking_confirmed` copy only,
   for the booked service's saved https link (500 chars max; posted links ignored). Saved templates need `{payLink}`.
 
-Next: B12 (guided setup). Its worker brief is in the session notes folder as `B12-brief.md`; it is an M row for a
-Sonnet worker in its own worktree.
+- **B12** (2026-12-04, `ef71387` and `24fd82e`, merge `4414ba6`). `tools/setup.ps1 -Theme <dir>` prints an ok/todo/
+  manual checklist for a theme repo (exit 0/1/2; `-DeployRules` honours `-WhatIf`), tested by `npm run test:setup`;
+  script index `tools/README.md`. Admin shows a hideable "Finish setting up" card (`missingSetup()`, `renderSetupCard()`).
+- **B13a** (2026-12-04, `5c495ff`, merge `6ac75e0`). Design in `docs/backlog-designs.md`: the HMAC endpoint is dropped
+  (needs a service account and a second confirm path, and a new PHP file means a deploy-file change); the admin mail
+  links to `admin.html#booking=<id>` instead, built from a new optional `SITE_CONFIG.siteUrl`. No rules change.
+- **B14a** (2026-12-04, `2dc4132`, merge `81c1433`). Design in `docs/backlog-designs.md`: the mailer keeps its own
+  reminder queue in the private data folder, filled on confirm; a host cron runs `php mailer.php cron` (or POSTs with
+  `X-Cron-Key`), so no service account and no new PHP file. B30 and B46 reuse the same `cron` entry.
+
+Next: B13b (admin deep link, page-only, S/M for a Sonnet worker), then B14b (mailer queue and cron, M, Opus worker:
+it touches throttling and the secrets folder, so read it line by line before merging). Both designs are in
+`docs/backlog-designs.md`. B13c and B14c follow once those land.
