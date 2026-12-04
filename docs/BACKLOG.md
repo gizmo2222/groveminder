@@ -46,7 +46,7 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B14a | Day-before reminder, step 1: design the timer shared with B30 (host cron calling an admin-only PHP endpoint with a key from the secrets folder; how a theme turns it on; what happens when it does not run) | re 2, su 6 | S | 3 | done 2026-12-04 |
 | B14b | Reminder, step 2 (design: `docs/backlog-designs.md` B14): `mailer.php` queues a `booking_reminder` in `hp_data_dir()/reminders.json` on `booking_confirmed` when `reminders` is on, drops it on decline, `cron` job (CLI or `X-Cron-Key` from `groveminder-secrets/cron.php`) sends tomorrow's after 09:00, `cron_status`; template, `cron.php.example`, `run.sh` and unit tests | re 2 | M | 3 | todo |
 | B14c | Reminder, step 3: admin switch and cron status line, `id`/`date` sent on confirm, "Reminder queued" note, template editor entry, README cron setup; page tests and mutations | re 2 | M | 3 | blocked: waits for B14b |
-| B15 | Admin tab bar at 360 px: five tabs scroll sideways. Recommend wrapping to two rows under 600 px (keeps one tap per tab, no `<select>`) | fi ui-11, su next | S | 2 | todo |
+| B15 | Admin tab bar at 360 px: five tabs scroll sideways. Recommend wrapping to two rows under 600 px (keeps one tap per tab, no `<select>`) | fi ui-11, su next | S | 2 | done 2026-12-04 |
 | B16 | CSV export of bookings, testimonials and settings from the admin panel (a backup and proof of ownership) | re 8, su next | S | 2 | todo |
 | B17 | Privacy notice template and a data-request how-to (access and erasure within one month); first check what App Check / reCAPTCHA sets before claiming no cookie banner is needed; footer link | re 7, su next | S | 2 | todo |
 | B18 | Retry button for a failed calendar push on a confirmed booking, driven by the stored `calPushed: false` | fi c5 | S | 2 | todo |
@@ -148,6 +148,10 @@ building" list stays out.
 - **B13c** (2026-12-04, `9cf9918` and `ba78108`, merge `ff826b7`). `index.html` posts the new booking `id`;
   `hp_site_config()` reads optional `siteUrl` (https, 300 chars, trailing `/`); `mailer.php` sets `{bookingLink}` in
   `$vars` (the `booking_admin` send uses them), blanked in `visitor_copy_vars()`. Saved templates need `{bookingLink}`.
+
+- **B15** (2026-12-04, `0f9c5ee`, merge `267b43d`). Under 600 px the admin `.tab-nav` wraps (`flex-wrap`) instead of
+  scrolling, and each `.tab-btn` grows to fill its row: at 320-360 px three tabs on top, two below, 46 px tall.
+  A page test reads the media query; one mutation entry (161 now).
 
 Next: B14b (mailer queue and cron, M, Opus worker: it touches throttling and the secrets folder, so read it line by
 line before merging), then B14c. The design is in `docs/backlog-designs.md` B14. Suites on `master`: pages 319,
