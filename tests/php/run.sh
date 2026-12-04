@@ -488,6 +488,52 @@ cat > "$WORK/admin/settings.json" <<'EOF'
 EOF
 rv ''
 
+# B6: a payment link per service, sent only in the confirmation, only from the saved service.
+pl() { printf '{"email":"admin@example.test","services":[{"name":"Garden Tidy","payLink":%s},{"name":"Hedges"},{"name":"Lawn","payLink":"https://buy.stripe.com/lawn"}]}' "$1" > "$WORK/admin/settings.json"; }
+PQ='{"name":"Pia","email":"pia@example.test","service":"Garden Tidy","date":"2026-12-24","payLink":"https://evil.test/pay"}'
+pl '"https://buy.stripe.com/tidy123"'
+fresh
+mp $A booking_confirmed "$PQ" >/dev/null; sleep 1
+m=$(mail_to pia@example.test)
+check 'B6: the booked service'"'"'s payment link is in the confirmation' 'Pay online: https://buy.stripe.com/tidy123' "$m"
+refute '  ...never a posted payLink' 'evil.test' "$m"
+refute '  ...nor another service'"'"'s link' 'stripe.com/lawn' "$m"
+check '  ...the template still ends as before' 'Looking forward to it!' "$m"
+fresh
+mp $A booking_confirmed '{"name":"Pia","email":"pia@example.test","service":"Hedges","date":"2026-12-24"}' >/dev/null; sleep 1
+m=$(mail_to pia@example.test)
+refute 'B6: a service with no link gets no line' 'Pay online' "$m"
+check '  ...and the mail is still sent' 'Booking confirmed' "$m"
+fresh
+mp $A booking_confirmed '{"name":"Pia","email":"pia@example.test","service":"Not saved","date":"2026-12-24"}' >/dev/null; sleep 1
+refute 'B6: an unsaved service name gets no link' 'Pay online' "$(mail_to pia@example.test)"
+fresh
+mp $A booking_declined "$PQ" >/dev/null; sleep 1
+refute 'B6: the declined copy has no link' 'Pay online' "$(mail_to pia@example.test)"
+fresh
+mp $A booking '{"name":"Pia","email":"pia2@example.test","service":"Garden Tidy","date":"2026-12-24"}' >/dev/null; sleep 1
+refute 'B6: the request copy has no link' 'Pay online' "$(mail_to pia2@example.test)"
+refute '  ...nor the admin notification' 'Pay online' "$(mail_to admin@example.test)"
+for bad in '"http://buy.stripe.com/tidy"' '"javascript:alert(1)"' '"https://buy.stripe.com/a\nBcc: x@evil.test"' '"https://buy.stripe.com/a b"' '"https://buy.stripe.com/\"><b>"' '["https://buy.stripe.com/x"]'; do
+    pl "$bad"
+    fresh
+    mp $A booking_confirmed "$PQ" >/dev/null; sleep 1
+    m=$(mail_to pia@example.test)
+    refute "B6: a bad link is dropped: $bad" 'Pay online' "$m"
+    check '  ...and the confirmation still goes' 'Booking confirmed' "$m"
+done
+pl "\"https://buy.stripe.com/$(printf 'x%.0s' $(seq 1 490))\""
+fresh
+mp $A booking_confirmed "$PQ" >/dev/null; sleep 1
+refute 'B6: a link over 500 characters is dropped' 'Pay online' "$(mail_to pia@example.test)"
+printf '{"email":"admin@example.test","services":[{"name":"Garden Tidy","payLink":"https://buy.stripe.com/t"}],"emailTemplates":{"booking_declined":{"subject":"Declined","body":"Pay: [{payLink}]"}}}' > "$WORK/admin/settings.json"
+fresh
+mp $A booking_declined "$PQ" >/dev/null; sleep 1
+check 'B6: {payLink} is empty in any other template' 'Pay: []' "$(mail_to pia@example.test)"
+cat > "$WORK/admin/settings.json" <<'EOF'
+{"email":"admin@example.test","services":[{"name":"Garden Tidy"}]}
+EOF
+
 # mail() failing: a third server whose SMTP port is closed
 mkdir -p "$WORK/fail"; cp "$WORK/admin"/* "$WORK/fail/"
 php "${PHPOPTS[@]}" -d smtp_port=$((SMTP+50)) -S 127.0.0.1:$((PORT+2)) -t "$WORK/fail" >/dev/null 2>&1 & PHPF=$!

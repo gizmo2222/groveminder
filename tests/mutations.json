@@ -1020,5 +1020,26 @@
   "replace": "await sendMail('review_request', buildVars(booking));",
   "run": "pages/admin-bookings.test.mjs",
   "why": "B11: a failed review mail is recorded as sent"
+ },
+ {
+  "file": "mailer.php",
+  "find": "preg_match('~^https://[^\\s\"\\'<>\\\\\\\\\\x00-\\x1f\\x7f]+$~', $url)",
+  "replace": "preg_match('~^https?://[^\\s\"\\'<>\\\\\\\\\\x00-\\x1f\\x7f]+$~', $url)",
+  "run": "php",
+  "why": "B6: an http:// payment link is sent"
+ },
+ {
+  "file": "mailer.php",
+  "find": "if (!is_array($s) || ($s['name'] ?? null) !== $service) continue;",
+  "replace": "if (!is_array($s)) continue;",
+  "run": "php",
+  "why": "B6: the first saved service's link is sent whatever was booked"
+ },
+ {
+  "file": "admin.html",
+  "find": "payLink: row.querySelector('.svc-paylink').value.trim(),",
+  "replace": "",
+  "run": "pages/admin-content.test.mjs",
+  "why": "B6: the payment link field is not saved"
  }
 ]

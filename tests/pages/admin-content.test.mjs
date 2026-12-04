@@ -90,6 +90,32 @@ test('an edited service round-trips through Save: public rate in settings, hidde
     page.close();
 });
 
+test('B6: a payment link is saved on the public service, trimmed, and shown again on reload', async () => {
+    const page = await open();
+    const [tidy, , , lawn] = rows(page);
+    assert.equal(tidy.querySelector('.svc-paylink').value, '', 'no link in the demo seed');
+    assert.equal(tidy.querySelector('.svc-paylink').type, 'url');
+    tidy.querySelector('.svc-paylink').value = '  https://buy.stripe.com/tidy "x"  ';
+    lawn.querySelector('.svc-paylink').value = 'https://buy.stripe.com/lawn';
+    await save(page);
+    const pub = settings(page).services;
+    assert.equal(pub[0].payLink, 'https://buy.stripe.com/tidy "x"');
+    // lawn's rate is private, but its link is public like its name
+    assert.equal(pub[3].payLink, 'https://buy.stripe.com/lawn');
+    assert.equal('rate' in pub[3], false);
+    assert.equal(pub[1].payLink, '');
+
+    const ls = page.window.localStorage;
+    const storage = {};
+    for (let i = 0; i < ls.length; i++) storage[ls.key(i)] = ls.getItem(ls.key(i));
+    const again = await open({ storage });
+    const field = rows(again)[0].querySelector('.svc-paylink');
+    assert.equal(field.value, 'https://buy.stripe.com/tidy "x"', 'escaped into the value attribute, not broken out of it');
+    assert.equal(rows(again)[3].querySelector('.svc-paylink').value, 'https://buy.stripe.com/lawn');
+    again.close();
+    page.close();
+});
+
 test('switching "Show rate publicly" moves a rate into or out of the public settings', async () => {
     const page = await open();
     const [tidy, , , lawn] = rows(page);

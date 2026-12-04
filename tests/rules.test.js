@@ -79,6 +79,13 @@ test('config: an anonymous visitor cannot write', () =>
 test('config: the secret iCal address cannot be stored in public settings', () =>
   assertFails(setDoc(doc(admin(), 'config/settings'),
     { siteName: 'New', icalUrl: 'https://example.test/s.ics' })));
+const PAY_SERVICES = { services: [{ id: 'tidy', name: 'Garden Tidy', payLink: 'https://buy.stripe.com/t' }] };
+test('B6: an admin saves a service with a payment link', () =>
+  assertSucceeds(setDoc(doc(admin(), 'config/settings'), PAY_SERVICES)));
+test('B6: a signed-in non-admin cannot set a payment link', () =>
+  assertFails(setDoc(doc(user(), 'config/settings'), PAY_SERVICES)));
+test('B6: an anonymous visitor cannot set a payment link', () =>
+  assertFails(setDoc(doc(anon(), 'config/settings'), PAY_SERVICES)));
 
 // ── private ──
 test('private: an admin reads and writes', async () => {

@@ -269,7 +269,7 @@ The server only sends the link from `site-config.js`, and only an `https://` add
 
 - **Settings** — email, Venmo, Cash App, Zelle, iCal sync URL, email templates, auto-add to calendar
 - **Calendar** — click-to-toggle availability, import from Google/Apple/Outlook, and booking requests (with an optional "ask for a review" email once a job is done)
-- **Services** — toggle on/off, edit icon, name, description
+- **Services** — toggle on/off, edit icon, name, description, and an optional payment link (an `https://` Stripe, Square or PayPal link) that the "Booking confirmed" email adds as a "Pay online:" line for that service. The link is saved in the public `config/settings`, so use a link you are happy for anyone to see. A saved "Booking confirmed" template needs `{payLink}` added to its body by hand; the default template has it.
 - **Rates** — private reference rates (shown publicly only if you choose)
 - **Testimonials** — approve or dismiss submitted ones, edit or remove approved ones
 - **FAQ** — add, edit, delete questions and answers

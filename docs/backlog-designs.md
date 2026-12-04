@@ -5,7 +5,7 @@ for Nick's approval. Once approved, the row goes back to `todo` and code follows
 
 ## B6: optional payment link per service
 
-Written 2026-12-04. Status: needs-decision.
+Written 2026-12-04. Status: approved with its recommendations (public `config/settings`, any https host) and built 2026-12-04.
 
 **What the visitor sees.** When the operator confirms a booking, the confirmation email gets one more
 paragraph, but only if the booked service has a link:
