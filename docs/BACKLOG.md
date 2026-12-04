@@ -41,8 +41,8 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B11 | Post-job review request: optional `googleReviewUrl` in `SITE_CONFIG`, a "job done" button on confirmed bookings, a new template and `FORMS` entry; sent to every client, no screening by sentiment | re 3, su 7 | M | 3 | done 2026-12-04 |
 | B12 | Guided setup: `tools/setup.ps1` checklist (Firebase project, rules deploy, admin uid, secrets, theme repo) with `-WhatIf` and a test, plus a first-run panel in admin that flags missing settings | re 9, su 10 | M | 3 | done 2026-12-04 |
 | B13a | One-click confirm or decline from the admin email, step 1: design and security review (token = HMAC over booking id, action and expiry with a key in the secrets folder; single use; the GET only shows a confirm page, so a mail scanner's fetch changes nothing) | re 1, su 5 | M | 3 | done 2026-12-04 |
-| B13b | One-click links, step 2 (design: `docs/backlog-designs.md` B13): admin deep link `admin.html#booking=<id>` opens Calendar, highlights the card and focuses Confirm, toasts not-found or not-pending; page tests and mutations | re 1 | M | 3 | todo |
-| B13c | One-click links, step 3: `index.html` sends `id` in the booking notify; `mailer.php` builds `{bookingLink}` from optional `SITE_CONFIG.siteUrl` (https, id `^[A-Za-z0-9]{20}$`, admin copy only); default `booking_admin` line; `run.sh` tests, README and site-config notes | re 1 | M | 3 | blocked: waits for B13b |
+| B13b | One-click links, step 2 (design: `docs/backlog-designs.md` B13): admin deep link `admin.html#booking=<id>` opens Calendar, highlights the card and focuses Confirm, toasts not-found or not-pending; page tests and mutations | re 1 | M | 3 | done |
+| B13c | One-click links, step 3: `index.html` sends `id` in the booking notify; `mailer.php` builds `{bookingLink}` from optional `SITE_CONFIG.siteUrl` (https, id `^[A-Za-z0-9]{20}$`, admin copy only); default `booking_admin` line; `run.sh` tests, README and site-config notes | re 1 | M | 3 | done |
 | B14a | Day-before reminder, step 1: design the timer shared with B30 (host cron calling an admin-only PHP endpoint with a key from the secrets folder; how a theme turns it on; what happens when it does not run) | re 2, su 6 | S | 3 | done 2026-12-04 |
 | B14b | Reminder, step 2 (design: `docs/backlog-designs.md` B14): `mailer.php` queues a `booking_reminder` in `hp_data_dir()/reminders.json` on `booking_confirmed` when `reminders` is on, drops it on decline, `cron` job (CLI or `X-Cron-Key` from `groveminder-secrets/cron.php`) sends tomorrow's after 09:00, `cron_status`; template, `cron.php.example`, `run.sh` and unit tests | re 2 | M | 3 | todo |
 | B14c | Reminder, step 3: admin switch and cron status line, `id`/`date` sent on confirm, "Reminder queued" note, template editor entry, README cron setup; page tests and mutations | re 2 | M | 3 | blocked: waits for B14b |
@@ -69,7 +69,7 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B32d | Part-of-day, step 4: the calendar push uses the part for event times | re 12 | S | 2 | blocked: waits for B32c |
 | B33a | Quote reply to a rate request, step 1: design the quote record, who may write it, and the visitor's accept step (likely a signed link sharing B13's token code) | re 14 | S | 2 | todo |
 | B33b | Quote reply, step 2: admin answers a rate request with a price | re 14 | M | 2 | blocked: waits for B33a approval |
-| B33c | Quote reply, step 3: the quote email and the accept page that creates a booking, with tests and mutation entries | re 14 | M | 2 | blocked: waits for B33b and B13b |
+| B33c | Quote reply, step 3: the quote email and the accept page that creates a booking, with tests and mutation entries | re 14 | M | 2 | blocked: waits for B33b |
 | B34 | Delete the unused `known()` in `tests/php/calendar_unit.php:200` | st | S | 1 | todo |
 | B35 | `resetLoginBtn()` helper in the admin login handler; retarget mutation entry b2 | fi admin-12, st | S | 1 | todo |
 | B36 | Drop the always-true `$lock` flag in `hp_data_dir()`; retarget its mutation entry | fi php-11, st | S | 1 | todo |
@@ -142,6 +142,13 @@ building" list stays out.
   reminder queue in the private data folder, filled on confirm; a host cron runs `php mailer.php cron` (or POSTs with
   `X-Cron-Key`), so no service account and no new PHP file. B30 and B46 reuse the same `cron` entry.
 
-Next: B13b (admin deep link, page-only, S/M for a Sonnet worker), then B14b (mailer queue and cron, M, Opus worker:
-it touches throttling and the secrets folder, so read it line by line before merging). Both designs are in
-`docs/backlog-designs.md`. B13c and B14c follow once those land.
+- **B13b** (2026-12-04, `a14b195`, merge `e6a4cf8`). `admin.html#booking=<id>` opens the Calendar tab after sign-in,
+  highlights the card (`.bk-flash`), scrolls and focuses Confirm (`readBookingHash()`, `openBookingLink()`,
+  `handleBookingLink()`, `hashchange`); unknown or decided bookings toast and clear the hash. Harness gets `hash`.
+- **B13c** (2026-12-04, `9cf9918` and `ba78108`, merge `ff826b7`). `index.html` posts the new booking `id`;
+  `hp_site_config()` reads optional `siteUrl` (https, 300 chars, trailing `/`); `mailer.php` sets `{bookingLink}` in
+  `$vars` (the `booking_admin` send uses them), blanked in `visitor_copy_vars()`. Saved templates need `{bookingLink}`.
+
+Next: B14b (mailer queue and cron, M, Opus worker: it touches throttling and the secrets folder, so read it line by
+line before merging), then B14c. The design is in `docs/backlog-designs.md` B14. Suites on `master`: pages 319,
+PHP 292, rules 61, setup 9, CSP ok; `tests/mutations.json` has 160 entries.

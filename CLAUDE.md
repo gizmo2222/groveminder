@@ -36,14 +36,14 @@ Preview a theme repo laid over the product, or this folder's own `site-config.js
 
 PHP is never run in the preview, so emails and calendar sync do not work there.
 
-### Tests (all four pass on `master` after the backlog B6 merge, 2026-12-04)
+### Tests (all pass on `master` after the backlog B13c merge, 2026-12-04)
 
 | Suite | Command (repo root) | Needs | Covers |
 |---|---|---|---|
-| PHP checks (274, plus 223 unit checks) | `bash tests/php/run.sh` | PHP, Python, curl, Git Bash | All four endpoints under `php -S`, Firestore pointed at a closed port, mail to a local SMTP sink |
+| PHP checks (292, plus 223 unit checks) | `bash tests/php/run.sh` | PHP, Python, curl, Git Bash | All four endpoints under `php -S`, Firestore pointed at a closed port, mail to a local SMTP sink |
 | CSP hashes | `Set-Location tests; npm run test:csp; Set-Location ..` | Node | The sha256 hash list in each page's CSP `<meta>` matches its inline `<script>` blocks |
 | Firestore rules (61) | `Set-Location tests; npm run test:rules; Set-Location ..` | Node, Firebase CLI, a JDK | Every rule in `firestore.rules` under the emulator, a pass and a fail case each, plus empty-string and wrong-type optional fields |
-| Pages (308) | `Set-Location tests; npm run test:pages; Set-Location ..` | Node | `index.html` and `admin.html` in jsdom, demo mode, no network; a `todo` test would mark a known bug not yet fixed (none left since phase 10) |
+| Pages (319) | `Set-Location tests; npm run test:pages; Set-Location ..` | Node | `index.html` and `admin.html` in jsdom, demo mode, no network; a `todo` test would mark a known bug not yet fixed (none left since phase 10) |
 | Setup script (9) | `Set-Location tests; npm run test:setup; Set-Location ..` | Node, Windows PowerShell | `tools/setup.ps1` on scratch theme folders with a fake `firebase.cmd`; skipped off Windows |
 
 Page function coverage: `npm run coverage:pages` in `tests` (lists functions no test reaches).
@@ -80,7 +80,7 @@ mode. Do not change the deploy files or GitHub secrets as part of routine work.
 
 Line numbers were refreshed against the code in overhaul phase 9 (branch `overhaul/phase-9`,
 2026-11-11). Search for the symbol if a range has drifted since.
-Backlog rows since then (B4-B7, B11) moved ranges in `index.html` and `mailer.php` (the `admin.html` table was refreshed after B12); new
+Backlog rows since then (B4-B7, B11) moved ranges in `index.html` and `mailer.php` (the `admin.html` table was refreshed after B12; B13b added 5 CSS lines, so rows up to 1957 run about +5); new
 symbols: `applyStructuredData()` (index.html, B7), `requestReview()` (admin.html, B11), `pay_link_line()`
 (mailer.php, B6, payment link in `booking_confirmed`). See `docs/BACKLOG.md` Done.
 
@@ -117,7 +117,7 @@ symbols: `applyStructuredData()` (index.html, B7), `requestReview()` (admin.html
 | 1192-1197 | Firebase compat scripts (app, firestore) with SRI, then `demo-firebase.js` |
 | 1198-1629 | Inline script 2: `appCheckReady` 1201, `db` 1202, `DEFAULTS` 1205, `localIso()` 1220; `loadConfig()` 1224 reads `config/settings`; `applyConfig(cfg)` 1233 renders services, rates, testimonials, FAQ, pay; `notify(form, vars)` 1314 posts to `mailer.php`, `showSendError()` 1330, `clearSendError()` 1342; `esc()` 1346; `looksLikeBot()` 1353 and `validateForm()` 1358; `renderCalendar()` 1398 (month grid; prev/next 1446); mobile nav 1454; booking, Q&A and rates submits 1462, 1492, 1512; Zelle copy button 1533; `highlightStars()` 1554; reference form submit 1568; `initFaqAccordion()` 1603 |
 
-### Admin panel: `admin.html` (2234 lines, ranges refreshed after backlog B12, 2026-12-04)
+### Admin panel: `admin.html` (2275 lines, ranges refreshed after backlog B12; bookings rows on after B13b, 2026-12-04)
 
 | Lines | What is there |
 |---|---|
@@ -141,16 +141,17 @@ symbols: `applyStructuredData()` (index.html, B7), `requestReview()` (admin.html
 | 1683-1808 | Testimonials: `loadPendingSubmissions()` 1683, `approvePending()` 1721, `rejectPending()` 1748, `renderApprovedList()` 1764, `readApprovedFromUI()` 1792 |
 | 1809-1852 | FAQ: `renderFaqList()` 1809, `readFaqFromUI()` 1830 |
 | 1853-1950 | Calendar push settings in `private/calendar`: `loadCalConfig()` 1853, `populateCalUI()` 1865, `harvestCalUI()` 1878, `saveCalConfig()` 1890, `updateCalFields()` 1896; CalDAV "Find my calendar" handler |
-| 1951-2094 | Bookings: `loadBookings()` 1951, `renderBookingList()` 1990, `noteHtml()` 2025, `showPendingEmptyIfNone()` 2029, `escHtml()` 2034, `authHeaders()` 2039 (`X-Firebase-Token`), `setBookingStatus()` 2044, `confirmBooking()` 2059, `declineBooking()` 2068, `requestReview()` 2080 (B11) |
-| 2095-2184 | `calPush(booking)` 2095 posts to `cal-push.php`; `sendMail(form, vars)` 2157 posts to `mailer.php`; `buildVars()` 2173 |
-| 2185-2224 | Email templates: `renderTemplateEditor()` 2185, `readTemplatesFromUI()` 2214 |
-| 2225-2232 | `showToast()` |
+| 1958-1989 | Deep link (B13b): `pendingBookingId` 1958, `readBookingHash()` 1959 (`#booking=<id>`), `openBookingLink()` 1967, `handleBookingLink(rows)` 1970 (highlight, focus Confirm, not-found/decided toasts), `hashchange` listener |
+| 1990-2135 | Bookings: `loadBookings()` 1990, `renderBookingList()` 2030, `noteHtml()` 2066, `showPendingEmptyIfNone()` 2070, `escHtml()` 2075, `authHeaders()` 2080 (`X-Firebase-Token`), `setBookingStatus()` 2085, `confirmBooking()` 2100, `declineBooking()` 2109, `requestReview()` 2121 (B11) |
+| 2136-2225 | `calPush(booking)` 2136 posts to `cal-push.php`; `sendMail(form, vars)` 2198 posts to `mailer.php`; `buildVars()` 2214 |
+| 2226-2265 | Email templates: `renderTemplateEditor()` 2226, `readTemplatesFromUI()` 2255 |
+| 2266-2273 | `showToast()` |
 
 ### PHP endpoints
 
 | File | Lines | What is there |
 |---|---|---|
-| `hp-lib.php` | 1-25 | Direct-access guard 6; `hp_site_config()` 11: reads `siteName`, `mailDomain`, Firebase project id out of `site-config.js` |
+| `hp-lib.php` | 1-25 | Direct-access guard 6; `hp_site_config()` 11: reads `siteName`, `mailDomain`, `siteUrl` (B13c, https only), Firebase project id out of `site-config.js` |
 | | 26-59 | `hp_json()` 27, `hp_require_post()` 35, `hp_input()` 39 (64 KB JSON body cap), `hp_one_line()` 47, `hp_multi_line()` 53 |
 | | 60-69 | `hp_mail_from()`: `noreply@` + `mailDomain` |
 | | 70-123 | `hp_http()` 70 (curl), Firestore REST helpers `hp_fs_value()` 88, `hp_fs_fields()` 101, `hp_fs_get()` 109 |
@@ -207,7 +208,7 @@ exists), `bookings` and `testimonials` collections, `admins/{uid}` allow-list.
 | `tests/pages/harness.mjs` | 1-168 | `loadPage(page, {now, config, storage, seed, beforeApp, fetch})` 47 in jsdom, fixed clock, CDN scripts stubbed; `fill` 142, `toastText` 151, `submit` 153, `click` 157, `demoData` 165; `GM_ROOT` (30) points it at another copy of the product |
 | `tests/pages/*.test.mjs` | | `smoke`, `index-calendar` (a1, a2, a5), `index-forms` (a3, a4, a6, g6), `admin-config` (b1-b7), `admin-bookings` (c2, c5, c8, g3), `admin-calendar` (c3, c4, c6, c7, c9), `admin-content`, `demo-core` (f1, f4, `site-core.js`), `csp-tool` (`tools/csp-hashes.mjs` on scratch copies). |
 | `tests/pages/coverage.mjs` | 1-84 | V8 function coverage of the page scripts, inline blocks included |
-| `tests/mutate.mjs` | 1-112 | Mutation runner for `tests/mutations.json` (149 entries, `{file, find, replace, run, why}`) |
+| `tests/mutate.mjs` | 1-112 | Mutation runner for `tests/mutations.json` (160 entries, `{file, find, replace, run, why}`) |
 | `tests/package.json` | 1-21 | `test:rules`, `test:csp`, `test:pages`, `coverage:pages`, `test:mutations`; dev dependencies only |
 | `tools/csp-hashes.mjs` | 1-77 | Rewrites or checks the CSP hash lists (line endings normalised); `processPage()` 37 exits 1 naming the page when the `<meta>`, its `script-src 'self'` list or the inline scripts cannot be found, or an inline `<script>` has attributes; `--root` 58 points it at a copy |
 | `tools/preview.ps1` | 1-66 | Local preview builder and server |
