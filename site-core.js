@@ -154,6 +154,7 @@ const COPY_DEFAULTS = {
     ratesIntro:             "Rates vary depending on the service, hours, and any special requirements. I prefer to discuss pricing personally so I can give you an accurate, fair quote tailored to your situation.",
     rateDetailsPlaceholder: "What you need, how often, any special considerations...",
     rateNotesExample:       "+$10 for weekends",
+    replyWindow:            "within 24 hours",
 };
 
 function siteCopy(key) {

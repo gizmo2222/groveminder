@@ -110,6 +110,8 @@ const SITE_CONFIG = {
     copy: {
         // navBook: "Book", navAsk: "Ask", testimonialsEmpty, notesPlaceholder,
         // roleExample, ratesIntro, rateDetailsPlaceholder, rateNotesExample
+        // replyWindow: "within 24 hours" (the reply promise on the forms and, through
+        // {replyWindow}, in the default visitor emails)
     },
 
     defaultServices: [ /* edit or replace */ ],

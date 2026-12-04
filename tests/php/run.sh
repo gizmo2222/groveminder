@@ -158,6 +158,15 @@ check 'the default visitor copy opens with Hello,' 'Hello,' "$m"
 refute '  …without the visitor name or question' 'Zed' "$m"
 refute '  …and without a stray placeholder' '{' "$m"
 refute '  …or an empty-name greeting' 'Hi ,' "$m"
+check 'B4: the default visitor copy promises a reply within 24 hours' 'email within 24 hours.' "$m"
+check '  …all three visitor templates carry {replyWindow}' '3' "$(grep -c '{replyWindow}' "$ROOT/email-templates.json")"
+fresh
+sed -i 's#// replyWindow:            "within 24 hours",#replyWindow: "within two working days",#' "$WORK/admin/site-config.js"
+mp $A question '{"email":"rw@example.test","question":"q"}' >/dev/null
+mp $A rates '{"email":"rw2@example.test","service":"Garden Tidy"}' >/dev/null; sleep 1
+check '  …copy.replyWindow in site-config.js replaces it in the question copy' 'email within two working days.' "$(mail_to rw@example.test)"
+check '  …and in the rates copy' 'details within two working days.' "$(mail_to rw2@example.test)"
+sed -i 's#replyWindow: "within two working days",#// replyWindow:            "within 24 hours",#' "$WORK/admin/site-config.js"
 check 'the default visitor templates use no free-text placeholder' '0' "$(grep -E '"(booking|question|rates|reference)_visitor"' "$ROOT/email-templates.json" | grep -c -E '\{(name|email|phone|notes|question|details|time)\}')"
 
 # M2: quotas. At most 2 visitor copies a day per address (any letter case), 50 a day in all.
