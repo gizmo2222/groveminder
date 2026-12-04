@@ -113,3 +113,82 @@ large new privilege and a second copy of the confirm logic, all to save one sign
 
 **Left open.** No question for Nick here. If Nick wants confirming with no sign-in at all, that is the
 service-account version above. It would be its own row with a security review.
+
+## B14: day-before reminder, and the timer shared with B30 and B46
+
+Written 2026-12-04. Status: approved under the standing decision (recommendations taken), steps B14b and
+B14c rewritten to match.
+
+**Two limits shape the design.**
+1. A timer job has no signed-in admin, so it has no Firebase ID token and no App Check token. Under App
+   Check enforcement (README step 8) it cannot read `bookings` or `config/settings` through Firestore. The
+   only way around that is a service account with access to the whole database, which this design avoids.
+2. `tools/deploy.sh` uploads a fixed list of four PHP files (`PHP=(...)`, line 33). A new `cron.php` would
+   mean changing a deploy file, which needs Nick's yes.
+
+**Recommended design: the server keeps its own reminder queue, and the timer enters through `mailer.php`.**
+
+*Queue (written while an admin is signed in).* When the admin confirms a booking, the page already posts
+`booking_confirmed` to `mailer.php` with the admin's token. If `config/settings.reminders` is true and the
+post carries a valid booking `id` (`^[A-Za-z0-9]{20}$`) and `date`, the mailer renders the new
+`booking_reminder` template there and then (saved or default template, the same visitor-safe vars as
+`booking_confirmed`). It stores one entry per booking id in `hp_data_dir()/reminders.json` under `flock`:
+`{date, time, to, subject, body, replyTo, queuedAt}`. Confirming again overwrites the entry, and
+`booking_declined` with that id removes it. The reply to the page gains `reminderQueued: true|false`. Old
+pages send no `id`, so nothing is queued and nothing changes.
+
+*Timer entry.* Preferred is a host cron line that runs `php /path/to/site/mailer.php cron` (cPanel and most
+shared hosts run shell commands). `mailer.php` checks `PHP_SAPI === 'cli'` and `$argv[1] === 'cron'`
+before `hp_require_post()`. For hosts whose cron can only call a URL, there is also
+`POST mailer.php` with `{"form": "cron"}` and the header `X-Cron-Key`. The key is in
+`../groveminder-secrets/cron.php` (`return ['key' => '...'];`, 32 or more characters, compared with
+`hash_equals`). With no file, the web entry answers 404. It shares a site-wide rate-limit bucket `cron`
+(12 an hour). The key never goes in a URL, so it never lands in access logs. `form: "cron"` is not in
+`FORMS`, so nothing that today's pages send changes meaning.
+
+*Reminder job.* On each run it locks the queue and does three things:
+- It drops entries whose `date` is before today. That keeps the visitor's address no longer than the
+  booking needs.
+- It sends each unsent entry whose `date` is tomorrow, once the local time has passed 09:00. The zone is
+  `hp_site_config()['timezone']` once B19 lands, otherwise the server's.
+- It sets `sentAt` when `mail()` accepts the message. A `false` from `mail()` is retried on the next run,
+  at most three tries.
+Nothing is sent for a past or same-day booking. Each run sends at most 50 reminders. Each run writes a
+heartbeat, `cron-last.json` (`ranAt` and per-job counts), to the data folder.
+
+*Admin.* The Settings tab gets a switch, "Email a reminder the day before" (`config/settings.reminders`,
+default off; public, admin-write; `config` rules allow it already, so no rules change). A status line under
+the switch comes from an admin-only `form: "cron_status"` that reads the heartbeat: "Last run: 2 hours
+ago", or "never: see README" when the cron line is missing. A confirmed booking card shows "Reminder
+queued" when the page got `reminderQueued: true`. The page records that as `reminderQueued` on the booking,
+which is an admin write and allowed today.
+
+*When the timer does not run.* No reminders go out and nothing else breaks. The status line says so.
+Entries pile up only until their date passes, and the next run purges them.
+
+**How a theme turns it on.** It needs no `SITE_CONFIG` key. The operator adds the cron line (README gets a
+cPanel example), adds `groveminder-secrets/cron.php` only for the URL form (a `.example` file ships next to
+`calendar.php.example`), and turns the switch on. Themes that never do this see no change, since the switch
+is off by default.
+
+**Shared with later rows.**
+- B30 (scheduled iCal import) runs as a second job from the same entry and heartbeat. It cannot write
+  `config/settings` either, so its design has to keep busy dates server side (for example a data file the
+  public page reads through a new `form`). That is settled in B30's own design.
+- B46 (SMS) adds a phone channel to the same queue entry, behind the visitor's opt-in.
+
+**Rejected.**
+- A service account in the secrets folder that reads bookings and writes `remindedAt`. It is full database
+  access on shared hosting, and the confirm-time queue avoids it.
+- A new `cron.php`. It is cleaner, but it needs the deploy file change. If Nick says yes later, the job
+  functions move there unchanged.
+
+**Steps.**
+- B14b: in `mailer.php`, the CLI and `form: "cron"` entry with the key check and rate limit, queueing on
+  `booking_confirmed` and removal on `booking_declined` (accepting optional `id`), the send job, the
+  purge, the heartbeat and `cron_status`. Also `email-templates.json` `booking_reminder` (the eleventh
+  type, with a "Need to change? Just reply to this email." line), `groveminder-secrets/cron.php.example`,
+  and `run.sh` and unit tests (queue, once only, purge, 09:00 rule, key, 404 with no file).
+- B14c: in `admin.html`, the switch, the status line, sending `id` with confirm and decline, and the
+  "Reminder queued" note, with page tests and mutation entries. Also the README setup step (cron line,
+  secrets file, privacy note for B17) and the template editor entry.
