@@ -691,3 +691,89 @@ test('b12: Hide persists across a reload with the same storage', async () => {
     assert.equal(setupShown(again), false);
     again.close();
 });
+
+// ── B14c: reminders switch and timer status line ──────────────────
+// Answer the cron_status post with `reply` (an Error throws); record each such call on w.__cron.
+const cronReply = reply => w => {
+    const prev = w.fetch;
+    w.__cron = [];
+    w.fetch = async (url, init) => {
+        const body = /mailer\.php/.test(String(url)) ? JSON.parse(init.body) : null;
+        if (!body || body.form !== 'cron_status') return prev(url, init);
+        w.__cron.push({ body, headers: init.headers });
+        if (reply instanceof Error) throw reply;
+        return new w.Response(JSON.stringify(reply), { status: 200 });
+    };
+};
+const cronLine = page => page.$('#cron-status');
+const remindersOn = (w, v) => { const s = getStore(w, 'config'); s.settings.reminders = v; setStore(w, 'config', s); };
+
+test('B14c: the reminders switch is off by default and round-trips through save', async () => {
+    const page = await open();
+    assert.equal(page.$('#cfg-reminders').checked, false);
+    assert.equal(cfg(page).reminders, false, 'DEFAULTS');
+    click(page, '#cfg-reminders');
+    assert.equal(page.$('#cfg-reminders').checked, true);
+    click(page, '#saveBtn');
+    await page.settle(20);
+    assert.equal(demoData(page, 'config').settings.reminders, true);
+    page.$('#cfg-reminders').checked = false;
+    await page.window.loadConfig();
+    assert.equal(page.$('#cfg-reminders').checked, true, 'loaded back from config/settings');
+    click(page, '#cfg-reminders');
+    click(page, '#saveBtn');
+    await page.settle(20);
+    assert.equal(demoData(page, 'config').settings.reminders, false);
+    page.close();
+});
+
+test('B14c: the switch is on only for reminders === true', async () => {
+    for (const [v, want] of [[true, true], ['true', false], [1, false], [false, false]]) {
+        const page = await open({ pre: w => remindersOn(w, v) });
+        assert.equal(page.$('#cfg-reminders').checked, want, JSON.stringify(v));
+        page.close();
+    }
+});
+
+test('B14c: after sign-in the status line shows the last run, asked with the admin token', async () => {
+    const page = await open({ pre: cronReply({ ok: true, ranAt: 1700000000, ago: 7200, reminders: { sent: 1, failed: 0, purged: 0, waiting: 2 } }) });
+    assert.equal(page.window.__cron.length, 1);
+    assert.deepEqual(page.window.__cron[0].body, { form: 'cron_status' });
+    assert.equal(page.window.__cron[0].headers['X-Firebase-Token'], 'demo');
+    assert.equal(cronLine(page).textContent, 'Last run: 2 hours ago.');
+    assert.equal(cronLine(page).classList.contains('error'), false);
+    page.close();
+});
+
+test('B14c: fmtAgo says minutes, hours or days', async () => {
+    const page = await open();
+    const f = page.window.fmtAgo;
+    assert.deepEqual([0, 59, 60, 119, 3599, 3600, 7199, 86399, 86400, 172800].map(f), [
+        'just now', 'just now', '1 minute ago', '1 minute ago', '59 minutes ago', '1 hour ago', '1 hour ago',
+        '23 hours ago', '1 day ago', '2 days ago']);
+    page.close();
+});
+
+test('B14c: a timer that never ran points to the README', async () => {
+    const page = await open({ pre: cronReply({ ok: true, ranAt: null, ago: null, reminders: null }) });
+    assert.equal(cronLine(page).textContent, 'The timer has not run yet: see the README, Day-before reminders.');
+    assert.equal(cronLine(page).classList.contains('error'), false);
+    page.close();
+});
+
+test('B14c: a failed status call shows a quiet error line', async () => {
+    const replies = [{ ok: false, error: 'Not authorized.' }, new Error('offline'), { ok: true, ranAt: 5, ago: '<b>x</b>' }, { ok: true, ranAt: 5 }];
+    for (const r of replies) {
+        const page = await open({ pre: cronReply(r) });
+        assert.equal(cronLine(page).textContent, "Couldn't check the reminder timer. Reload to try again.", String(r.error || r.message || r.ago));
+        assert.equal(cronLine(page).classList.contains('error'), true);
+        assert.equal(cronLine(page).children.length, 0);
+        page.close();
+    }
+});
+
+test('B14c: the demo answers the status call with a run an hour ago', async () => {
+    const page = await open();
+    assert.equal(cronLine(page).textContent, 'Last run: 1 hour ago.');
+    page.close();
+});

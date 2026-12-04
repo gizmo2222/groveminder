@@ -259,6 +259,18 @@ test('mailer.php: answers ok and names the form in a note', async () => {
     page.close();
 });
 
+test('B14c: mailer.php cron_status answers a run an hour ago, with no email note', async () => {
+    const page = await loadPage('index.html', { now: NOW });
+    const r = await post(page, 'mailer.php', { form: 'cron_status' });
+    const body = await r.json();
+    assert.equal(body.ok, true);
+    assert.equal(body.ago, 3600);
+    assert.ok(Math.abs(body.ranAt - (Math.floor(new page.window.Date().getTime() / 1000) - 3600)) <= 1);
+    assert.deepEqual(body.reminders, { sent: 0, failed: 0, purged: 0, waiting: 0 });
+    assert.equal(noteEl(page), null, 'no email note');
+    page.close();
+});
+
 test('mailer.php with an unparseable body still answers ok with an empty form name', async () => {
     const page = await loadPage('index.html', { now: NOW });
     const r = await post(page, 'mailer.php', 'not json');
