@@ -14,6 +14,7 @@ function netHook(state) {
         win.fetch = async (url, init) => {
             if (!/(cal-push|mailer)\.php/.test(String(url))) return prev(url, init);
             const body = JSON.parse(init.body);
+            if (body.form === 'cron_status') return prev(url, init);   // the Settings status line, on every sign-in
             state.calls.push({ url: String(url), body, headers: init.headers });
             const r = state.reply ? state.reply(String(url), body) : undefined;
             if (r === undefined) return prev(url, init);
@@ -295,10 +296,14 @@ test('c5: a mail failure toast no longer blames the contact email', async () => 
     page.close();
 });
 
-test('sendMail returns true on success and false when fetch throws', async () => {
+test('sendMail returns the reply on success and false when fetch throws', async () => {
     const { page, state } = await open();
-    assert.equal(await page.window.sendMail('question_admin', { name: 'x' }), true);
+    state.reply = () => ({ ok: true, reminderQueued: false });
+    assert.deepEqual({ ...await page.window.sendMail('question_admin', { name: 'x' }) }, { ok: true, reminderQueued: false });
     assert.deepEqual(mail(state)[0].body, { form: 'question_admin', vars: { name: 'x' } });
+    // B14c: extra top-level fields go next to form and vars, and cannot replace them
+    await page.window.sendMail('booking_declined', { name: 'y' }, { id: 'abc', form: 'cron', vars: 1 });
+    assert.deepEqual(mail(state)[1].body, { id: 'abc', form: 'booking_declined', vars: { name: 'y' } });
     state.reply = () => { throw new Error('offline'); };
     assert.equal(await page.window.sendMail('question_admin', {}), false);
     assert.match(toastText(page), /server mail setup/);
@@ -557,6 +562,69 @@ test('g3: pending testimonials load without a where() (no composite index) and s
 // B13b: admin.html#booking=<id> deep link
 const link = (id, bookings, extra = {}) => open({ hash: '#booking=' + id, seed: { bookings }, ...extra });
 const tabOn = page => page.$('.tab-btn.active').dataset.tab;
+
+// ── B14c: day-before reminder ─────────────────────────────────────
+const reminderBadge = (page, list = 'confirmed') => page.$(`#bookings-${list} .booking-badge.reminder`);
+const confirmReply = queued => mk({ reply: (url, body) => url.includes('mailer') && body.form === 'booking_confirmed' ? { ok: true, reminderQueued: queued } : undefined });
+
+test('B14c: Confirm and Decline post the booking id next to form and vars', async () => {
+    const { page, state } = await open({ seed: { bookings: { p1: B('p1'), p2: B('p2', { createdAt: 900 }) } } });
+    await page.window.loadBookings();
+    click(page, '#bookings-pending .booking-card[data-id="p1"] .bk-confirm');
+    await page.settle(20);
+    click(page, '#bookings-pending .booking-card[data-id="p2"] .bk-decline');
+    await page.settle(20);
+    assert.deepEqual(mail(state).map(c => [c.body.form, c.body.id]), [['booking_confirmed', 'p1'], ['booking_declined', 'p2']]);
+    assert.equal(mail(state)[0].body.vars.date, '2026-04-02');
+    page.close();
+});
+
+test('B14c: reminderQueued true saves the flag and shows the note, also after a reload', async () => {
+    const { page, state } = await open({ seed: { bookings: { p1: B('p1') } } }, confirmReply(true));
+    await page.window.loadBookings();
+    click(page, '#bookings-pending .bk-confirm');
+    await page.settle(20);
+    assert.equal(mail(state).length, 1);
+    assert.equal(col(page, 'p1').reminderQueued, true);
+    assert.equal(reminderBadge(page).textContent, 'Reminder queued');
+    assert.equal(page.$$('#bookings-confirmed .booking-badge.reminder').length, 1, 'shown once');
+    await page.window.loadBookings();
+    assert.ok(reminderBadge(page), 'still there from the saved flag');
+    page.close();
+});
+
+test('B14c: reminderQueued false, or a reply without it, shows no note and saves nothing', async () => {
+    for (const queued of [false, undefined, 'yes']) {
+        const { page } = await open({ seed: { bookings: { p1: B('p1') } } }, confirmReply(queued));
+        await page.window.loadBookings();
+        click(page, '#bookings-pending .bk-confirm');
+        await page.settle(20);
+        assert.equal(col(page, 'p1').status, 'confirmed');
+        assert.ok(!('reminderQueued' in col(page, 'p1')), String(queued));
+        assert.equal(reminderBadge(page), null, String(queued));
+        page.close();
+    }
+});
+
+test('B14c: a failed reminderQueued write still shows the note for this visit', async () => {
+    const { page } = await open({ seed: { bookings: { c1: B('c1', { status: 'confirmed' }) } } });
+    await page.window.loadBookings();
+    failUpdates(page);
+    await page.window.noteReminderQueued({ id: 'c1' });
+    assert.ok(!('reminderQueued' in col(page, 'c1')), 'the write failed');
+    assert.ok(reminderBadge(page), 'shown on the card');
+    await page.window.loadBookings();
+    assert.ok(reminderBadge(page), 'kept across a reload in this visit');
+    page.close();
+});
+
+test('B14c: the note shows only on confirmed cards', async () => {
+    const { page } = await open({ seed: { bookings: { d1: B('d1', { status: 'declined', reminderQueued: true }), c1: B('c1', { status: 'confirmed', reminderQueued: true }) } } });
+    await page.window.loadBookings();
+    assert.ok(reminderBadge(page, 'confirmed'));
+    assert.equal(reminderBadge(page, 'declined'), null);
+    page.close();
+});
 
 test('B13b: a link to a pending booking opens Calendar, highlights the card, focuses Confirm, clears the hash', async () => {
     const { page } = await link('p2', { p1: B('p1'), p2: B('p2', { name: 'Bea' }) });

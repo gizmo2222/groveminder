@@ -254,6 +254,40 @@ To ask clients for a Google review after a job:
 
 The server only sends the link from `site-config.js`, and only an `https://` address of at most 500 characters with no spaces.
 
+### 10. Day-before reminders (optional)
+
+The site can email a visitor the day before a confirmed booking. That needs a timer on the server: a cron job that calls `mailer.php` once an hour. Sites that skip this step see no change, since the switch is off by default.
+
+1. **Add the cron line.** In cPanel, open **Cron Jobs**, choose **Once Per Hour** (`0 * * * *`) and enter the command below, with the path to your site's web folder:
+
+   ```text
+   php /home/you/public_html/mailer.php cron
+   ```
+
+2. **Only if the host's cron can call a URL but not run a command**, use the URL form instead: a POST to `https://your-site/mailer.php` with the body `{"form":"cron"}` and the header `X-Cron-Key` set to a key. Never put the key in the URL. The key lives on the server only:
+   1. Make a key in PowerShell:
+
+      ```powershell
+      [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
+      ```
+
+   2. Copy `groveminder-secrets/cron.php.example` to `cron.php`, paste the key as `'key'`, and upload it by SFTP to the `groveminder-secrets` folder next to the web folder, beside `calendar.php` (for a site in `/home/you/public_html`, that is `/home/you/groveminder-secrets/cron.php`). `tools/deploy.sh` never uploads it.
+
+   Without that file, or with a key shorter than 32 characters, `mailer.php` answers 404 to the URL form. It accepts at most 12 runs an hour.
+
+3. **Turn the switch on.** In the admin panel, open **Settings** → **Reminders**, turn on **Email a reminder the day before**, and save. From then on, a confirmed booking with an email address and a date after today queues a reminder, and its card shows "Reminder queued". Declining the booking drops it. The wording is the "Day-before reminder" email under Settings → Email templates.
+
+4. **Check the status line** under the switch. It reads the timer's last run:
+   - "Last run: 20 minutes ago." The timer works. With an hourly cron line it should never say more than about an hour.
+   - "The timer has not run yet: see the README, Day-before reminders." No run has reached `mailer.php`: check the cron line and its path (or the key, for the URL form).
+   - "Couldn't check the reminder timer." The page could not ask the server (offline, or the sign-in expired). Reload the page.
+
+Each run sends the reminders for tomorrow's bookings once the server's clock has passed 09:00, at most 50 a run. A message the server could not send is tried again on the next run, three tries in all. Nothing is sent for a booking made for the same day.
+
+**When the timer does not run**, no reminders go out and nothing else breaks: bookings, emails and the admin panel work as before, and the status line says when the last run was. Queued reminders wait until their booking date passes, and the next run that does happen deletes them unsent.
+
+**Privacy.** Each queued reminder keeps the visitor's email address, name, service and booking date (inside the rendered message) in a file in the private `groveminder-data` folder next to the web folder, the same folder as the rate limits; only on a host where that folder cannot be written does it fall back to a `data` folder inside the site. Nothing of it goes to Firestore. It stays there until the day after the booking, when the next run deletes it.
+
 
 | File | Purpose |
 |---|---|
@@ -278,6 +312,7 @@ The server only sends the link from `site-config.js`, and only an `https://` add
 ## Admin features
 
 - **Settings** — email, Venmo, Cash App, Zelle, iCal sync URL, email templates, auto-add to calendar
+- **Reminders** — a switch in Settings, "Email a reminder the day before" (off by default), with a line showing when the server timer last ran; it needs the cron line from step 10 of the setup. Confirmed bookings show "Reminder queued" when one was queued.
 - **Calendar** — click-to-toggle availability, import from Google/Apple/Outlook, and booking requests (with an optional "ask for a review" email once a job is done)
 - **Services** — toggle on/off, edit icon, name, description, and an optional payment link (an `https://` Stripe, Square or PayPal link) that the "Booking confirmed" email adds as a "Pay online:" line for that service. The link is saved in the public `config/settings`, so use a link you are happy for anyone to see. A saved "Booking confirmed" template needs `{payLink}` added to its body by hand; the default template has it.
 - **Booking link in the new-booking email** — set `siteUrl` in `site-config.js` (for example `"https://example.com/"`, `https://` only, never read from the request) and the "New booking request" email to you ends with "Review it: <siteUrl>admin.html#booking=<id>". The server adds the line only when `siteUrl` is valid and the page sent a real booking id; it is never put in the visitor's copy. A saved "New booking request" template needs `{bookingLink}` added to its body by hand; the default template has it.

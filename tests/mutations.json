@@ -1160,5 +1160,40 @@
   "replace": "",
   "run": "php",
   "why": "B14b: a sent reminder is sent again"
+ },
+ {
+  "file": "admin.html",
+  "find": "sendMail('booking_confirmed', buildVars(booking), { id: booking.id })",
+  "replace": "sendMail('booking_confirmed', buildVars(booking))",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B14c: Confirm no longer sends the booking id, so no reminder is queued"
+ },
+ {
+  "file": "admin.html",
+  "find": "sendMail('booking_declined', buildVars(booking), { id: booking.id })",
+  "replace": "sendMail('booking_declined', buildVars(booking))",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B14c: Decline no longer sends the id, so a queued reminder is kept"
+ },
+ {
+  "file": "admin.html",
+  "find": "reply && reply.reminderQueued === true",
+  "replace": "reply && reply.reminderQueued",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B14c: any truthy reminderQueued shows the note"
+ },
+ {
+  "file": "admin.html",
+  "find": "config.reminders === true",
+  "replace": "!!config.reminders",
+  "run": "pages/admin-config.test.mjs",
+  "why": "B14c: the switch shows on for a value the server reads as off"
+ },
+ {
+  "file": "admin.html",
+  "find": "JSON.stringify({ ...extra, form, vars })",
+  "replace": "JSON.stringify({ form, vars, ...extra })",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B14c: an extra field can replace form or vars"
  }
 ]

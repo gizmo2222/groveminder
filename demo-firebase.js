@@ -177,6 +177,11 @@
         if (/mailer\.php/.test(url)) {
             let form = '';
             try { form = JSON.parse(init.body).form; } catch { /* ignore */ }
+            // The admin's reminder status line: a timer that ran an hour ago, no email
+            if (form === 'cron_status') {
+                return json({ ok: true, ranAt: Math.floor(Date.now() / 1000) - 3600, ago: 3600,
+                              reminders: { sent: 0, failed: 0, purged: 0, waiting: 0 } });
+            }
             note(`Demo: a real site would now send the "${form.replace(/_/g, ' ')}" email.`);
             return json({ ok: true });
         }
