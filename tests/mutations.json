@@ -1062,5 +1062,40 @@
   "replace": "",
   "run": "pages/admin-config.test.mjs",
   "why": "B12: Hide is not remembered across reloads"
+ },
+ {
+  "file": "admin.html",
+  "find": "/^#booking=([A-Za-z0-9]{1,40})$/",
+  "replace": "/#booking=([^&]*)/",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B13b: the deep-link id pattern accepts anything"
+ },
+ {
+  "file": "admin.html",
+  "find": "history.replaceState(null, '', location.pathname + location.search);",
+  "replace": "",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B13b: the hash is not cleared after handling"
+ },
+ {
+  "file": "admin.html",
+  "find": "card.querySelector('.bk-confirm')?.focus();",
+  "replace": "",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B13b: Confirm is not focused"
+ },
+ {
+  "file": "admin.html",
+  "find": "if (row.status === 'confirmed' || row.status === 'declined') {",
+  "replace": "if (false) {",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B13b: a handled booking is not reported"
+ },
+ {
+  "file": "admin.html",
+  "find": "loadConfig().then(loadCalConfig).then(openBookingLink);",
+  "replace": "loadConfig().then(loadCalConfig);",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B13b: a link is not handled after sign-in"
  }
 ]

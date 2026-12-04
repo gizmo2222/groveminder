@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-PfIVlrWcHXTFuv6B5p5zvgRO9KS7k8/QjoLXVKZq6fw=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-YIrJ1t0G2p1XRH+emRDlnTNw+rnMVhw5g2Pw/HDVD6I=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -647,6 +647,11 @@
         .rate-public-label input { cursor: pointer; }
 
         /* ── Booking cards ──────────────────────────────────── */
+        .booking-card.bk-flash {
+            border-color: var(--accent);
+            background: color-mix(in srgb, var(--accent) 12%, var(--white));
+            box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+        }
         .booking-card {
             background: var(--white);
             border: 1px solid var(--line);
@@ -1167,7 +1172,7 @@ appCheckReady.then(() => auth.onAuthStateChanged(async user => {
         document.getElementById('screen-admin').classList.add('visible');
         document.getElementById('adminUserEmail').textContent = user.email;
         // Settings first: an older version kept the iCal address there.
-        loadConfig().then(loadCalConfig);
+        loadConfig().then(loadCalConfig).then(openBookingLink);
     } else {
         document.getElementById('screen-login').style.display = 'flex';
         document.getElementById('screen-admin').classList.remove('visible');
@@ -1948,6 +1953,40 @@ document.getElementById('findCalendarsBtn').addEventListener('click', async () =
 });
 
 // ── Bookings ──────────────────────────────────────────────────────
+// B13b: deep link from the booking_admin mail, admin.html#booking=<id>. The id waits in
+// pendingBookingId until the panel is open and the bookings have loaded.
+let pendingBookingId = null;
+function readBookingHash() {
+    const m = /^#booking=([A-Za-z0-9]{1,40})$/.exec(location.hash);
+    pendingBookingId = m ? m[1] : null;
+}
+function panelIsOpen() {
+    return document.getElementById('screen-admin').classList.contains('visible');
+}
+// Opens the Calendar tab; loadBookings() then calls handleBookingLink() with the rows.
+function openBookingLink() {
+    if (pendingBookingId && panelIsOpen()) document.querySelector('[data-tab="calendar"]').click();
+}
+function handleBookingLink(rows) {
+    const id = pendingBookingId;
+    if (!id) return;
+    pendingBookingId = null;
+    history.replaceState(null, '', location.pathname + location.search);
+    const row = rows.find(r => r.id === id);
+    if (!row) { showToast('Booking not found', 'error'); return; }
+    if (row.status === 'confirmed' || row.status === 'declined') {
+        showToast('This booking was already ' + row.status, 'error');
+        return;
+    }
+    const card = document.querySelector('.booking-card[data-id="' + id + '"]');
+    if (!card) return;
+    card.classList.add('bk-flash');
+    if (card.scrollIntoView) card.scrollIntoView({ block: 'center' });
+    card.querySelector('.bk-confirm')?.focus();
+}
+readBookingHash();
+window.addEventListener('hashchange', () => { readBookingHash(); openBookingLink(); });
+
 async function loadBookings() {
     const pendEl  = document.getElementById('bookings-pending');
     const confEl  = document.getElementById('bookings-confirmed');
@@ -1981,6 +2020,7 @@ async function loadBookings() {
         renderBookingList(pendEl,  pending,   'pending');
         renderBookingList(confEl,  confirmed, 'confirmed');
         renderBookingList(declEl,  declined,  'declined');
+        handleBookingLink(rows);
     } catch (e) {
         const msg = noteHtml('Failed to load: ' + e.message, true);
         pendEl.innerHTML = confEl.innerHTML = declEl.innerHTML = msg;
@@ -1997,6 +2037,7 @@ function renderBookingList(container, bookings, listType) {
         const when = b.date + (b.time ? ' at ' + b.time : '');
         const card = document.createElement('div');
         card.className = 'booking-card';
+        card.dataset.id = b.id;
         card.innerHTML = `
             <div class="booking-info">
                 <div class="booking-when">${escHtml(when)}</div>
