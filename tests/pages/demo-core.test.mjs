@@ -561,9 +561,9 @@ test('favicon: no 2d context (locked-down browser) leaves the head alone and doe
 });
 
 // ── site-core: copy ──────────────────────────────────────────────────────────
-test('COPY_DEFAULTS has the eleven keys', async () => {
+test('COPY_DEFAULTS has the twelve keys (privacyLink, B17)', async () => {
     const page = await loadPage('index.html', { now: NOW });
-    assert.deepEqual(Object.keys(page.eval('COPY_DEFAULTS')).sort(), ['cancellationPolicy', 'depositNote', 'navAsk', 'navBook', 'notesPlaceholder', 'rateDetailsPlaceholder', 'rateNotesExample', 'ratesIntro', 'replyWindow', 'roleExample', 'testimonialsEmpty']);
+    assert.deepEqual(Object.keys(page.eval('COPY_DEFAULTS')).sort(), ['cancellationPolicy', 'depositNote', 'navAsk', 'navBook', 'notesPlaceholder', 'privacyLink', 'rateDetailsPlaceholder', 'rateNotesExample', 'ratesIntro', 'replyWindow', 'roleExample', 'testimonialsEmpty']);
     page.close();
 });
 

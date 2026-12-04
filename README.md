@@ -73,6 +73,7 @@ A site lives in its own small repo, a **theme**. It holds only what is specific 
 |---|---|
 | `site-config.js` | A copy of this repo's `site-config.js`, filled in (below) |
 | Images, e.g. `logo.png` | Optional. The `heroImage` named in `site-config.js` is uploaded automatically; list any others in `THEME_FILES` in the workflow |
+| `privacy.html` | Optional. The privacy notice, from [`theme-template/privacy.html`](theme-template/privacy.html); list it in `THEME_FILES` and set `privacyUrl` (see [Privacy](#privacy)) |
 | `.github/workflows/deploy.yml` | A copy of [`theme-template/deploy.yml`](theme-template/deploy.yml) with the four values marked `CHANGE` set |
 | `.github/known_hosts` | Your server's SSH host keys (below) |
 
@@ -306,6 +307,7 @@ Each run sends the reminders for tomorrow's bookings once the server's clock has
 | `tools/deploy.sh` | The SFTP upload, used by this repo's demo deploy and by every theme's deploy |
 | `tools/preview.ps1` | Local preview of the demo, or of a theme laid over this product |
 | `theme-template/deploy.yml` | Deploy workflow to copy into a theme repo |
+| `theme-template/privacy.html` | Privacy notice to fill in and upload with a theme (see [Privacy](#privacy)) |
 | `.github/workflows/deploy.yml` | Deploys the demo on push to `master` |
 | `.github/known_hosts` | Pinned SSH host keys for the demo's server |
 
@@ -321,6 +323,42 @@ Each run sends the reminders for tomorrow's bookings once the server's clock has
 - **FAQ** — add, edit, delete questions and answers
 - **Backup** — at the bottom of Settings, download bookings (every one, not just the newest 100), testimonials (approved and pending) and settings (hidden rates included) as CSV files for Excel, Numbers or Google Sheets. Calendar passwords and keys are never in them. Cells that start with `=`, `+`, `-` or `@` get a leading `'` so a spreadsheet never runs visitor text as a formula.
 - **Appearance** — pick a colour theme (Grove, Coastal, Lavender, Slate, Terracotta); hidden when the site sets `themePicker: false`
+
+## Privacy
+
+A site that takes names and email addresses should say what it does with them. [`theme-template/privacy.html`](theme-template/privacy.html) is a privacy notice to fill in: a plain page with no scripts that loads nothing from elsewhere.
+
+**Publishing it.** Copy it into the theme repo, replace every highlighted `[bracketed]` part and delete the paragraphs that do not apply (each says when it applies). Add `privacy.html` to `THEME_FILES` in the theme's deploy workflow, and set `privacyUrl: "privacy.html"` in `site-config.js`. The footer then shows a "Privacy" link (the wording is `copy.privacyLink`). `privacyUrl` takes a page name next to `index.html` or an `https://` address; anything else, or leaving it empty, shows no link.
+
+**What the site keeps, and where.** This is what the template describes:
+
+| What | Where | How long |
+|---|---|---|
+| Booking requests (name, email, phone, service, date, time, notes) | Firestore `bookings` | Until you delete them |
+| Submitted reviews (name, role, stars, quote; the optional email is only mailed, never stored) | Firestore `testimonials`, then `config/settings` once approved | Until you delete them |
+| Questions and rate requests | Your mailbox only | Your choice |
+| A copy of every form, and every email sent | Your mailbox, and the host's mail logs | Your choice; the host's log policy |
+| Queued reminders (step 10) | The private `groveminder-data` folder on the host | Until the day after the booking |
+| Spam counters per internet address and per visitor email | `groveminder-data`, filed under a hash of the address | Only the last hour or day is counted |
+| Confirmed bookings, when auto-add to calendar is on | Your calendar | Your choice |
+
+**The visitor's browser.** The public page sets no cookie of its own and has no analytics. Three things still reach the visitor's browser or Google:
+- Google Fonts: the fonts load from Google, which sees the visitor's internet address.
+- Firebase: its code keeps a small record in IndexedDB (`firebase-heartbeat-database`) of the days it ran, and reports it to Google with its requests.
+- Only with `appCheckSiteKey` set: reCAPTCHA v3, whose documentation says it sets a necessary cookie, `_GRECAPTCHA`, for its risk analysis, and App Check caches its token in IndexedDB (`firebase-app-check-database`). Google's reCAPTCHA terms require the site to tell visitors it uses reCAPTCHA; the template has that sentence.
+
+**Cookie banner.** Under the UK and EU rules, storage that a service the visitor asked for strictly needs does not need consent. The site has no advertising or analytics cookies, and reCAPTCHA's cookie is there to keep spam out of the forms, so the recommendation is no consent banner, with all three items listed in the notice (the template does). The Firebase record is the least clear-cut of the three. If you or your clients want to be stricter, leave App Check off. This is guidance, not legal advice.
+
+**Answering a data request.** Anyone can ask what you hold about them, ask for it to be corrected, or ask for it to be deleted. Under the UK and EU rules you have one month to answer, and it is free. Reply from the email address you use for the site, and only to the address the person used with you, so you do not hand someone's details to a stranger.
+1. Find their details: in the admin panel, Calendar → booking requests; Testimonials, pending and approved; and your mailbox (search for their email address). Settings → Backup → **Download bookings** gives every booking ever made, which is quicker to search than the panel.
+2. To give them a copy: send them their rows from that CSV and a list of the emails you hold, in a reply.
+3. To delete:
+   - Bookings: Firebase console → Firestore Database → `bookings`, open each of their documents and delete it. (Declining a booking in the panel keeps it.)
+   - Pending reviews: Testimonials → **Dismiss**. Approved reviews: **Remove** it in Testimonials, then **Save Changes**.
+   - Their emails in your mailbox, and the calendar entry if the booking was added to your calendar.
+   - A queued reminder goes by itself the day after the booking; declining the booking first deletes it straight away.
+   - Old CSV backups you downloaded: delete their rows there too, or the whole file.
+4. Reply to say what you did, within the month, and note the date for your own records.
 
 ## Security and spam protection
 

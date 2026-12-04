@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ftMlH+S0EH3hGnN2P8A4fBt0uiO5eZtUgWnw9I5Xblg=' 'sha256-oJzzqHUZNRkJ42nWs7d5bnCLSl/gdFfz1+roribznIc=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iCrPV0plNMP+LTqI0v0nN7saQqmEbTWu6jpjFhPgNm8=' 'sha256-oJzzqHUZNRkJ42nWs7d5bnCLSl/gdFfz1+roribznIc=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1149,7 +1149,7 @@
 <!-- ── Footer ─────────────────────────────────────────────────── -->
 <footer>
     <p><span id="footerSiteName"></span> <span id="footerEmailWrap" hidden> &nbsp;·&nbsp; <a id="footerEmail"></a></span></p>
-    <p class="footer-copy">© <span id="footerYear"></span> <span id="footerCopyright"></span>. All rights reserved.</p>
+    <p class="footer-copy">© <span id="footerYear"></span> <span id="footerCopyright"></span>. All rights reserved.<span id="footerPrivacyWrap" hidden> &nbsp;·&nbsp; <a id="footerPrivacy"></a></span></p>
 </footer>
 
 <script>
@@ -1192,6 +1192,13 @@
     $('footerSiteName').textContent  = `${e} ${n}`;
     $('footerCopyright').textContent = n;
     $('footerYear').textContent      = new Date().getFullYear();
+    // Optional privacy notice link (B17): an https address or a page next to this one.
+    const privacy = typeof SITE_CONFIG.privacyUrl === 'string' ? SITE_CONFIG.privacyUrl.trim() : '';
+    if (/^https:\/\/[^\s"<>]+$/i.test(privacy) || /^\/?[\w-]+(\.html?)?$/.test(privacy)) {
+        $('footerPrivacy').href = privacy;
+        $('footerPrivacy').textContent = siteCopy('privacyLink');
+        $('footerPrivacyWrap').hidden = false;
+    }
 })();
 </script>
 <!-- Firebase SDKs. A new version needs new integrity hashes (README → Tests → CSP),

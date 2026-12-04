@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- No scripts and nothing fetched from anywhere else: this page sets nothing in the visitor's browser. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<title>Privacy notice</title>
+<!--
+  Privacy notice template for a GroveMinder site (B17).
+
+  1. Copy this file into the theme repo next to site-config.js.
+  2. Replace every highlighted [bracketed] part, and delete the paragraphs that do not
+     apply (each one says when it applies). Read it through as a visitor would.
+  3. List it in THEME_FILES in the theme's deploy workflow ("privacy.html") and set
+     privacyUrl: "privacy.html" in site-config.js, so the footer links to it.
+
+  README -> Privacy explains what each part refers to. This is a starting point, not
+  legal advice: the rules depend on where you and your clients are.
+-->
+<style>
+    body { margin: 0; background: #F5EFE3; color: #2D2D2D; font: 1rem/1.7 Lato, "Segoe UI", system-ui, sans-serif; }
+    main { max-width: 44rem; margin: 0 auto; padding: 3rem 1.5rem 4rem; }
+    h1, h2 { font-family: "Playfair Display", Georgia, serif; color: #2D4A2B; line-height: 1.25; }
+    h1 { font-size: 2rem; margin: 0 0 0.25rem; }
+    h2 { font-size: 1.25rem; margin: 2.25rem 0 0.5rem; }
+    .updated { color: #666666; font-size: 0.9rem; margin: 0 0 2rem; }
+    a { color: #2D4A2B; }
+    mark { background: #F3DDB8; padding: 0 0.15em; }
+    ul { padding-left: 1.25rem; }
+    li { margin: 0.3rem 0; }
+    .back { margin-top: 3rem; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Privacy notice</h1>
+<p class="updated">Last updated <mark>[date]</mark></p>
+
+<p>This notice explains what I do with the details you give me through this site. It is short because I collect very little, and I only use it to answer you and to do the work you book.</p>
+
+<h2>Who I am</h2>
+<p><mark>[Your name]</mark>, trading as <mark>[business name]</mark>, <mark>[town, country]</mark>. I decide what happens to your details. Write to me at <mark>[email address]</mark> about anything in this notice.</p>
+
+<h2>What I collect, and why</h2>
+<ul>
+    <li><strong>Booking requests:</strong> your name, email, phone number if you give it, the service, the date and time, and your notes. I use them to reply, to arrange and do the work, and to send you a confirmation<!-- Keep the next part only if reminders are on in Settings. -->, and a reminder the day before<!-- end -->.</li>
+    <li><strong>Questions and rate requests:</strong> your name, email and what you write. These are emailed to me and not stored on the site.</li>
+    <li><strong>Reviews:</strong> your name, the description you choose (such as "Client · 2 years"), the stars and your words. I publish a review only after I have read it. If you add your email, it is used once for a thank-you note and is not kept with the review.</li>
+</ul>
+<p>I use your details because you asked me to: to answer you and to provide what you book. I publish your review because you sent it for that purpose, and I will take it down whenever you ask.</p>
+
+<h2>Where it is kept, and who else sees it</h2>
+<ul>
+    <li><strong>Google Firebase</strong> (Cloud Firestore, <mark>[location, e.g. europe-west2]</mark>) holds booking requests and reviews.</li>
+    <li><strong>My email</strong> (<mark>[provider]</mark>) receives a copy of every form you send, and the emails I send you.</li>
+    <li><strong>My web host</strong> (<mark>[host]</mark>) sends those emails, and keeps its usual server logs for <mark>[period]</mark>. To stop spam, the site counts how many messages come from each internet address and go to each email address; the counts are filed under a hash of the address, not the address itself.</li>
+    <!-- Keep the next item only if reminders are on. -->
+    <li><strong>Reminders:</strong> when I confirm a booking, the reminder email is kept on my web host until the day after the booking, then deleted.</li>
+    <!-- Keep the next item only if confirmed bookings are added to your calendar automatically. -->
+    <li><strong>My calendar</strong> (<mark>[Google Calendar / iCloud / other]</mark>) gets the date, time and service of confirmed bookings, with your name and contact details.</li>
+</ul>
+<p>I do not sell your details or share them with anyone else, and I do not use them for advertising.</p>
+
+<h2>How long I keep it</h2>
+<p>Booking requests: <mark>[e.g. two years after the last booking, for my records and taxes]</mark>. Questions and rate requests: <mark>[e.g. one year]</mark>. Reviews: until you ask me to remove them.</p>
+
+<h2>Cookies and your browser</h2>
+<p>This site uses no advertising or analytics cookies, and I do not track you across other sites. What it does use:</p>
+<ul>
+    <li><strong>Fonts</strong> come from Google Fonts, so Google sees your internet address when the page loads.</li>
+    <li><strong>Firebase</strong>, which stores the bookings and reviews, keeps a small record in your browser's storage (<code>firebase-heartbeat-database</code>) of which days its code ran, and reports that to Google with its requests.</li>
+    <!-- Keep the next item only if appCheckSiteKey is set in site-config.js. -->
+    <li><strong>reCAPTCHA</strong> checks that forms are sent by people, not spam programs. Google sets a cookie for this (<code>_GRECAPTCHA</code>), and Firebase App Check keeps a short-lived token in your browser's storage. This site is protected by reCAPTCHA and the Google <a href="https://policies.google.com/privacy">Privacy Policy</a> and <a href="https://policies.google.com/terms">Terms of Service</a> apply.</li>
+</ul>
+<p>You can clear all of this in your browser's settings at any time.</p>
+
+<h2>Your rights</h2>
+<p>You can ask me for a copy of the details I hold about you, ask me to correct them, or ask me to delete them. Email <mark>[email address]</mark>. It is free, and I will answer within one month. I may ask you to confirm the request from the email address you used with me, so that nobody else can ask for your details.</p>
+<p>If you are unhappy with how I have handled your details, please tell me first. You can also complain to <mark>[your data protection authority, e.g. the Information Commissioner's Office, ico.org.uk]</mark>.</p>
+
+<h2>Changes</h2>
+<p>If I change this notice, I will update the date at the top.</p>
+
+<p class="back"><a href="./">Back to the site</a></p>
+</main>
+</body>
+</html>
