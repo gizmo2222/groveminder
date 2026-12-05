@@ -37,7 +37,9 @@ function bookingEnd($date, $h, $mi) {
     return [gmdate('Ymd', $ts), gmdate('H:i:s', $ts)];
 }
 
-function makeIcal($booking) {
+// $zone is SITE_CONFIG.timezone (B19). Known, a timed booking is written in UTC, which every
+// calendar places correctly; unknown (''), it is a floating time the calendar reads as its own.
+function makeIcal($booking, $zone = '') {
     $uid  = uniqid('hp-', true) . '@' . substr(hp_mail_from(), strlen('noreply@'));
     $now  = gmdate('Ymd\THis\Z');
     $date = preg_replace('/[^0-9]/', '', $booking['date'] ?: date('Y-m-d'));
@@ -47,9 +49,17 @@ function makeIcal($booking) {
 
     if ($time && preg_match('/^(\d{1,2}):(\d{2})$/', $time, $m)) {
         $h = (int)$m[1]; $mi = (int)$m[2];
-        $dtstart = "DTSTART:{$date}T" . sprintf('%02d%02d00', $h, $mi);
-        [$endDate, $endTime] = bookingEnd($date, $h, $mi);
-        $dtend   = "DTEND:{$endDate}T" . str_replace(':', '', $endTime);
+        $local = is_string($zone) && in_array($zone, timezone_identifiers_list(), true)
+            ? DateTimeImmutable::createFromFormat('!YmdHi', $date . sprintf('%02d%02d', $h, $mi), new DateTimeZone($zone)) : false;
+        if ($local) {
+            $utc     = $local->setTimezone(new DateTimeZone('UTC'));
+            $dtstart = 'DTSTART:' . $utc->format('Ymd\THis\Z');
+            $dtend   = 'DTEND:' . $utc->modify('+2 hours')->format('Ymd\THis\Z');
+        } else {
+            $dtstart = "DTSTART:{$date}T" . sprintf('%02d%02d00', $h, $mi);
+            [$endDate, $endTime] = bookingEnd($date, $h, $mi);
+            $dtend   = "DTEND:{$endDate}T" . str_replace(':', '', $endTime);
+        }
     } else {
         $nextDay = date('Ymd', strtotime(($booking['date'] ?: 'today') . ' +1 day'));
         $dtstart = "DTSTART;VALUE=DATE:{$date}";
@@ -333,8 +343,15 @@ function getGoogleToken($sa) {
     return ['error'=>is_string($why) && $why !== '' ? $why : "HTTP {$r['code']}"];
 }
 
+// SITE_CONFIG.timezone ($zone, already checked by hp_site_config), when set, wins over the
+// zone the admin's browser sent in $booking['timezone'] (B19).
+function withSiteZone($booking, $zone) {
+    if ($zone !== '') $booking['timezone'] = $zone;
+    return $booking;
+}
+
 // The event Google is sent. A timed booking is placed in $booking['timezone'] when that
-// is a real zone name (the admin page sends the browser's), else America/New_York.
+// is a real zone name (SITE_CONFIG.timezone when set, else the admin browser's), else America/New_York.
 function googleEventBody($booking) {
     $date = $booking['date'] ?: date('Y-m-d');
     $time = trim($booking['time'] ?? '');
@@ -446,7 +463,10 @@ if ($secrets !== null) {
     }
 }
 
-$ical = makeIcal($booking);
+$siteZone = hp_site_config()['timezone'];
+$booking  = withSiteZone($booking, $siteZone);
+
+$ical = makeIcal($booking, $siteZone);
 
 switch ($method) {
     case 'email':

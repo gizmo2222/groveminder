@@ -65,6 +65,12 @@ const SITE_CONFIG = {
     // listed in THEME_FILES) or an https address. Empty = no link. See README → Privacy.
     privacyUrl: "",
 
+    // Optional: your time zone, as an IANA name such as "America/Chicago" or
+    // "Europe/London". Bookings added to your calendar are placed in it, and the
+    // reminder timer's 09:00 is read in it. Empty = the admin browser's zone for
+    // the calendar, the server's zone for the timer.
+    timezone: "",
+
     // ── Theme ─────────────────────────────────────────────────────────────────
     // Pick one of the named presets (THEMES in site-core.js), or override individual
     // colors with the `colors` block. The admin panel can switch themes at

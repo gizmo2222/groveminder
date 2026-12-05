@@ -23,6 +23,10 @@ function hp_site_config() {
     if (strlen($siteUrl) > 300 || !preg_match('~^https://[^\s\x00-\x1f\x7f"\'<>\\\\]+$~', $siteUrl)
         || !filter_var($siteUrl, FILTER_VALIDATE_URL)) $siteUrl = '';
     elseif (substr($siteUrl, -1) !== '/') $siteUrl .= '/';
+    // timezone: the operator's IANA zone (e.g. "America/Chicago") for calendar events and the
+    // reminder timer's 09:00. Only a name PHP knows; anything else is '' (each caller's fallback).
+    $timezone = $get('timezone');
+    if (!in_array($timezone, timezone_identifiers_list(), true)) $timezone = '';
     return $cfg = [
         'siteUrl'   => $siteUrl,
         'projectId' => $get('projectId'),
@@ -32,6 +36,7 @@ function hp_site_config() {
         'cancellationPolicy' => $get('cancellationPolicy'),
         'depositNote' => $get('depositNote'),
         'googleReviewUrl' => $get('googleReviewUrl'),
+        'timezone' => $timezone,
     ];
 }
 

@@ -231,11 +231,14 @@ function gm_send_mail($to, $subject, $body, $replyTo = '', $from = '') {
 // The queue holds one rendered reminder per booking id, so the timer needs no Firestore
 // read (it has no admin token and no App Check token). It lives in the private data folder.
 
-// The clock. GM_NOW (for example "2027-01-09 09:30") stands in for it in the tests, and is
-// honoured only on the command line (PHP_SAPI 'cli'), never in a web request.
-function gm_now() {
+// The clock, in SITE_CONFIG.timezone when that is set (B19), else in the server's zone.
+// GM_NOW (for example "2027-01-09 09:30", read in that zone) stands in for it in the tests,
+// and is honoured only on the command line (PHP_SAPI 'cli'), never in a web request.
+function gm_now($zone = null) {
+    if ($zone === null) $zone = function_exists('hp_site_config') ? hp_site_config()['timezone'] : '';
+    $tz   = is_string($zone) && in_array($zone, timezone_identifiers_list(), true) ? new DateTimeZone($zone) : null;
     $fake = PHP_SAPI === 'cli' ? getenv('GM_NOW') : false;
-    try { return new DateTimeImmutable($fake ?: 'now'); } catch (Exception $e) { return new DateTimeImmutable('now'); }
+    try { return new DateTimeImmutable($fake ?: 'now', $tz); } catch (Exception $e) { return new DateTimeImmutable('now', $tz); }
 }
 
 function gm_valid_id($id) {
@@ -295,7 +298,7 @@ function gm_drop_reminder($id, $paths = null) {
 
 // The timer's job, under the queue lock:
 //   • drop every entry dated before today, so the visitor's address is kept no longer than needed
-//   • from 09:00 local time (the server's zone), send each unsent entry dated tomorrow; never a
+//   • from 09:00 local time (gm_now()'s zone), send each unsent entry dated tomorrow; never a
 //     past or same-day booking. sentAt marks a send mail() accepted; a refusal is tried again on
 //     the next run, three tries at most. At most 50 tries a run.
 // Then it writes the heartbeat that cron_status reads. $send is the mail function (tests stub it).

@@ -561,6 +561,22 @@ check '  ...an .ics is attached' 'filename="booking.ics"' "$m"
 check '  ...with a start at 09:05' 'DTSTART:20261201T090500' "$m"
 refute '  ...a CR/LF in the name could not add a header' $'\nBcc: x@y.test' "$m"
 check '  ...the notes are in the text part' 'Notes: a' "$m"
+check 'B19: site-config.js ships with timezone empty' '1' "$(grep -c '^    timezone: "",' "$ROOT/site-config.js")"
+tz() { sed -i 's#^\(\s*\)timezone: .*#\1timezone: "'"$1"'",#' "$WORK/admin/site-config.js"; }
+B19B='{"method":"email","cal":{"email":"admin@example.test"},"booking":{"name":"Jo","service":"Garden Tidy","date":"2026-12-01","time":"9:05","timezone":"Asia/Tokyo"}}'
+tz America/Chicago; : > "$MAIL"
+check 'B19: with timezone set, the email push is ok' '"ok":true' "$(cpush "$B19B")"; sleep 1
+m=$(mail_to admin@example.test)
+check '  ...and the .ics starts at 09:05 Chicago time, in UTC (the browser zone is ignored)' 'DTSTART:20261201T150500Z' "$m"
+check '  ...ending two hours later' 'DTEND:20261201T170500Z' "$m"
+tz 'Not/AZone'; : > "$MAIL"
+cpush "$B19B" >/dev/null; sleep 1
+m=$(mail_to admin@example.test)
+check 'B19: an unknown timezone keeps the floating time' 'DTSTART:20261201T090500' "$m"
+refute '  ...not a UTC one' 'DTSTART:20261201T090500Z' "$m"
+tz ''
+check 'B19: hp_site_config reads timezone' '"timezone":"Europe\/London"' "$(printf 'const SITE_CONFIG = { timezone: "Europe/London" };' > "$WORK/nc/site-config.js"; phpnc 'echo json_encode(hp_site_config());')"
+check 'B19: hp_site_config drops a timezone PHP does not know' '"timezone":""' "$(printf 'const SITE_CONFIG = { timezone: "Europe/Nowhere" };' > "$WORK/nc/site-config.js"; phpnc 'echo json_encode(hp_site_config());')"
 check 'cal-push caldav: no address and no login' 'No CalDAV username or password' "$(cpush '{"method":"caldav","cal":{}}')"
 check 'cal-push caldav: a login but no address' 'must start with https' "$(cpush '{"method":"caldav","cal":{"caldavUser":"u","caldavPass":"p"}}')"
 check 'cal-push caldav: an http address' 'must start with https' "$(cpush '{"method":"caldav","cal":{"caldavUrl":"http://dav.example.test/c","caldavUser":"u","caldavPass":"p"}}')"

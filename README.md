@@ -138,6 +138,10 @@ const SITE_CONFIG = {
     // Set, the new-booking email to you gets a "Review it:" link into the admin panel.
     siteUrl: "",
 
+    // Optional: your time zone, e.g. "America/Chicago". Calendar events and the
+    // reminder timer use it. Empty = the admin browser's zone (calendar), the server's (timer).
+    timezone: "",
+
     defaultServices: [ /* edit or replace */ ],
     defaultTestimonials: [],   // real ones are approved in the admin panel
     defaultFaq: [ /* edit or replace */ ],
@@ -283,7 +287,7 @@ The site can email a visitor the day before a confirmed booking. That needs a ti
    - "The timer has not run yet: see the README, Day-before reminders." No run has reached `mailer.php`: check the cron line and its path (or the key, for the URL form).
    - "Couldn't check the reminder timer." The page could not ask the server (offline, or the sign-in expired). Reload the page.
 
-Each run sends the reminders for tomorrow's bookings once the server's clock has passed 09:00, at most 50 a run. A message the server could not send is tried again on the next run, three tries in all. Nothing is sent for a booking made for the same day.
+Each run sends the reminders for tomorrow's bookings once it is past 09:00 in the site's `timezone` (from `site-config.js`; the server's own zone when that is empty), at most 50 a run. A message the server could not send is tried again on the next run, three tries in all. Nothing is sent for a booking made for the same day.
 
 **When the timer does not run**, no reminders go out and nothing else breaks: bookings, emails and the admin panel work as before, and the status line says when the last run was. Queued reminders wait until their booking date passes, and the next run that does happen deletes them unsent.
 
@@ -314,6 +318,7 @@ Each run sends the reminders for tomorrow's bookings once the server's clock has
 ## Admin features
 
 - **Settings** — email, Venmo, Cash App, Zelle, iCal sync URL, email templates, auto-add to calendar
+- **Calendar time zone** — set `timezone` in `site-config.js` (an IANA name such as `"America/Chicago"`) and bookings added to your calendar are placed in that zone, whichever browser you confirm from. Empty, Google events use the admin browser's zone and the emailed or CalDAV `.ics` uses a floating time your calendar reads as its own. A name PHP does not know counts as empty.
 - **Calendar push retry** — when adding a confirmed booking to your calendar fails, its card shows "Retry adding to calendar" until a try succeeds. The button needs a method set in Settings → Auto-add to Calendar; a retry sends no email.
 - **Reminders** — a switch in Settings, "Email a reminder the day before" (off by default), with a line showing when the server timer last ran; it needs the cron line from step 10 of the setup. Confirmed bookings show "Reminder queued" when one was queued.
 - **Calendar** — click-to-toggle availability, import from Google/Apple/Outlook, and booking requests (with an optional "ask for a review" email once a job is done)

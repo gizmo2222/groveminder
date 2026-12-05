@@ -128,6 +128,17 @@ t('cron: no data folder is an error', gm_cron_run($at('2030-06-09 10:00'))['ok']
 // the clock
 putenv('GM_NOW=2030-06-09 09:30');
 t('clock: GM_NOW stands in on the command line', gm_now()->format('Y-m-d H:i') === '2030-06-09 09:30');
+t('clock: with no site config loaded the zone is the server\'s', gm_now()->getTimezone()->getName() === date_default_timezone_get());
+t('B19 clock: a site zone is used', gm_now('Asia/Tokyo')->getTimezone()->getName() === 'Asia/Tokyo');
+t('B19 clock: GM_NOW is read in the site zone', gm_now('Asia/Tokyo')->format('H:i') === '09:30' && gm_now('Asia/Tokyo')->getTimestamp() === (new DateTimeImmutable('2030-06-09 00:30', new DateTimeZone('UTC')))->getTimestamp());
+t('B19 clock: an unknown zone falls back to the server\'s', gm_now('Mars/Olympus')->getTimezone()->getName() === date_default_timezone_get());
+t('B19 clock: an empty zone falls back to the server\'s', gm_now('')->getTimezone()->getName() === date_default_timezone_get());
+// 08:30 in Chicago is 13:30 UTC: a Chicago site waits for 09:00 although the server clock has passed it
+$reset(['zz' => $entry('2030-06-10')]);
+$r = gm_cron_run(new DateTimeImmutable('2030-06-09 08:30', new DateTimeZone('America/Chicago')), $P, $ok);
+t('B19 cron: 08:30 site time sends nothing yet', $r['reminders']['sent'] === 0 && $calls === []);
+$r = gm_cron_run(new DateTimeImmutable('2030-06-09 09:00', new DateTimeZone('America/Chicago')), $P, $ok);
+t('B19 cron: 09:00 site time sends it', $r['reminders']['sent'] === 1);
 putenv('GM_NOW=not a date');
 t('clock: a bad GM_NOW falls back to now', abs(gm_now()->getTimestamp() - time()) < 5);
 putenv('GM_NOW');

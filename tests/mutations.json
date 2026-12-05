@@ -1349,5 +1349,26 @@
   "replace": "",
   "run": "pages/admin-bookings.test.mjs",
   "why": "B18: the confirm result is not remembered, so no retry button until a reload"
+ },
+ {
+  "file": "cal-push.php",
+  "find": "    if ($zone !== '') $booking['timezone'] = $zone;",
+  "replace": "",
+  "run": "php",
+  "why": "B19: the browser's zone would win over SITE_CONFIG.timezone"
+ },
+ {
+  "file": "cal-push.php",
+  "find": "$ical = makeIcal($booking, $siteZone);",
+  "replace": "$ical = makeIcal($booking);",
+  "run": "php",
+  "why": "B19: the .ics would stay a floating time with a site zone set"
+ },
+ {
+  "file": "mailer.php",
+  "find": "new DateTimeImmutable($fake ?: 'now', $tz)",
+  "replace": "new DateTimeImmutable($fake ?: 'now')",
+  "run": "php",
+  "why": "B19: the timer's 09:00 would be read in the server's zone"
  }
 ]
