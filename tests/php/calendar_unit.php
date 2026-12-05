@@ -24,7 +24,7 @@ function load($file, $names, $rename = []) {
 load("$root/ical-proxy.php", ['GM_ICAL_MAX_BYTES', 'GM_ICAL_MAX_REDIRECTS', 'gm_check_url',
     'gm_redirect_target', 'gm_make_writer', 'gm_fetch_following']);
 load("$root/cal-push.php", ['CALDAV_MAX_BYTES', 'CALDAV_MAX_REDIRECTS', 'caldavRegistrableDomain', 'caldavHostAllowed', 'absoluteUrl', 'loadCalendarSecrets', 'applyCalendarSecrets',
-    'icalText', 'bookingEnd', 'makeIcal', 'googleEventBody', 'b64url', 'getGoogleToken', 'xpathFor', 'xpathQuery', 'caldavStepError', 'discoverCaldav', 'discoverCaldavSteps',
+    'icalText', 'bookingEnd', 'makeIcal', 'withSiteZone', 'googleEventBody', 'b64url', 'getGoogleToken', 'xpathFor', 'xpathQuery', 'caldavStepError', 'discoverCaldav', 'discoverCaldavSteps',
     'pushCaldav', 'pushGoogle']);
 load("$root/hp-lib.php", ['gm_ip_is_public', 'gm_resolve_host', 'hp_one_line', 'hp_multi_line', 'hp_fs_value', 'hp_fs_fields']);
 function hp_mail_from() { return 'noreply@example.test'; }   // makeIcal reads it; the real one lives in hp-lib.php
@@ -152,6 +152,25 @@ t('e1: an invalid time zone falls back to America/New_York', googleEventBody($bk
 t('e1: a non-string time zone falls back too', googleEventBody($bk + ['timezone' => ['x']])['start']['timeZone'] === 'America/New_York');
 t('e1: a missing time zone falls back too', googleEventBody($bk)['end']['timeZone'] === 'America/New_York');
 t('e4: a Google event at 23:30 ends the next day', googleEventBody(['time' => '23:30', 'timezone' => 'UTC'] + $bk)['end']['dateTime'] === '2026-11-08T01:30:00');
+// ── B19: SITE_CONFIG.timezone writes timed .ics events in UTC ──────────────────
+$zb = ['name' => 'A', 'service' => 'S'];
+$ics = makeIcal($zb + ['date' => '2026-11-07', 'time' => '14:00'], 'America/Chicago');
+t('B19: a Chicago 14:00 in November (CST) starts at 20:00 UTC', strpos($ics, "DTSTART:20261107T200000Z\r\n") !== false);
+t('B19: ...and ends two hours later, 22:00 UTC', strpos($ics, "DTEND:20261107T220000Z\r\n") !== false);
+t('B19: a Chicago 14:00 in July (CDT) starts at 19:00 UTC', strpos(makeIcal($zb + ['date' => '2027-07-01', 'time' => '14:00'], 'America/Chicago'), "DTSTART:20270701T190000Z\r\n") !== false);
+$ics = makeIcal($zb + ['date' => '2027-03-14', 'time' => '1:30'], 'America/Chicago');
+t('B19: 01:30 on the spring-forward day starts at 07:30 UTC', strpos($ics, "DTSTART:20270314T073000Z\r\n") !== false);
+t('B19: ...and lasts two real hours (09:30 UTC)', strpos($ics, "DTEND:20270314T093000Z\r\n") !== false);
+$ics = makeIcal($zb + ['date' => '2026-12-31', 'time' => '23:30'], 'Asia/Tokyo');
+t('B19: a Tokyo 23:30 on Dec 31 is 14:30 UTC that day', strpos($ics, "DTSTART:20261231T143000Z\r\n") !== false);
+$ics = makeIcal($zb + ['date' => '2026-12-31', 'time' => '23:30'], 'UTC');
+t('B19: a UTC 23:30 on Dec 31 ends at 01:30 on Jan 1', strpos($ics, "DTSTART:20261231T233000Z\r\n") !== false && strpos($ics, "DTEND:20270101T013000Z\r\n") !== false);
+t('B19: an unknown zone keeps the floating time', strpos(makeIcal($zb + ['date' => '2026-11-07', 'time' => '14:00'], 'Mars/Olympus'), "DTSTART:20261107T140000\r\n") !== false);
+t('B19: a zone that is not a string keeps the floating time', strpos(makeIcal($zb + ['date' => '2026-11-07', 'time' => '14:00'], ['UTC']), "DTSTART:20261107T140000\r\n") !== false);
+t('B19: no zone keeps the floating time', strpos(makeIcal($zb + ['date' => '2026-11-07', 'time' => '14:00']), "DTSTART:20261107T140000\r\n") !== false);
+t('B19: a site zone wins over the browser\'s for Google', googleEventBody(withSiteZone($bk + ['timezone' => 'America/Denver'], 'Europe/London'))['start']['timeZone'] === 'Europe/London');
+t('B19: no site zone keeps the browser\'s', googleEventBody(withSiteZone($bk + ['timezone' => 'America/Denver'], ''))['start']['timeZone'] === 'America/Denver');
+t('B19: an all-day booking ignores the zone', strpos(makeIcal($zb + ['date' => '2026-11-07'], 'Asia/Tokyo'), "DTSTART;VALUE=DATE:20261107\r\n") !== false);
 t('an all-day Google event has date fields', googleEventBody(['time' => ''] + $bk)['end'] === ['date' => '2026-11-08']);
 
 // ── e3: the reason Google gives for a refused token is kept ─────────────────────
