@@ -813,8 +813,8 @@
  },
  {
   "file": "mailer.php",
-  "find": "admin_copy_vars($vars, $settings, $time), $adminEmail",
-  "replace": "$vars, $adminEmail",
+  "find": "$copy = admin_copy_vars($vars, $settings, $time);",
+  "replace": "$copy = $vars;",
   "run": "php",
   "why": "rules-1: Confirm/Decline must not mail raw booking text"
  },
@@ -1370,5 +1370,33 @@
   "replace": "new DateTimeImmutable($fake ?: 'now')",
   "run": "php",
   "why": "B19: the timer's 09:00 would be read in the server's zone"
+ },
+ {
+  "file": "cal-push.php",
+  "find": "    if (is_array($secrets) && ($to = $valid($secrets['email'] ?? null)) !== '') return $to;\n",
+  "replace": "",
+  "run": "php",
+  "why": "B20: the email in the server calendar file must win"
+ },
+ {
+  "file": "cal-push.php",
+  "find": "    if ($code !== 200 && $code !== 404) return null;\n",
+  "replace": "",
+  "run": "php",
+  "why": "B20: an unreadable private/calendar must not fall back to the contact email"
+ },
+ {
+  "file": "cal-push.php",
+  "find": "$to = calPushRecipient($secrets, $adminToken);",
+  "replace": "$to = $cal['email'] ?? '';",
+  "run": "php",
+  "why": "B20: the posted recipient must be ignored"
+ },
+ {
+  "file": "cal-push.php",
+  "find": "[$code, $saved] = hp_fs_get('private/calendar', $token);",
+  "replace": "[$code, $saved] = hp_fs_get('private/calendar');",
+  "run": "php",
+  "why": "B20: private/calendar is read with the admin's token"
  }
 ]

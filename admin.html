@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-AtCGCXcEu/tV4xxXpHGzhkM/x1XVcBUCAXpTomvqplI=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-MPdr7GG6eEFIrNV2ZUZyYGKPWEz4ih2Dcy4bDVSYgSw=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -961,7 +961,7 @@
                     <div class="field-group">
                         <label for="cal-email">Deliver .ics to</label>
                         <input type="email" id="cal-email" placeholder="you@example.com">
-                        <p class="field-hint">Defaults to your contact email if blank.</p>
+                        <p class="field-hint">Defaults to your contact email if blank. Save before confirming: the server reads the saved address.</p>
                     </div>
                 </div>
 
@@ -2227,9 +2227,8 @@ async function calPush(booking) {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (typeof tz === 'string' && tz) payload.booking.timezone = tz;
 
-    if (calConfig.method === 'email') {
-        payload.cal.email = calConfig.email || config.email;
-    } else if (calConfig.method === 'google') {
+    // Email: cal-push.php takes the recipient from the saved settings or the server file.
+    if (calConfig.method === 'google') {
         // Credentials left empty in Settings are not sent; a server calendar file then supplies them.
         if (calConfig.googleJson) payload.cal.googleJson = calConfig.googleJson;
         payload.cal.googleCalId = calConfig.googleCalId || CAL_DEFAULTS.googleCalId;

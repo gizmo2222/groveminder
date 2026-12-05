@@ -421,5 +421,33 @@ t('caldavRequest refuses an IPv6 loopback literal', $r['code'] === 0 && strpos($
 $r = caldavRequestReal('PROPFIND', 'http://93.184.216.34/', 'u', 'p');
 t('caldavRequest still refuses http://', strpos($r['error'], 'https://') !== false);
 
+// B20: the email push recipient never comes from the request
+load("$root/cal-push.php", ['calPushRecipient']);
+$GLOBALS['fsGet'] = [200, []]; $GLOBALS['fsSettings'] = []; $GLOBALS['fsSeen'] = [];
+function hp_fs_get($path, $token = null) { $GLOBALS['fsSeen'][] = [$path, $token]; return $GLOBALS['fsGet']; }
+function hp_public_settings() { return $GLOBALS['fsSettings']; }
+$GLOBALS['fsGet'] = [200, ['email' => 'saved@example.test']]; $GLOBALS['fsSettings'] = ['email' => 'contact@example.test'];
+t('B20: the server file address wins', calPushRecipient(['email' => 'file@example.test'], 'tok') === 'file@example.test');
+t('B20: ...without reading Firestore', $GLOBALS['fsSeen'] === []);
+t('B20: no file: the address saved in private/calendar', calPushRecipient(null, 'tok') === 'saved@example.test');
+t('B20: ...read with the admin token', $GLOBALS['fsSeen'] === [['private/calendar', 'tok']]);
+t('B20: an invalid file address falls through to the saved one', calPushRecipient(['email' => 'nope'], 'tok') === 'saved@example.test');
+t('B20: a file address that is not a string falls through', calPushRecipient(['email' => ['a@b.test']], 'tok') === 'saved@example.test');
+t('B20: spaces around an address are trimmed', calPushRecipient(['email' => ' file@example.test '], 'tok') === 'file@example.test');
+$GLOBALS['fsGet'] = [200, ['email' => '']];
+t('B20: saved address empty: the contact email', calPushRecipient(null, 'tok') === 'contact@example.test');
+$GLOBALS['fsGet'] = [404, null];
+t('B20: no private/calendar document: the contact email', calPushRecipient(null, 'tok') === 'contact@example.test');
+$GLOBALS['fsGet'] = [0, null];
+t('B20: Firestore unreachable is null, not the contact email', calPushRecipient(null, 'tok') === null);
+$GLOBALS['fsGet'] = [403, null];
+t('B20: a refused read is null', calPushRecipient(null, 'tok') === null);
+$GLOBALS['fsGet'] = [404, null]; $GLOBALS['fsSettings'] = null;
+t('B20: settings unreadable is null', calPushRecipient(null, 'tok') === null);
+$GLOBALS['fsSettings'] = ['email' => 'not an address'];
+t('B20: nothing valid anywhere is empty', calPushRecipient(['email' => ''], 'tok') === '');
+$GLOBALS['fsSettings'] = [];
+t('B20: no contact email is empty', calPushRecipient(null, 'tok') === '');
+
 echo "unit pass $pass fail $fail\n";
 exit($fail ? 1 : 0);

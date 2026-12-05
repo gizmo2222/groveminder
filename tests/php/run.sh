@@ -542,16 +542,27 @@ F=http://127.0.0.1:$((PORT+2))
 rm -f "$(RL "$WORK/fail" file mail 127.0.0.1)"
 check 'a mail() that fails answers ok:false' 'mail() failed' "$(mp $F question '{"name":"Ivy","email":"ivy@example.test","question":"hi"}')"
 rm -f "$(RL "$WORK/fail" file mail 127.0.0.1)"
+mkdir -p "$WORK/groveminder-secrets"; printf '<?php return ["email"=>"admin@example.test"];' > "$WORK/groveminder-secrets/calendar.php"
 check 'cal-push by email: a mail() that fails says so' 'mail() failed' "$(post -d '{"method":"email","cal":{"email":"admin@example.test"},"booking":{"name":"Ivy","date":"2026-12-01"}}' $F/cal-push.php)"
 kill $PHPF 2>/dev/null
+rm -rf "$WORK/groveminder-secrets"
 
 # cal-push.php on the admin copy: dispatch and the pieces
 cpush() { post -d "$1" $A/cal-push.php; }
 check 'cal-push: no method means skipped' '"skipped":true' "$(cpush '{"booking":{"name":"A"}}')"
 check 'cal-push: an unknown method means skipped' '"skipped":true' "$(cpush '{"method":"carrier-pigeon"}')"
-check 'cal-push email: no address' 'No email address configured' "$(cpush '{"method":"email","cal":{}}')"
-check 'cal-push email: an invalid address' 'No email address configured' "$(cpush '{"method":"email","cal":{"email":"nope"}}')"
-check 'cal-push: cal that is not an object is treated as empty' 'No email address configured' "$(cpush '{"method":"email","cal":"x"}')"
+check 'B20: email push with Firestore unreachable says so' 'Could not read the saved settings' "$(cpush '{"method":"email","cal":{}}')"
+: > "$MAIL"
+check 'B20: a posted recipient is ignored' 'Could not read the saved settings' "$(cpush '{"method":"email","cal":{"email":"admin@example.test"},"booking":{"name":"A","date":"2026-12-01"}}')"; sleep 1
+refute '  ...(no mail at all)' 'booking.ics' "$(cat "$MAIL")"
+check 'cal-push: cal that is not an object is treated as empty' 'Could not read the saved settings' "$(cpush '{"method":"email","cal":"x"}')"
+mkdir -p "$WORK/groveminder-secrets"; printf '<?php return ["email"=>"nope"];' > "$WORK/groveminder-secrets/calendar.php"
+check 'B20: an invalid address in the server file falls through to Firestore' 'Could not read the saved settings' "$(cpush '{"method":"email","cal":{}}')"
+mkdir -p "$WORK/groveminder-secrets"; printf '<?php return ["email"=>"admin@example.test"];' > "$WORK/groveminder-secrets/calendar.php"
+: > "$MAIL"
+check 'B20: the server file address is used, not the posted one' '"ok":true' "$(cpush '{"method":"email","cal":{"email":"evil@example.test"},"booking":{"name":"A","date":"2026-12-01"}}')"; sleep 1
+check '  ...the mail goes to the file address' 'booking.ics' "$(mail_to admin@example.test)"
+refute '  ...not to the posted one' 'booking.ics' "$(mail_to evil@example.test)"
 : > "$MAIL"
 check 'cal-push email: a good request is ok' '"ok":true' "$(cpush '{"method":"email","cal":{"email":"admin@example.test"},"booking":{"name":"Jo\r\nBcc: x@y.test","service":"Garden Tidy","date":"2026-12-01","time":"9:05","email":"jo@example.test","notes":"a\nb"}}')"; sleep 1
 m=$(mail_to admin@example.test)
@@ -575,6 +586,7 @@ m=$(mail_to admin@example.test)
 check 'B19: an unknown timezone keeps the floating time' 'DTSTART:20261201T090500' "$m"
 refute '  ...not a UTC one' 'DTSTART:20261201T090500Z' "$m"
 tz ''
+rm -rf "$WORK/groveminder-secrets"
 check 'B19: hp_site_config reads timezone' '"timezone":"Europe\/London"' "$(printf 'const SITE_CONFIG = { timezone: "Europe/London" };' > "$WORK/nc/site-config.js"; phpnc 'echo json_encode(hp_site_config());')"
 check 'B19: hp_site_config drops a timezone PHP does not know' '"timezone":""' "$(printf 'const SITE_CONFIG = { timezone: "Europe/Nowhere" };' > "$WORK/nc/site-config.js"; phpnc 'echo json_encode(hp_site_config());')"
 check 'cal-push caldav: no address and no login' 'No CalDAV username or password' "$(cpush '{"method":"caldav","cal":{}}')"

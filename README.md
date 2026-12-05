@@ -318,6 +318,7 @@ Each run sends the reminders for tomorrow's bookings once it is past 09:00 in th
 ## Admin features
 
 - **Settings** — email, Venmo, Cash App, Zelle, iCal sync URL, email templates, auto-add to calendar
+- **Emailed .ics recipient** — with the "email me an .ics" method, `cal-push.php` sends the booking to the address saved in Settings → Auto-add to calendar (or, if that is blank, the contact email), read from Firestore on the server; what the page posts is ignored. An `email` in the server calendar file (`groveminder-secrets/calendar.php`) overrides both. Save the address before confirming a booking.
 - **Calendar time zone** — set `timezone` in `site-config.js` (an IANA name such as `"America/Chicago"`) and bookings added to your calendar are placed in that zone, whichever browser you confirm from. Empty, Google events use the admin browser's zone and the emailed or CalDAV `.ics` uses a floating time your calendar reads as its own. A name PHP does not know counts as empty.
 - **Calendar push retry** — when adding a confirmed booking to your calendar fails, its card shows "Retry adding to calendar" until a try succeeds. The button needs a method set in Settings → Auto-add to Calendar; a retry sends no email.
 - **Reminders** — a switch in Settings, "Email a reminder the day before" (off by default), with a line showing when the server timer last ran; it needs the cron line from step 10 of the setup. Confirmed bookings show "Reminder queued" when one was queued.

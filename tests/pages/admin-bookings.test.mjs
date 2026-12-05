@@ -399,20 +399,20 @@ test('calPush does nothing for method none', async () => {
     page.close();
 });
 
-test('calPush email payload: recipient falls back to the contact email, timezone sent', async () => {
+test('calPush email payload: no recipient sent (B20: the server reads the saved one), timezone sent', async () => {
     const { page, state } = await open({ seed: { config: { settings: { email: 'contact@x.com' } } } });
     page.eval(`calConfig.method = 'email'; calConfig.email = ''`);
     await page.window.calPush(B('x', { notes: undefined }));
     const c = cal(state)[0];
     assert.equal(c.body.method, 'email');
-    assert.equal(c.body.cal.email, 'contact@x.com');
+    assert.deepEqual(c.body.cal, {});
     assert.equal(c.body.booking.timezone, 'America/Chicago');
     assert.equal(c.body.booking.notes, '');
     assert.equal(c.body.booking.name, 'Ann');
     assert.equal(c.headers['X-Firebase-Token'], 'demo');
     page.eval(`calConfig.email = 'mine@x.com'`);
     await page.window.calPush(B('x'));
-    assert.equal(cal(state)[1].body.cal.email, 'mine@x.com');
+    assert.deepEqual(cal(state)[1].body.cal, {});
     page.close();
 });
 

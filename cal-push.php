@@ -100,6 +100,20 @@ function pushEmail($to, $booking, $ical) {
     return $ok ? ['ok'=>true] : ['ok'=>false,'error'=>'mail() failed — check PHP mail configuration on your server'];
 }
 
+// The browser never chooses where the .ics goes; a posted cal.email is ignored.
+// In order: `email` in the server calendar file, the address saved in Settings
+// (private/calendar, read with the admin's own token), then the contact email in
+// config/settings. '' when none is set, null when Firestore could not be read.
+function calPushRecipient($secrets, $token) {
+    $valid = function ($v) { return is_string($v) ? (filter_var(trim($v), FILTER_VALIDATE_EMAIL) ?: '') : ''; };
+    if (is_array($secrets) && ($to = $valid($secrets['email'] ?? null)) !== '') return $to;
+    [$code, $saved] = hp_fs_get('private/calendar', $token);
+    if ($code === 200 && ($to = $valid($saved['email'] ?? null)) !== '') return $to;
+    if ($code !== 200 && $code !== 404) return null;
+    $settings = hp_public_settings();
+    return $settings === null ? null : $valid($settings['email'] ?? null);
+}
+
 // ── CalDAV ─────────────────────────────────────────────────────────────────────
 
 $noCaldavLogin = 'No CalDAV username or password. Add them in Settings, or in the server calendar file.';
@@ -470,7 +484,8 @@ $ical = makeIcal($booking, $siteZone);
 
 switch ($method) {
     case 'email':
-        echo json_encode(pushEmail($cal['email'] ?? '', $booking, $ical));
+        $to = calPushRecipient($secrets, $adminToken);
+        echo json_encode($to === null ? ['ok'=>false,'error'=>'Could not read the saved settings. Try again in a moment.'] : pushEmail($to, $booking, $ical));
         break;
 
     case 'caldav':
