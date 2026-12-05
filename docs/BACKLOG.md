@@ -50,7 +50,7 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B16 | CSV export of bookings, testimonials and settings from the admin panel (a backup and proof of ownership) | re 8, su next | S | 2 | done |
 | B17 | Privacy notice template and a data-request how-to (access and erasure within one month); first check what App Check / reCAPTCHA sets before claiming no cookie banner is needed; footer link | re 7, su next | S | 2 | done |
 | B18 | Retry button for a failed calendar push on a confirmed booking, driven by the stored `calPushed: false` | fi c5 | S | 2 | done |
-| B19 | Optional `timezone` in `SITE_CONFIG` used by the calendar push instead of the browser's zone (fallback stays) | fi e1 | S | 2 | todo |
+| B19 | Optional `timezone` in `SITE_CONFIG` used by the calendar push instead of the browser's zone (fallback stays) | fi e1 | S | 2 | done 2026-12-04 |
 | B20 | Email calendar push: take the recipient from the saved settings or the secrets file, not from what the admin page posts (last browser-chosen recipient) | fi phase 4 residual, st | S | 2 | todo |
 | B21 | `.ics` output: fold lines at 75 octets (RFC 5545 SHOULD) in `makeIcal()`; add a unit check | fi phase 2 hunters' note | S | 2 | todo |
 | B22 | `tests/mutate.mjs`: restore files and remove `gm-mut` scratch folders on SIGTERM, SIGHUP, SIGBREAK and uncaught errors, and kill the whole process tree on Windows timeouts | fi tooling-3, tooling-4, st | S | 2 | todo |
@@ -172,7 +172,11 @@ building" list stays out.
   Also: the g3 mutation's find was made unique again (B16 added a second testimonials query). Still broken from B14b:
   mutation `rules-1` (mailer.php) searches `admin_copy_vars($vars, $settings, $time), $adminEmail`, which no longer
   exists (now `$copy = admin_copy_vars(...)` at 363); fix it with the next mailer row (B20).
+- **B19** (2026-12-04, `d360e9f`, merge `0f48c98`). Optional `SITE_CONFIG.timezone` (IANA name; `hp_site_config()` drops one PHP
+  does not know). Set, `withSiteZone()` puts it over the browser's zone for Google, `makeIcal($booking, $zone)` writes timed
+  events in UTC, and `gm_now()` reads the reminder timer's 09:00 in it. Empty keeps the old behaviour (holly-poppins unchanged).
 
-Next: B19 (calendar push `timezone`, S), then B20 and the rows after it. B46a (SMS design) is the next design row;
-B46b follows it. Suites on `master`: pages 352, PHP 345 (plus 223 calendar and 58 reminder unit checks), rules 61,
-setup 9, CSP ok; `tests/mutations.json` has 193 entries (`rules-1` broken, see B18).
+Next: B20 (email push recipient from settings, S; also fix mutation `rules-1`), then B21 and the rows after it.
+The B19 session stopped after one row at the token hand-off line. B46a (SMS design) is the next design row;
+B46b follows it. Suites on `master`: pages 352, PHP 353 (plus 236 calendar and 65 reminder unit checks), rules 61,
+setup 9, CSP ok; `tests/mutations.json` has 196 entries (`rules-1` broken, see B18).
