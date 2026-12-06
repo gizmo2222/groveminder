@@ -1398,5 +1398,19 @@
   "replace": "[$code, $saved] = hp_fs_get('private/calendar');",
   "run": "php",
   "why": "B20: private/calendar is read with the admin's token"
+ },
+ {
+  "file": "cal-push.php",
+  "find": "if (strlen($cur) + strlen($ch) > 75)",
+  "replace": "if (strlen($cur) + strlen($ch) > 76)",
+  "run": "php",
+  "why": "B21: lines may run to 76 octets"
+ },
+ {
+  "file": "cal-push.php",
+  "find": "$cur = ' '; }",
+  "replace": "$cur = ''; }",
+  "run": "php",
+  "why": "B21: a continuation line without its leading space"
  }
 ]

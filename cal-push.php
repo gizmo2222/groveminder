@@ -29,6 +29,18 @@ function icalText($s) {
     return str_replace(['\\', ';', ',', "\n"], ['\\\\', '\;', '\,', '\n'], (string)$s);
 }
 
+// Fold one content line at 75 octets (RFC 5545 §3.1): each continuation starts with a space,
+// which counts toward its 75, and a UTF-8 character is never split. Returns the line with CRLF.
+function icalFold($line) {
+    $out = ''; $cur = '';
+    $chars = preg_split('//u', $line, -1, PREG_SPLIT_NO_EMPTY);
+    foreach ($chars === false ? str_split($line) : $chars as $ch) {
+        if (strlen($cur) + strlen($ch) > 75) { $out .= $cur . "\r\n"; $cur = ' '; }
+        $cur .= $ch;
+    }
+    return $out . $cur . "\r\n";
+}
+
 // When a booking that starts at $h:$mi on $date (digits, dashes optional) ends: two hours
 // later, rolling over midnight. Returns [Ymd, H:i:s].
 function bookingEnd($date, $h, $mi) {
@@ -72,7 +84,10 @@ function makeIcal($booking, $zone = '') {
     if (!empty($booking['notes'])) $lines[] = "Notes: {$booking['notes']}";
     $desc = icalText(implode("\n", $lines));
 
-    return "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//GroveMinder//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nBEGIN:VEVENT\r\nUID:{$uid}\r\nDTSTAMP:{$now}\r\n{$dtstart}\r\n{$dtend}\r\nSUMMARY:{$svc} — {$name}\r\nDESCRIPTION:{$desc}\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+    $props = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//GroveMinder//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+              'BEGIN:VEVENT', "UID:{$uid}", "DTSTAMP:{$now}", $dtstart, $dtend, "SUMMARY:{$svc} — {$name}",
+              "DESCRIPTION:{$desc}", 'STATUS:CONFIRMED', 'END:VEVENT', 'END:VCALENDAR'];
+    return implode('', array_map('icalFold', $props));
 }
 
 // ── Email ──────────────────────────────────────────────────────────────────────
