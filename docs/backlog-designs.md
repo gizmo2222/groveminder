@@ -215,3 +215,59 @@ drops it on decline). A `#booking=<id>` link to a deleted request already lands 
 
 **Not in scope (later, if needed).** A blocklist of spam addresses, and an undo. Paging (B27) will reuse the
 same card removal.
+
+## B29: per-service intake questions
+
+Written 2026-12-06. Status: approved under the standing decision (recommendations taken) and built in the same batch.
+
+**What the visitor sees.** When a service has questions, picking it in the booking form shows them under
+the service list, one text field each (for example "Roughly how big is the garden?"), marked `*` when the
+operator made them required. Changing the service swaps the fields; a service without questions shows
+none, so the form looks exactly as today. Required questions use the form's existing required check
+(`validateForm()`), and each answer is at most 300 characters.
+
+**Data.**
+- `config/settings` → each entry of `services` gets an optional `questions` array, at most five entries of
+  `{ label, required }` (`label` at most 100 characters, `required` a boolean). It is public on purpose: the
+  booking form has to show it. `publicService()` keeps it. Missing or empty means no questions. No
+  `firestore.rules` change for this part (`config/{doc}` is admin write and does not check `services`).
+- `bookings/{doc}` → one new optional field, `answers`: a map with keys only from `q1`..`q5` (the slot of the
+  question in the service's list), each value a map `{ q, a }`: `q` the question's label as the visitor saw
+  it (1-100 characters), `a` the answer (a string, at most 300 characters; an unanswered optional question is
+  left out rather than saved empty). The label is stored with the answer so a question the operator renames,
+  reorders or removes later still reads right on old bookings.
+
+**Who may write it.** Unchanged: anyone may create a pending booking, only an admin reads, updates or
+deletes it. The create rule adds `answers` to `hasOnly` and, when present, requires it to be a map whose keys
+are a subset of `q1`..`q5`, and each present slot to be a map with exactly `q` and `a`, `q` text of 1-100,
+`a` text of at most 300 (a rules function `isAnswer()`). Rules cannot know which questions a service marks
+required, so "required" is a form check only; the operator sees a missing answer on the card.
+
+**Admin panel.** In each service row of the Services tab, under the payment link: "Intake questions
+(optional)", one row per question with the label field, a "Required" checkbox and a remove button, and
+"+ Add question" (hidden at five). Saved with the services as today. Booking cards show the answers under the
+notes as "label: answer" lines, escaped like every visitor field. The CSV backup gains an "Answers" column
+("label: answer" pairs joined with " | ").
+
+**Email.** The browser sends the answers to `mailer.php` as `vars.answers`, a list of `{q, a}`. The mailer keeps
+at most five, each through `hp_one_line()` (`q` 100, `a` 300), and fills a new `{answers}` placeholder for the
+operator's copy only: empty, or a blank line then one "label: answer" line each. Visitor copies get `''`
+(`visitor_copy_vars()`: nothing the visitor typed goes into them). The default `booking_admin` body gains
+`{answers}` after the notes; a saved template needs it added by hand, as the README says for B5 and B6.
+Today's pages send no `answers`, so the endpoint accepts exactly what it did.
+
+**Themes such as holly-poppins.** No `SITE_CONFIG` key is required. A service without `questions` behaves
+exactly as today, and an old `site-config.js` works unchanged. The demo's `site-config.demo.js` gives one
+default service a question so the demo shows the feature.
+
+**Not in scope (later, if needed).** Question types other than one-line text (choices, numbers, yes/no),
+answers in the calendar push (that would touch `cal-push.php`), and questions on the rates form.
+
+**Tests planned.**
+- Rules: a booking with valid answers is accepted; refused: a sixth or unknown key (`q6`, `x`), an answer
+  over 300, a `q` over 100 or empty, a slot with an extra key, `answers` not a map, a slot value not a map.
+- Pages: the fields follow the selected service; required questions block the submit; the saved booking has
+  the `answers` map with labels, optional blanks left out; admin edits, adds, removes (max five) and saves
+  questions, `publicService()` keeps them; the booking card shows the answers escaped; the CSV column.
+- PHP: `{answers}` in the admin copy, empty in the visitor copy, capped at five, header-injection-safe.
+- Mutations: the rules key check, the visitor-copy blanking, the five-question cap.
