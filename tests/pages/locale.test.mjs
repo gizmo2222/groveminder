@@ -47,8 +47,9 @@ test('locale fr-FR: the admin short date is French', async () => {
     assert.equal(r.pubMonth, 'mars 2026');
 });
 
-test('an invalid locale (bad tag, a number, empty) falls back to English without page errors', async () => {
-    for (const locale of ['xx-!!', 42, '', null]) {
+test('an invalid locale (bad tag, a number, an array, empty) falls back to English without page errors', async () => {
+    // An array would pass Intl's own check (it reads ['de-DE'] as a list), so the string check matters.
+    for (const locale of ['xx-!!', 42, ['de-DE'], '', null]) {
         const r = await both({ locale });
         assert.equal(r.pubMonth, 'March 2026', String(locale));
         assert.equal(r.admMonth, 'March 2026', String(locale));
