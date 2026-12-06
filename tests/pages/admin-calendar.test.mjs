@@ -225,16 +225,110 @@ test('parseIcal: a bad feed with DTEND centuries away is capped at 366 days', as
     page.close();
 });
 
-test('c9: recurring events are counted, each still gives its first date', async () => {
+test('c9/B28: an RRULE the import cannot expand keeps its first date and is counted', async () => {
     const page = await admin();
     const out = page.window.parseIcal(cal([
-        ev('DTSTART;VALUE=DATE:20271210', 'RRULE:FREQ=WEEKLY'),
-        ev('DTSTART;VALUE=DATE:20271215', 'RRULE;X=1:FREQ=MONTHLY'),
+        ev('DTSTART;VALUE=DATE:20271210', 'RRULE:FREQ=HOURLY'),
+        ev('DTSTART;VALUE=DATE:20271211', 'RRULE;X=1:FREQ=MONTHLY;BYDAY=FR;BYSETPOS=-1'),
+        ev('DTSTART;VALUE=DATE:20271212', 'RRULE:FREQ=WEEKLY;BYDAY=1MO'),
+        ev('DTSTART;VALUE=DATE:20271213', 'RRULE:FREQ=DAILY;INTERVAL=0'),
+        ev('DTSTART;VALUE=DATE:20271214', 'RRULE:garbage'),
         ev('DTSTART;VALUE=DATE:20271220'),
     ]));
-    assert.deepEqual([...out], ['2027-12-10', '2027-12-15', '2027-12-20']);
-    assert.equal(out.recurring, 2);
+    assert.deepEqual([...out], ['2027-12-10', '2027-12-11', '2027-12-12', '2027-12-13', '2027-12-14', '2027-12-20']);
+    assert.equal(out.recurring, 5);
     assert.equal(page.window.parseIcal(cal([ev('DTSTART;VALUE=DATE:20271220')])).recurring, 0);
+    page.close();
+});
+
+test('B28: weekly BYDAY with INTERVAL=2 and UNTIL, aligned to DTSTART\'s week', async () => {
+    const page = await admin();
+    const out = page.window.parseIcal(cal([
+        ev('DTSTART;VALUE=DATE:20260105', 'RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;WKST=SU;UNTIL=20261210'),
+    ]));
+    assert.deepEqual([...out], ['2026-11-09', '2026-11-11', '2026-11-23', '2026-11-25', '2026-12-07', '2026-12-09']);
+    assert.equal(out.recurring, 0);
+    page.close();
+});
+
+test('B28: COUNT counts from DTSTART, past occurrences included', async () => {
+    const page = await admin();
+    assert.deepEqual(parse(page, cal([ev('DTSTART;VALUE=DATE:20261101', 'RRULE:FREQ=DAILY;COUNT=10')])),
+        ['2026-11-07', '2026-11-08', '2026-11-09', '2026-11-10']);
+    page.close();
+});
+
+test('B28: UNTIL is inclusive, as a date or a UTC date-time read on the local date', async () => {
+    const page = await admin();
+    assert.deepEqual(parse(page, cal([ev('DTSTART;VALUE=DATE:20261110', 'RRULE:FREQ=DAILY;UNTIL=20261113')])),
+        ['2026-11-10', '2026-11-11', '2026-11-12', '2026-11-13']);
+    // 03:00Z Nov 13 is 21:00 Nov 12 in Chicago
+    assert.deepEqual(parse(page, cal([ev('DTSTART:20261110T090000', 'RRULE:FREQ=DAILY;UNTIL=20261113T030000Z')])),
+        ['2026-11-10', '2026-11-11', '2026-11-12']);
+    page.close();
+});
+
+test('B28: monthly BYDAY with ordinals (2TU, -1FR) and plain (every Tuesday)', async () => {
+    const page = await admin();
+    assert.deepEqual(parse(page, cal([ev('DTSTART;VALUE=DATE:20261110', 'RRULE:FREQ=MONTHLY;BYDAY=2TU;COUNT=3')])),
+        ['2026-11-10', '2026-12-08', '2027-01-12']);
+    assert.deepEqual(parse(page, cal([ev('DTSTART;VALUE=DATE:20261127', 'RRULE:FREQ=MONTHLY;BYDAY=-1FR;COUNT=3')])),
+        ['2026-11-27', '2026-12-25', '2027-01-29']);
+    assert.deepEqual(parse(page, cal([ev('DTSTART;VALUE=DATE:20261201', 'RRULE:FREQ=MONTHLY;BYDAY=TU;COUNT=6')])),
+        ['2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-05']);
+    page.close();
+});
+
+test('B28: monthly on the 31st skips short months; BYMONTHDAY=-1 is the last day', async () => {
+    const page = await admin();
+    assert.deepEqual(parse(page, cal([ev('DTSTART;VALUE=DATE:20261231', 'RRULE:FREQ=MONTHLY;BYMONTHDAY=31;COUNT=4')])),
+        ['2026-12-31', '2027-01-31', '2027-03-31', '2027-05-31']);
+    // No BYMONTHDAY: DTSTART's day; the skipped November does not count towards COUNT
+    assert.deepEqual(parse(page, cal([ev('DTSTART;VALUE=DATE:20261031', 'RRULE:FREQ=MONTHLY;COUNT=4')])),
+        ['2026-12-31', '2027-01-31', '2027-03-31']);
+    assert.deepEqual(parse(page, cal([ev('DTSTART;VALUE=DATE:20261130', 'RRULE:FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=3')])),
+        ['2026-11-30', '2026-12-31', '2027-01-31']);
+    page.close();
+});
+
+test('B28: yearly on DTSTART\'s day, with BYMONTH, and Feb 29 skipped in other years', async () => {
+    const page = await admin();
+    assert.deepEqual(parse(page, cal([ev('DTSTART;VALUE=DATE:20250315', 'RRULE:FREQ=YEARLY')])), ['2027-03-15']);
+    assert.deepEqual(parse(page, cal([ev('DTSTART;VALUE=DATE:20260105', 'RRULE:FREQ=YEARLY;BYMONTH=1,6')])),
+        ['2027-01-05', '2027-06-05']);
+    assert.deepEqual(parse(page, cal([ev('DTSTART;VALUE=DATE:20240229', 'RRULE:FREQ=YEARLY')])), []);
+    page.close();
+});
+
+test('B28: EXDATE lines (comma lists, dates or TZID date-times) remove occurrences', async () => {
+    const page = await admin();
+    const out = page.window.parseIcal(cal([ev(
+        'DTSTART;TZID=America/Chicago:20261110T090000',
+        'DTEND;TZID=America/Chicago:20261110T100000',
+        'RRULE:FREQ=DAILY;COUNT=5',
+        'EXDATE;VALUE=DATE:20261111,20261113',
+        'EXDATE;TZID=America/Chicago:20261114T090000',
+    )]));
+    assert.deepEqual([...out], ['2026-11-10', '2026-11-12']);
+    assert.equal(out.recurring, 0);
+    page.close();
+});
+
+test('B28: each occurrence spans the days of the first; one still running today counts from today', async () => {
+    const page = await admin();
+    assert.deepEqual(parse(page, cal([ev('DTSTART;VALUE=DATE:20261113', 'DTEND;VALUE=DATE:20261115', 'RRULE:FREQ=WEEKLY;COUNT=2')])),
+        ['2026-11-13', '2026-11-14', '2026-11-20', '2026-11-21']);
+    assert.deepEqual(parse(page, cal([ev('DTSTART;VALUE=DATE:20261106', 'DTEND;VALUE=DATE:20261108', 'RRULE:FREQ=WEEKLY;COUNT=2')])),
+        ['2026-11-07', '2026-11-13', '2026-11-14']);
+    page.close();
+});
+
+test('B28: an unbounded daily rule stops at 366 days from today', async () => {
+    const page = await admin();
+    const out = parse(page, cal([ev('DTSTART;VALUE=DATE:20260101', 'RRULE:FREQ=DAILY')]));
+    assert.equal(out.length, 366);
+    assert.equal(out[0], '2026-11-07');
+    assert.equal(out.at(-1), '2027-11-07');
     page.close();
 });
 
@@ -300,23 +394,31 @@ test('sync caps the preview at 15 chips plus a +N more chip', async () => {
     page.close();
 });
 
+test('B28: sync lists the dates of an expanded recurring event without the not-expanded note', async () => {
+    const { page } = await syncWith(cal([ev('DTSTART;VALUE=DATE:20261109', 'RRULE:FREQ=WEEKLY;COUNT=3')]));
+    const t = page.$('#syncResult').textContent;
+    assert.match(t, /Found 3 upcoming dates/);
+    assert.ok(!/recurring/.test(t));
+    page.close();
+});
+
 test('c9: sync says how many recurring events were not expanded (singular)', async () => {
-    const { page } = await syncWith(cal([ev('DTSTART;VALUE=DATE:20271210', 'RRULE:FREQ=WEEKLY')]));
+    const { page } = await syncWith(cal([ev('DTSTART;VALUE=DATE:20271210', 'RRULE:FREQ=HOURLY')]));
     assert.match(page.$('#syncResult').textContent, /1 recurring event was not expanded/);
     page.close();
 });
 
 test('c9: sync says how many recurring events were not expanded (plural)', async () => {
     const { page } = await syncWith(cal([
-        ev('DTSTART;VALUE=DATE:20271210', 'RRULE:FREQ=WEEKLY'),
-        ev('DTSTART;VALUE=DATE:20271211', 'RRULE:FREQ=DAILY'),
+        ev('DTSTART;VALUE=DATE:20271210', 'RRULE:FREQ=HOURLY'),
+        ev('DTSTART;VALUE=DATE:20271211', 'RRULE:FREQ=MONTHLY;BYDAY=FR;BYSETPOS=-1'),
     ]));
     assert.match(page.$('#syncResult').textContent, /2 recurring events were not expanded/);
     page.close();
 });
 
 test('c9: the recurring note also shows when nothing upcoming was found', async () => {
-    const { page } = await syncWith(cal([ev('DTSTART;VALUE=DATE:20200105', 'DTEND;VALUE=DATE:20200106', 'RRULE:FREQ=WEEKLY')]));
+    const { page } = await syncWith(cal([ev('DTSTART;VALUE=DATE:20200105', 'DTEND;VALUE=DATE:20200106', 'RRULE:FREQ=WEEKLY;BYWEEKNO=1')]));
     const t = page.$('#syncResult').textContent;
     assert.match(t, /No upcoming events found/);
     assert.match(t, /1 recurring event was not expanded/);

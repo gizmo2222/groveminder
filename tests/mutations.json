@@ -288,7 +288,7 @@
  },
  {
   "file": "admin.html",
-  "find": "if (/^RRULE[:;]/m.test(block)) recurring++;",
+  "find": "if (r && !rule) recurring++;",
   "replace": "if (false) recurring++;",
   "run": "pages/admin-calendar.test.mjs",
   "why": "c9 recurring events counted"
@@ -299,6 +299,34 @@
   "replace": "false ? 's were' : ' was'",
   "run": "pages/admin-calendar.test.mjs",
   "why": "c9 plural wording of the note"
+ },
+ {
+  "file": "admin.html",
+  "find": "if (day >= from && !exdates.has(day)) {",
+  "replace": "if (day >= from) {",
+  "run": "pages/admin-calendar.test.mjs",
+  "why": "B28: EXDATE ignored"
+ },
+ {
+  "file": "admin.html",
+  "find": "for (;; k += rule.interval) {",
+  "replace": "for (;; k += 1) {",
+  "run": "pages/admin-calendar.test.mjs",
+  "why": "B28: INTERVAL ignored"
+ },
+ {
+  "file": "admin.html",
+  "find": "const horizon = localIso(noonDate(today, MAX_EVENT_DAYS));",
+  "replace": "const horizon = localIso(noonDate(today, MAX_EVENT_DAYS * 2));",
+  "run": "pages/admin-calendar.test.mjs",
+  "why": "B28: recurring events run past the 366-day window"
+ },
+ {
+  "file": "admin.html",
+  "find": "if (rule.count && ++seen > rule.count) return out;",
+  "replace": "if (rule.count && day >= from && ++seen > rule.count) return out;",
+  "run": "pages/admin-calendar.test.mjs",
+  "why": "B28: COUNT counted from today instead of DTSTART"
  },
  {
   "file": "admin.html",
