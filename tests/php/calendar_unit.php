@@ -24,7 +24,7 @@ function load($file, $names, $rename = []) {
 load("$root/ical-proxy.php", ['GM_ICAL_MAX_BYTES', 'GM_ICAL_MAX_REDIRECTS', 'gm_check_url',
     'gm_redirect_target', 'gm_make_writer', 'gm_fetch_following']);
 load("$root/cal-push.php", ['CALDAV_MAX_BYTES', 'CALDAV_MAX_REDIRECTS', 'caldavRegistrableDomain', 'caldavHostAllowed', 'absoluteUrl', 'loadCalendarSecrets', 'applyCalendarSecrets',
-    'icalText', 'bookingEnd', 'makeIcal', 'withSiteZone', 'googleEventBody', 'b64url', 'getGoogleToken', 'xpathFor', 'xpathQuery', 'caldavStepError', 'discoverCaldav', 'discoverCaldavSteps',
+    'icalText', 'icalFold', 'bookingEnd', 'makeIcal', 'withSiteZone', 'googleEventBody', 'b64url', 'getGoogleToken', 'xpathFor', 'xpathQuery', 'caldavStepError', 'discoverCaldav', 'discoverCaldavSteps',
     'pushCaldav', 'pushGoogle']);
 load("$root/hp-lib.php", ['gm_ip_is_public', 'gm_resolve_host', 'hp_one_line', 'hp_multi_line', 'hp_fs_value', 'hp_fs_fields']);
 function hp_mail_from() { return 'noreply@example.test'; }   // makeIcal reads it; the real one lives in hp-lib.php
@@ -291,7 +291,7 @@ t('an all-day booking on Feb 28 ends on Mar 1', strpos(makeIcal(['name' => 'A', 
 t('a missing name and service become Client and Booking', strpos(makeIcal(['name' => '', 'service' => '', 'date' => '2026-11-07']), "SUMMARY:Booking $D Client\r\n") !== false);
 t('a missing date means today', strpos(makeIcal(['name' => 'A', 'service' => 'S', 'date' => '']), 'DTSTART;VALUE=DATE:' . date('Ymd') . "\r\n") !== false);
 $ics = makeIcal(['name' => 'Ann, B;C', 'service' => 'S', 'date' => '2026-11-07', 'email' => 'a@b.test', 'phone' => '555', 'notes' => "line1\nline2"]);
-t('the summary and description are escaped', strpos($ics, "SUMMARY:S $D Ann\\, B\\;C") !== false && strpos($ics, 'DESCRIPTION:Client: Ann\\, B\\;C\\nEmail: a@b.test\\nPhone: 555\\nNotes: line1\\nline2') !== false);
+t('the summary and description are escaped', strpos($ics = str_replace("\r\n ", '', $ics), "SUMMARY:S $D Ann\\, B\\;C") !== false && strpos($ics, 'DESCRIPTION:Client: Ann\\, B\\;C\\nEmail: a@b.test\\nPhone: 555\\nNotes: line1\\nline2') !== false);
 $ics = makeIcal(['name' => 'Ann', 'service' => 'S', 'date' => '2026-11-07']);
 t('the description leaves out email, phone and notes when empty', strpos($ics, "DESCRIPTION:Client: Ann\r\n") !== false);
 t('the feed is a CRLF VCALENDAR with one confirmed VEVENT', strpos($ics, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n") === 0 && substr($ics, -strlen("END:VEVENT\r\nEND:VCALENDAR\r\n")) === "END:VEVENT\r\nEND:VCALENDAR\r\n" && strpos($ics, "STATUS:CONFIRMED\r\n") !== false && substr_count($ics, 'BEGIN:VEVENT') === 1);
@@ -448,6 +448,21 @@ $GLOBALS['fsSettings'] = ['email' => 'not an address'];
 t('B20: nothing valid anywhere is empty', calPushRecipient(['email' => ''], 'tok') === '');
 $GLOBALS['fsSettings'] = [];
 t('B20: no contact email is empty', calPushRecipient(null, 'tok') === '');
+
+// -- B21: content lines folded at 75 octets (RFC 5545 3.1)
+$unfold = function ($ics) { return str_replace("\r\n ", '', $ics); };
+$octetsOk = function ($ics) { foreach (explode("\r\n", rtrim($ics, "\r\n")) as $l) { if (strlen($l) > 75) return false; } return true; };
+t('B21: a 75-octet line is not folded', icalFold(str_repeat('a', 75)) === str_repeat('a', 75) . "\r\n");
+t('B21: a 76-octet line folds into 75 and a space plus 1', icalFold(str_repeat('a', 76)) === str_repeat('a', 75) . "\r\n a\r\n");
+t('B21: continuation lines hold 74 octets after the space', icalFold(str_repeat('b', 75 + 74 + 2)) === str_repeat('b', 75) . "\r\n " . str_repeat('b', 74) . "\r\n bb\r\n");
+$f = icalFold('X:' . str_repeat("\u{00e9}", 40));
+t('B21: a two-byte character is never split across a fold', $f === 'X:' . str_repeat("\u{00e9}", 36) . "\r\n " . str_repeat("\u{00e9}", 4) . "\r\n");
+t('B21: invalid UTF-8 still folds by bytes', icalFold(str_repeat("\xff", 80)) === str_repeat("\xff", 75) . "\r\n " . str_repeat("\xff", 5) . "\r\n");
+t('B21: an empty line is just CRLF', icalFold('') === "\r\n");
+$long = makeIcal(['name' => str_repeat("Ann \u{1F33F} ", 20), 'service' => 'S', 'date' => '2026-11-07', 'notes' => str_repeat('long note ', 40)]);
+t('B21: every line of a long booking is at most 75 octets', $octetsOk($long) && strpos($long, "\r\n ") !== false);
+t('B21: unfolding gives back the whole summary and notes', strpos($unfold($long), 'Notes: ' . rtrim(str_repeat('long note ', 40))) !== false && strpos($unfold($long), 'SUMMARY:S ' . $D . ' ' . rtrim(str_repeat("Ann \u{1F33F} ", 20))) !== false);
+t('B21: no fold splits a four-byte character', !preg_match('/[\xf0-\xf4][\x80-\xbf]{0,2}\r\n/', $long));
 
 echo "unit pass $pass fail $fail\n";
 exit($fail ? 1 : 0);
