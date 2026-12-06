@@ -36,7 +36,7 @@ Preview a theme repo laid over the product, or this folder's own `site-config.js
 
 PHP is never run in the preview, so emails and calendar sync do not work there.
 
-### Tests (all pass on `master` after the backlog B25 merge, 2026-12-06)
+### Tests (all pass on `master` after the backlog B29 merge, 2026-12-06)
 
 | Suite | Command (repo root) | Needs | Covers |
 |---|---|---|---|

@@ -59,8 +59,8 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B25 | Locale for dates and month names (`Intl.DateTimeFormat` with an optional `locale` key) in both calendars, and `COPY_DEFAULTS` ready for translation | re 15 | M | 2 | done 2026-12-06 |
 | B26 | "Delete as spam" on booking cards, with a confirm step (deletes data; design first) | fi ui-12, phase 4 residual | M | 2 | done 2026-12-06 |
 | B27 | `.limit()` with paging on the admin testimonials and bookings queries, so memory is capped without hiding records | fi admin-14, admin-15, su next | M | 2 | done 2026-12-06 |
-| B28 | iCal import: expand `RRULE` recurring events into dates (today they are only counted), with a cap per event | fi c9 | M | 2 | todo |
-| B29 | Per-service intake questions defined in admin and shown on the booking form; rules accept a bounded `answers` map (design first) | re 10 | M | 2 | todo |
+| B28 | iCal import: expand `RRULE` recurring events into dates (today they are only counted), with a cap per event | fi c9 | M | 2 | done 2026-12-06 |
+| B29 | Per-service intake questions defined in admin and shown on the booking form; rules accept a bounded `answers` map (design first) | re 10 | M | 2 | done 2026-12-06 |
 | B30 | Scheduled iCal import so busy dates block themselves, reusing the `ical-proxy.php` checks server side; same timer as B14 (design first) | re 13 | M | 2 | todo |
 | B31 | Recurring request (weekly / fortnightly / monthly) on the booking form, shown on the admin card and sent as an `RRULE` in the calendar push (design first) | re 11 | M | 2 | todo |
 | B32a | Part-of-day availability (morning / afternoon / all day), step 1: design the `availableDates` shape so an old list of plain dates still reads as "all day" (holly-poppins keeps working) | re 12 | S | 2 | todo |
@@ -203,7 +203,17 @@ building" list stays out.
   write (form checks, send errors, button states, dropdown ends, rate units, Zelle); README → Language. Static HTML text and the admin
   stay English. `tests/pages/locale.test.mjs` (5), 4 mutations. Emails still format dates in PHP (English).
 
-Next: B27 (`.limit()` with paging on the admin testimonials and bookings queries, M), then B28-B31; B32a and B33a are the next
-design rows. Suites on `master` after B25: pages 370, PHP 358 (plus 259 calendar and 65 reminder unit checks), CSP ok; setup/tools
-and rules untouched this batch (not re-run). `tests/mutations.json` has 214 entries; the 11 new ones (B24-B26) were run and killed,
-the full set was not re-run. Still open from B14c: `ok:false` with `reminderQueued:true` when `mail()` fails on confirm.
+- **B27** (2026-12-06, `679c44b`, merge `b8e5d47`). Both admin lists load the newest `ADMIN_PAGE * pages` (100 a page) and a "Show
+  older bookings" / "Show more submissions" button adds a page when a query came back full; reloads after Confirm keep the pages
+  opened. The pending-bookings query is limited too (no orderBy, so its 100 may differ from the newest 100). CSV export stays unlimited.
+- **B28** (2026-12-06, `b9a81ef`, merge `5523ca2`). The iCal import expands `RRULE` (DAILY/WEEKLY/MONTHLY/YEARLY, INTERVAL, COUNT
+  from DTSTART, UNTIL, BYDAY with ordinals, BYMONTHDAY, BYMONTH, EXDATE) from today to 366 days ahead, at most 500 per event;
+  anything else stays "not expanded" with its first date. `RECURRENCE-ID` instances are plain events (the original is not removed).
+- **B29** (2026-12-06, design `e671454`, `8437381`, merge `1cce964`). Services take up to five `questions` (`{label, required}`, public);
+  the booking form shows them and saves `answers` (`q1`..`q5` -> `{q, a}`, rules `isAnswers()`), the card and CSV show them, the
+  operator mail gets `{answers}`. Live sites must redeploy the rules before adding questions (README v1.3.0). B31 can reuse the field pattern.
+
+Next: B30 (scheduled iCal import, design first, M), then B31; B32a and B33a are the next design rows. Suites on `master` after B29:
+pages 399, PHP 374 (plus 259 calendar and 65 reminder unit checks), rules 66, CSP ok; setup/tools 12 pass, 1 skipped (B29 worker run).
+`tests/mutations.json` has 225 entries; the 11 new ones (B27-B29) were run and killed, the full set was not re-run. Still open from
+B14c: `ok:false` with `reminderQueued:true` when `mail()` fails on confirm.
