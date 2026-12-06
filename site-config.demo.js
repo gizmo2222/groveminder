@@ -67,7 +67,7 @@ const SITE_CONFIG = {
         { id: 'tidy',     icon: '🌿', name: 'Garden Tidy-Up',     desc: 'Weeding, edging, pruning and a proper clear-up, so the garden looks cared for again.', active: true, rate: { base: '45', min: '2', notes: 'Green waste taken away.', public: true }, questions: [{ label: 'Roughly how big is the garden?', required: false }] },
         { id: 'planting', icon: '🌷', name: 'Seasonal Planting',  desc: 'Bulbs, bedding and pots planned for the season, planted and watered in.',               active: true, rate: { base: '45', min: '2', notes: 'Plants billed at cost.', public: true } },
         { id: 'sitting',  icon: '🪴', name: 'Plant Sitting',      desc: 'Indoor and outdoor plants watered and checked while you are away, with photo updates.', active: true, rate: { base: '25', min: '1', notes: 'Per visit.', public: true } },
-        { id: 'lawn',     icon: '🌱', name: 'Lawn Care',          desc: 'Mowing, feeding and patch repair on a schedule that fits your lawn.',                  active: true, rate: { base: '', min: '', notes: '', public: false } },
+        { id: 'lawn',     icon: '🌱', name: 'Lawn Care',          desc: 'Mowing, feeding and patch repair on a schedule that fits your lawn.',                  active: true, repeatable: true, rate: { base: '', min: '', notes: '', public: false } },
         { id: 'design',   icon: '📐', name: 'Garden Planning',    desc: 'A walk-round and a simple plan for what to grow where, and when.',                       active: true, rate: { base: '', min: '', notes: '', public: false } },
     ],
 

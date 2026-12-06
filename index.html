@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-B9u1wZeKS4rE9fkmr2aT/hkc8b1vUY1hKZFHr6OXGUU=' 'sha256-IfS6CPgfiZrjARczX598P3DZI+ws0Dkzg8Dsjjlu3CQ=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5pw5ArVbHNvcNcV6Ug1cF2ypwP5Ayep1tJtrUzaq+70=' 'sha256-KVw6azOrqICCdOfYocSzKPQmwSdw1Vv2r0250A9q/ok=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -980,6 +980,15 @@
                             </div>
                         </div>
                         <div id="b-questions"></div>
+                        <div class="form-group" id="b-repeat-wrap" hidden>
+                            <label for="b-repeat" id="b-repeat-label">How often?</label>
+                            <select id="b-repeat" name="repeat">
+                                <option value="">Just once</option>
+                                <option value="weekly">Every week</option>
+                                <option value="fortnightly">Every two weeks</option>
+                                <option value="monthly">Every month</option>
+                            </select>
+                        </div>
                         <div class="form-row">
                             <div class="form-group">
                                 <label for="b-date">Preferred Date *</label>
@@ -1197,6 +1206,11 @@
     $('ratesIntro').textContent  = siteCopy('ratesIntro');
     $('ra-details').placeholder  = siteCopy('rateDetailsPlaceholder');
     document.querySelectorAll('.reply-window').forEach(s => { s.textContent = siteCopy('replyWindow'); });
+    // Repeat visit choices (B31): option values stay fixed, only the wording is copy
+    $('b-repeat-label').textContent = siteCopy('repeatLabel');
+    [['', 'repeatOnce'], ['weekly', 'repeatWeekly'], ['fortnightly', 'repeatFortnightly'], ['monthly', 'repeatMonthly']].forEach(([v, key]) => {
+        $('b-repeat').querySelector(`option[value="${v}"]`).textContent = siteCopy(key);
+    });
     [['bookPolicy', 'cancellationPolicy'], ['bookDeposit', 'depositNote']].forEach(([id, key]) => {
         $(id).textContent = siteCopy(key);
         $(id).hidden = !siteCopy(key);
@@ -1246,6 +1260,8 @@ let AVAILABLE_DATES = [];
 let BUSY_DATES = new Set();   // days the operator's busy calendar blocks (B30), never offered
 let CONTACT_EMAIL = '';
 let SERVICE_QUESTIONS = new Map();   // service name -> its intake questions (B29)
+let SERVICE_REPEAT = new Set();      // names of the services that offer repeat visits (B31)
+const REPEATS = ['weekly', 'fortnightly', 'monthly'];
 
 // Local calendar date as YYYY-MM-DD (toISOString would give the UTC date).
 function localIso(d) {
@@ -1332,6 +1348,7 @@ function applyConfig(cfg) {
     document.getElementById('ra-service').innerHTML = opts;
     // Keyed as the <option> reads its own text back: spaces collapsed and trimmed
     SERVICE_QUESTIONS = new Map(active.map(s => [String(s.name ?? '').replace(/\s+/g, ' ').trim(), Array.isArray(s.questions) ? s.questions.slice(0, 5) : []]));
+    SERVICE_REPEAT = new Set(active.filter(s => s.repeatable === true).map(s => String(s.name ?? '').replace(/\s+/g, ' ').trim()));
     renderQuestions();
 
     // Calendar
@@ -1576,6 +1593,17 @@ function renderQuestions() {
         group.append(lab, input);
         box.appendChild(group);
     });
+    renderRepeat();
+}
+// "How often?" shows only for a service that offers repeat visits (B31); hidden means one-off
+function renderRepeat() {
+    const wrap = document.getElementById('b-repeat-wrap');
+    wrap.hidden = !SERVICE_REPEAT.has(document.getElementById('b-service').value);
+    if (wrap.hidden) document.getElementById('b-repeat').value = '';
+}
+function readRepeat() {
+    const value = document.getElementById('b-repeat').value;
+    return !document.getElementById('b-repeat-wrap').hidden && REPEATS.includes(value) ? value : '';
 }
 document.getElementById('b-service').addEventListener('change', renderQuestions);
 
@@ -1604,6 +1632,7 @@ document.getElementById('bookingForm').addEventListener('submit', async e => {
     const notes   = document.getElementById('b-notes').value.trim();
     const answers = readAnswers();
     const list    = Object.keys(answers).sort().map(k => answers[k]);
+    const repeat  = readRepeat();
     if (looksLikeBot(form)) { form.reset(); renderQuestions(); renderCalendar(); document.getElementById('bookSuccess').style.display = 'block'; return; }
     const label = btn.textContent;
     btn.disabled = true;
@@ -1611,7 +1640,7 @@ document.getElementById('bookingForm').addEventListener('submit', async e => {
     clearSendError(form);
     let saved = false, bookingId = '';
     try {
-        const ref = await db.collection('bookings').add({ name, email, phone, service, date, time, notes, ...(list.length ? { answers } : {}), status: 'pending', createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+        const ref = await db.collection('bookings').add({ name, email, phone, service, date, time, notes, ...(list.length ? { answers } : {}), ...(repeat ? { repeat } : {}), status: 'pending', createdAt: firebase.firestore.FieldValue.serverTimestamp() });
         saved = true;
         bookingId = ref.id;
         form.reset();
@@ -1622,7 +1651,7 @@ document.getElementById('bookingForm').addEventListener('submit', async e => {
     btn.textContent = label;
     if (!saved) { showSendError(form, 'bookSuccess'); return; }
     document.getElementById('bookSuccess').style.display = 'block';
-    notify('booking', { name, email, phone, service, date, time, notes, ...(list.length ? { answers: list } : {}) }, bookingId).catch(() => {});
+    notify('booking', { name, email, phone, service, date, time, notes, ...(list.length ? { answers: list } : {}), ...(repeat ? { repeat } : {}) }, bookingId).catch(() => {});
 });
 document.getElementById('qaForm').addEventListener('submit', async e => {
     e.preventDefault();

@@ -80,7 +80,7 @@ service cloud.firestore {
 
     // ── Booking requests from the public form ──
     match /bookings/{doc} {
-      allow create: if request.resource.data.keys().hasOnly(['name', 'email', 'phone', 'service', 'date', 'time', 'notes', 'answers', 'status', 'createdAt'])
+      allow create: if request.resource.data.keys().hasOnly(['name', 'email', 'phone', 'service', 'date', 'time', 'notes', 'answers', 'repeat', 'status', 'createdAt'])
         && request.resource.data.keys().hasAll(['name', 'email', 'service', 'date', 'status', 'createdAt'])
         && hasText(request.resource.data.name, 100)
         && isText(request.resource.data.email, 200)
@@ -91,6 +91,7 @@ service cloud.firestore {
         && (!('time' in request.resource.data) || isText(request.resource.data.time, 20))
         && (!('notes' in request.resource.data) || isText(request.resource.data.notes, 2000))
         && (!('answers' in request.resource.data) || isAnswers(request.resource.data.answers))
+        && (!('repeat' in request.resource.data) || request.resource.data.repeat in ['weekly', 'fortnightly', 'monthly'])
         && request.resource.data.status == 'pending'
         && request.resource.data.createdAt == request.time;
       allow read, update, delete: if isAdmin();

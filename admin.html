@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-jqMlz8x+FMWlxJXXQvRs2xg+DinWOIw14+foX9rdfUA=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-D1vkY5zv/rMDNWssJx7g3HS5wUGE1hFbto25QinikEI=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -733,6 +733,7 @@
         .booking-badge.declined  { background: color-mix(in srgb, var(--danger) 10%, transparent);  color: var(--danger); }
         .booking-badge.reviewed  { background: color-mix(in srgb, var(--primary) 8%, transparent); color: var(--primary); }
         .booking-badge.reminder  { background: var(--bg); color: var(--text-light); border: 1px solid var(--line-strong); }
+        .booking-badge.repeat    { background: var(--bg); color: var(--primary); border: 1px solid var(--line-strong); }
 
         /* ── Theme Picker ───────────────────────────────────── */
         .theme-picker {
@@ -1568,6 +1569,9 @@ function renderServicesList() {
                     <div class="svc-q-list"></div>
                     <button type="button" class="btn-sm svc-q-add">+ Add question</button>
                 </div>
+                <div class="row-center">
+                    <label class="switch-label"><input type="checkbox" class="svc-repeat" ${svc.repeatable === true ? 'checked' : ''}> Offer repeat visits (weekly, every two weeks or monthly)</label>
+                </div>
                 <button type="button" class="svc-delete">✕ remove</button>
                 <div class="rate-section">
                     <div class="rate-row">
@@ -1640,7 +1644,7 @@ function readQuestions(row) {
 }
 
 function readServicesFromUI() {
-    return Array.from(document.querySelectorAll('#services-list .service-row')).map((row, i) => withQuestions({
+    return Array.from(document.querySelectorAll('#services-list .service-row')).map((row, i) => withRepeat(withQuestions({
         ...(config.services[i] || {}),
         active: row.querySelector('input[type=checkbox]').checked,
         icon:   row.querySelector('.svc-icon-input').value,
@@ -1653,7 +1657,13 @@ function readServicesFromUI() {
             notes:  row.querySelector('.rate-notes').value.trim(),
             public: row.querySelector('.rate-public').checked,
         },
-    }, readQuestions(row)));
+    }, readQuestions(row)), row.querySelector('.svc-repeat').checked));
+}
+
+// Repeat visits (B31): saved only when offered, so other services keep no repeatable key
+function withRepeat(svc, on) {
+    const { repeatable: _old, ...rest } = svc;
+    return on ? { ...rest, repeatable: true } : rest;
 }
 
 // A service without questions keeps no questions key, as before B29
@@ -2360,6 +2370,7 @@ function renderBookingList(container, bookings, listType) {
                 ${listType !== 'declined'  ? `<button class="btn-sm btn-danger-outline bk-decline">Decline</button>` : ''}
                 ${listType === 'confirmed' ? `<span class="booking-badge confirmed">Confirmed</span>` : ''}
                 ${listType === 'declined'  ? `<span class="booking-badge declined">Declined</span>` : ''}
+                ${repeatBadge(b.repeat)}
                 ${listType !== 'confirmed' ? `<button class="btn-text-danger bk-delete">Delete as spam</button>` : ''}
                 ${listType === 'confirmed' && b.reviewRequestedAt ? REVIEW_BADGE : ''}
                 ${listType === 'confirmed' && !b.reviewRequestedAt && b.email && reviewLinkSet() ? `<button class="btn-sm bk-review">Job done — ask for a review</button>` : ''}
@@ -2386,6 +2397,16 @@ function answersHtml(answers) {
     const list = bookingAnswers(answers);
     if (!list.length) return '';
     return `<div class="booking-answers">${list.map(x => `<div><span class="answer-q">${escHtml(x.q)}:</span> ${escHtml(x.a)}</div>`).join('')}</div>`;
+}
+
+// Repeat visits (B31): the three allowed values and their wording; anything else is a one-off
+const REPEAT_COPY = { weekly: 'repeatWeekly', fortnightly: 'repeatFortnightly', monthly: 'repeatMonthly' };
+function bookingRepeat(value) {
+    return Object.prototype.hasOwnProperty.call(REPEAT_COPY, value) ? value : '';
+}
+function repeatBadge(value) {
+    const r = bookingRepeat(value);
+    return r ? `<span class="booking-badge repeat">${escHtml(siteCopy(REPEAT_COPY[r]))}</span>` : '';
 }
 
 function noteHtml(text, isError) {
@@ -2591,9 +2612,9 @@ async function calPush(booking) {
 
 // ── Email Templates ───────────────────────────────────────────────
 const EMAIL_TEMPLATE_TYPES = [
-    { key: 'booking_visitor',   label: 'Booking request received',  hint: 'Sent to visitor on submission. Available: {name} {email} {service} {date} {time} {phone} {notes} {siteName} {replyWindow}' },
-    { key: 'booking_admin',     label: 'New booking notification',   hint: 'Sent to you on submission. Available: {name} {email} {service} {date} {time} {phone} {notes} {answers} (the intake answers, if any) {bookingLink} (a link to the booking in this panel, when siteUrl is set)' },
-    { key: 'booking_confirmed', label: 'Booking confirmed',          hint: 'Sent to visitor when you confirm. Available: {name} {email} {service} {date} {time} {siteName} {policy} {deposit} {payLink}' },
+    { key: 'booking_visitor',   label: 'Booking request received',  hint: 'Sent to visitor on submission. Available: {name} {email} {service} {date} {time} {phone} {notes} {repeat} (how often, for a repeat visit) {siteName} {replyWindow}' },
+    { key: 'booking_admin',     label: 'New booking notification',   hint: 'Sent to you on submission. Available: {name} {email} {service} {date} {time} {phone} {notes} {answers} (the intake answers, if any) {repeat} (how often, for a repeat visit) {bookingLink} (a link to the booking in this panel, when siteUrl is set)' },
+    { key: 'booking_confirmed', label: 'Booking confirmed',          hint: 'Sent to visitor when you confirm. Available: {name} {email} {service} {date} {time} {repeat} {siteName} {policy} {deposit} {payLink}' },
     { key: 'booking_declined',  label: 'Booking declined',           hint: 'Sent to visitor when you decline. Available: {name} {email} {service} {date} {siteName}' },
     { key: 'reference_visitor', label: 'Reference received',         hint: 'Sent to visitor after submitting a reference. Available: {name} {siteName}' },
     { key: 'question_visitor',  label: 'Question received',          hint: 'Sent to visitor after asking a question. Available: {name} {siteName} {replyWindow}' },
@@ -2753,6 +2774,7 @@ function buildVars(booking) {
         date:     booking.date    || '',
         time:     booking.time    || '',
         notes:    booking.notes   || '',
+        repeat:   bookingRepeat(booking.repeat),
     };
 }
 
@@ -2850,9 +2872,9 @@ async function bookingRows() {
     const rows = [];
     snap.forEach(doc => {
         const data = doc.data();
-        rows.push({ id: doc.id, ...data, answers: bookingAnswers(data.answers).map(x => `${x.q}: ${x.a}`).join(' | ') });
+        rows.push({ id: doc.id, ...data, answers: bookingAnswers(data.answers).map(x => `${x.q}: ${x.a}`).join(' | '), repeat: bookingRepeat(data.repeat) });
     });
-    return { rows, first: ['id', 'status', 'createdAt', 'date', 'time', 'service', 'name', 'email', 'phone', 'notes', 'answers'] };
+    return { rows, first: ['id', 'status', 'createdAt', 'date', 'time', 'service', 'name', 'email', 'phone', 'notes', 'answers', 'repeat'] };
 }
 
 // Approved testimonials live in the settings; pending ones in their own collection

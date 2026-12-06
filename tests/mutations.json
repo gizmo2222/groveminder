@@ -1608,5 +1608,26 @@
   "replace": "",
   "run": "pages/busy.test.mjs",
   "why": "B30: busy days stay on the public calendar"
+ },
+ {
+  "file": "firestore.rules",
+  "find": "request.resource.data.repeat in ['weekly', 'fortnightly', 'monthly'])",
+  "replace": "request.resource.data.repeat is string)",
+  "run": "rules",
+  "why": "B31: a booking may carry any repeat string"
+ },
+ {
+  "file": "cal-push.php",
+  "find": "return is_string($repeat) && isset($rules[$repeat]) ? 'RRULE:' . $rules[$repeat] : '';",
+  "replace": "return is_string($repeat) && $repeat !== '' ? 'RRULE:' . ($rules[$repeat] ?? 'FREQ=' . $repeat) : '';",
+  "run": "php",
+  "why": "B31: cal-push writes an RRULE from any repeat value"
+ },
+ {
+  "file": "mailer.php",
+  "find": "$vars['repeat'] = isset(REPEAT_WORDING[$repeat]) ? \"\\nRepeats: \" . REPEAT_WORDING[$repeat] : '';",
+  "replace": "$vars['repeat'] = $repeat !== '' ? \"\\nRepeats: \" . (REPEAT_WORDING[$repeat] ?? $repeat) : '';",
+  "run": "php",
+  "why": "B31: the mailer names any repeat value"
  }
 ]

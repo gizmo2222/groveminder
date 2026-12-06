@@ -16,6 +16,7 @@ $method  = $input['method']  ?? 'none';
 $booking = is_array($input['booking'] ?? null) ? $input['booking'] : [];
 foreach (['name', 'email', 'phone', 'service', 'date', 'time'] as $k) $booking[$k] = hp_one_line($booking[$k] ?? '', 100);
 $booking['notes'] = hp_multi_line($booking['notes'] ?? '', 2000);
+$booking['repeat'] = repeatRule($booking['repeat'] ?? '') !== '' ? $booking['repeat'] : '';   // B31: one of three values, else a one-off
 $cal     = $input['cal']     ?? [];
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -51,6 +52,13 @@ function bookingEnd($date, $h, $mi) {
 
 // $zone is SITE_CONFIG.timezone (B19). Known, a timed booking is written in UTC, which every
 // calendar places correctly; unknown (''), it is a floating time the calendar reads as its own.
+// Repeat visits (B31): the RRULE for one of the three allowed values, '' for anything else.
+// The series is open-ended; the operator ends it in their calendar.
+function repeatRule($repeat) {
+    $rules = ['weekly' => 'FREQ=WEEKLY', 'fortnightly' => 'FREQ=WEEKLY;INTERVAL=2', 'monthly' => 'FREQ=MONTHLY'];
+    return is_string($repeat) && isset($rules[$repeat]) ? 'RRULE:' . $rules[$repeat] : '';
+}
+
 function makeIcal($booking, $zone = '') {
     $uid  = uniqid('hp-', true) . '@' . substr(hp_mail_from(), strlen('noreply@'));
     $now  = gmdate('Ymd\THis\Z');
@@ -85,8 +93,9 @@ function makeIcal($booking, $zone = '') {
     $desc = icalText(implode("\n", $lines));
 
     $props = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//GroveMinder//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
-              'BEGIN:VEVENT', "UID:{$uid}", "DTSTAMP:{$now}", $dtstart, $dtend, "SUMMARY:{$svc} — {$name}",
+              'BEGIN:VEVENT', "UID:{$uid}", "DTSTAMP:{$now}", $dtstart, $dtend, repeatRule($booking['repeat'] ?? ''), "SUMMARY:{$svc} — {$name}",
               "DESCRIPTION:{$desc}", 'STATUS:CONFIRMED', 'END:VEVENT', 'END:VCALENDAR'];
+    $props = array_values(array_filter($props, 'strlen'));   // no RRULE line for a one-off
     return implode('', array_map('icalFold', $props));
 }
 
@@ -404,7 +413,10 @@ function googleEventBody($booking) {
         !empty($booking['phone']) ? "Phone: {$booking['phone']}" : null,
         !empty($booking['notes']) ? "Notes: {$booking['notes']}" : null,
     ]));
-    return ['summary' => "{$booking['service']} — {$booking['name']}", 'description' => $desc, 'start' => $start, 'end' => $end];
+    $event = ['summary' => "{$booking['service']} — {$booking['name']}", 'description' => $desc, 'start' => $start, 'end' => $end];
+    $rule  = repeatRule($booking['repeat'] ?? '');
+    if ($rule !== '') $event['recurrence'] = [$rule];   // B31
+    return $event;
 }
 
 function pushGoogle($saJson, $calId, $booking) {

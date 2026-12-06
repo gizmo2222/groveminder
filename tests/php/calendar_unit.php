@@ -24,7 +24,7 @@ function load($file, $names, $rename = []) {
 load("$root/hp-lib.php", ['GM_ICAL_MAX_BYTES', 'GM_ICAL_MAX_REDIRECTS', 'gm_check_url',
     'gm_redirect_target', 'gm_make_writer', 'gm_fetch_following']);
 load("$root/cal-push.php", ['CALDAV_MAX_BYTES', 'CALDAV_MAX_REDIRECTS', 'caldavRegistrableDomain', 'caldavHostAllowed', 'absoluteUrl', 'loadCalendarSecrets', 'applyCalendarSecrets',
-    'icalText', 'icalFold', 'bookingEnd', 'makeIcal', 'withSiteZone', 'googleEventBody', 'b64url', 'getGoogleToken', 'xpathFor', 'xpathQuery', 'caldavStepError', 'discoverCaldav', 'discoverCaldavSteps',
+    'icalText', 'icalFold', 'bookingEnd', 'repeatRule', 'makeIcal', 'withSiteZone', 'googleEventBody', 'b64url', 'getGoogleToken', 'xpathFor', 'xpathQuery', 'caldavStepError', 'discoverCaldav', 'discoverCaldavSteps',
     'pushCaldav', 'pushGoogle']);
 load("$root/hp-lib.php", ['gm_ip_is_public', 'gm_resolve_host', 'hp_one_line', 'hp_multi_line', 'hp_fs_value', 'hp_fs_fields']);
 function hp_mail_from() { return 'noreply@example.test'; }   // makeIcal reads it; the real one lives in hp-lib.php
@@ -463,6 +463,21 @@ $long = makeIcal(['name' => str_repeat("Ann \u{1F33F} ", 20), 'service' => 'S', 
 t('B21: every line of a long booking is at most 75 octets', $octetsOk($long) && strpos($long, "\r\n ") !== false);
 t('B21: unfolding gives back the whole summary and notes', strpos($unfold($long), 'Notes: ' . rtrim(str_repeat('long note ', 40))) !== false && strpos($unfold($long), 'SUMMARY:S ' . $D . ' ' . rtrim(str_repeat("Ann \u{1F33F} ", 20))) !== false);
 t('B21: no fold splits a four-byte character', !preg_match('/[\xf0-\xf4][\x80-\xbf]{0,2}\r\n/', $long));
+
+// B31: repeat visits as an RRULE, only from the three allowed values
+$rb = ['name' => 'A', 'service' => 'S', 'date' => '2026-11-07', 'time' => '10:00'];
+foreach (['weekly' => 'RRULE:FREQ=WEEKLY', 'fortnightly' => 'RRULE:FREQ=WEEKLY;INTERVAL=2', 'monthly' => 'RRULE:FREQ=MONTHLY'] as $v => $rule) {
+    $ics = makeIcal($rb + ['repeat' => $v]);
+    t("B31: makeIcal $v gives $rule right after DTEND", preg_match('/\r\nDTEND:[^\r]*\r\n' . preg_quote($rule, '/') . '\r\nSUMMARY:/', $ics) === 1);
+    t("B31: googleEventBody $v gives recurrence [$rule]", (googleEventBody($rb + ['repeat' => $v])['recurrence'] ?? null) === [$rule]);
+}
+t('B31: an all-day weekly booking repeats too', strpos(makeIcal(['name' => 'A', 'service' => 'S', 'date' => '2026-11-07', 'repeat' => 'weekly']), "RRULE:FREQ=WEEKLY\r\n") !== false);
+foreach (['missing' => null, 'empty' => '', 'other' => 'daily', 'upper case' => 'WEEKLY', 'crafted' => "weekly\r\nRRULE:FREQ=DAILY", 'array' => ['weekly'], 'number' => 7] as $label => $v) {
+    $b = $v === null ? $rb : $rb + ['repeat' => $v];
+    $ics = makeIcal($b);
+    t("B31: makeIcal with a $label repeat has no RRULE and no empty line", strpos($ics, 'RRULE') === false && strpos($ics, "\r\n\r\n") === false);
+    t("B31: googleEventBody with a $label repeat has no recurrence", !array_key_exists('recurrence', googleEventBody($b)));
+}
 
 echo "unit pass $pass fail $fail\n";
 exit($fail ? 1 : 0);

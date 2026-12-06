@@ -130,6 +130,11 @@ if ($form === 'booking' && is_array($raw['answers'] ?? null)) {
     }
 }
 $vars['answers'] = $answerLines ? "\n\n" . implode("\n", $answerLines) : '';
+// Repeat visits (B31): fixed wording for one of the three allowed values, '' for anything
+// else (a one-off, or a crafted value). Never the visitor's text, so visitor copies keep it.
+const REPEAT_WORDING = ['weekly' => 'every week', 'fortnightly' => 'every two weeks', 'monthly' => 'every month'];
+$repeat = is_string($raw['repeat'] ?? null) ? $raw['repeat'] : '';
+$vars['repeat'] = isset(REPEAT_WORDING[$repeat]) ? "\nRepeats: " . REPEAT_WORDING[$repeat] : '';
 
 $visitorEmail = filter_var($vars['email'], FILTER_VALIDATE_EMAIL) ?: '';
 // FILTER_VALIDATE_EMAIL accepts quoted local parts such as "a,b@evil.test"@x.test, which a
@@ -183,6 +188,7 @@ function visitor_copy_vars($vars, $settings) {
     $out['deposit']     = $vars['deposit'];
     $out['bookingLink'] = '';   // the operator's copy only, whatever a saved template says
     $out['answers']     = '';   // likewise: the visitor typed them
+    $out['repeat']      = $vars['repeat'];   // fixed wording from three values (B31)
     $names = [];
     foreach (is_array($settings['services'] ?? null) ? $settings['services'] : [] as $s) {
         if (is_array($s) && is_string($s['name'] ?? null) && $s['name'] !== '') $names[] = $s['name'];
