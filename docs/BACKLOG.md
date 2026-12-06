@@ -63,8 +63,8 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B29 | Per-service intake questions defined in admin and shown on the booking form; rules accept a bounded `answers` map (design first) | re 10 | M | 2 | done 2026-12-06 |
 | B30 | Scheduled iCal import so busy dates block themselves, reusing the `ical-proxy.php` checks server side; same timer as B14 (design first) | re 13 | M | 2 | done 2026-12-06 |
 | B31 | Recurring request (weekly / fortnightly / monthly) on the booking form, shown on the admin card and sent as an `RRULE` in the calendar push (design first) | re 11 | M | 2 | done 2026-12-06 |
-| B32a | Part-of-day availability (morning / afternoon / all day), step 1: design the `availableDates` shape so an old list of plain dates still reads as "all day" (holly-poppins keeps working) | re 12 | S | 2 | todo |
-| B32b | Part-of-day, step 2: the admin calendar sets a part per date | re 12 | M | 2 | blocked: waits for B32a approval |
+| B32a | Part-of-day availability (morning / afternoon / all day), step 1: design the `availableDates` shape so an old list of plain dates still reads as "all day" (holly-poppins keeps working) | re 12 | S | 2 | done 2026-12-06 |
+| B32b | Part-of-day, step 2: the admin calendar sets a part per date | re 12 | M | 2 | todo |
 | B32c | Part-of-day, step 3: public calendar and booking form choose a part; rules and booking fields | re 12 | M | 2 | blocked: waits for B32b |
 | B32d | Part-of-day, step 4: the calendar push uses the part for event times | re 12 | S | 2 | blocked: waits for B32c |
 | B33a | Quote reply to a rate request, step 1: design the quote record, who may write it, and the visitor's accept step (likely a signed link sharing B13's token code) | re 14 | S | 2 | todo |
@@ -223,7 +223,11 @@ building" list stays out.
   CSV a column, mails get `{repeat}` (fixed wording, visitor copies too), and `cal-push.php` `repeatRule()` adds an open-ended RRULE
   (ics, CalDAV, Google `recurrence`). Reminders cover the first visit only. Live sites redeploy rules before turning repeats on. B32c reuses the pattern.
 
-Next: B32a (part-of-day design, S) then B32b; B33a is the next design row. Suites on `master` after B31:
+- **B32a** (2026-12-06, `5076556`, merge `afb5c53`). Design in `docs/backlog-designs.md` "B32": `availableDates` keeps its meaning
+  (any open day); optional `config/settings.availableParts` maps part-days to `"am"`/`"pm"` (absent = all day, so old lists and old pages
+  still work); optional `SITE_CONFIG.dayParts` hours (09-12, 13-17 default); bookings gain optional `part`. B32b is now todo. Docs only, no suite change.
+
+Next: B32b (admin calendar sets a part per date, M), then B32c, B32d; B33a is the next design row. Suites on `master` after B31:
 pages 422, PHP 427 (plus 280 calendar, 65 reminder and 58 busy unit checks), rules 68, CSP ok; setup/tools 12 pass, 1 skipped.
 `tests/mutations.json` has 233 entries; the 8 B30-B31 ones were run and killed, the full set was not re-run. Still open from
 B14c: `ok:false` with `reminderQueued:true` when `mail()` fails on confirm.
