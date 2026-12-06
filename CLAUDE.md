@@ -36,14 +36,14 @@ Preview a theme repo laid over the product, or this folder's own `site-config.js
 
 PHP is never run in the preview, so emails and calendar sync do not work there.
 
-### Tests (all pass on `master` after the backlog B24 merge, 2026-12-06)
+### Tests (all pass on `master` after the backlog B25 merge, 2026-12-06)
 
 | Suite | Command (repo root) | Needs | Covers |
 |---|---|---|---|
 | PHP checks (358, plus 259 calendar and 65 reminder unit checks) | `bash tests/php/run.sh` | PHP, Python, curl, Git Bash | All four endpoints under `php -S`, Firestore pointed at a closed port, mail to a local SMTP sink |
 | CSP hashes | `Set-Location tests; npm run test:csp; Set-Location ..` | Node | The sha256 hash list in each page's CSP `<meta>` matches its inline `<script>` blocks |
 | Firestore rules (61) | `Set-Location tests; npm run test:rules; Set-Location ..` | Node, Firebase CLI, a JDK | Every rule in `firestore.rules` under the emulator, a pass and a fail case each, plus empty-string and wrong-type optional fields |
-| Pages (360) | `Set-Location tests; npm run test:pages; Set-Location ..` | Node | `index.html` and `admin.html` in jsdom, demo mode, no network; a `todo` test would mark a known bug not yet fixed (none left since phase 10) |
+| Pages (370) | `Set-Location tests; npm run test:pages; Set-Location ..` | Node | `index.html` and `admin.html` in jsdom, demo mode, no network; a `todo` test would mark a known bug not yet fixed (none left since phase 10) |
 | Tools (9 setup, 4 mutation runner) | `Set-Location tests; npm run test:setup; Set-Location ..` | Node, Windows PowerShell, Git Bash | `tools/setup.ps1` on scratch theme folders with a fake `firebase.cmd` (skipped off Windows); `tests/mutate.mjs` restores files and kills the whole check tree on a timeout (B22; the SIGTERM case is skipped on Windows) |
 
 Page function coverage: `npm run coverage:pages` in `tests` (lists functions no test reaches).
@@ -94,7 +94,8 @@ symbols: `applyStructuredData()` (index.html, B7), `requestReview()` (admin.html
 | | 62-82 | `THEME_VARS` 62 (theme key to CSS variable name), `applyTheme(themeKey, overrides)` 66 sets the CSS variables, `siteTheme(savedKey)` 76 picks preset vs. saved |
 | | 83-112 | `SITE_COLORS` 83, document title, generated favicon (canvas, `navEmoji` on `--primary`) |
 | | 113-147 | `startAppCheck()`: optional Firebase App Check with reCAPTCHA v3; resolves either way |
-| | 148-162 | `COPY_DEFAULTS` 148 and `siteCopy(key)` 163: default UI wording, overridable from `SITE_CONFIG.copy` (`privacyLink` 160, B17) |
+| | 148-162 | `COPY_DEFAULTS` 148 and `siteCopy(key)` 163: default UI wording, overridable from `SITE_CONFIG.copy` (`privacyLink` 160, B17; `accessibilityLink` B24; 15 keys for the wording `index.html`'s scripts write, B25) |
+| | 186-216 | Locale (B25): `siteLocale()` (`SITE_CONFIG.locale` if Intl knows it, else `en-US`), `monthLabel()`, `weekdayLabels()` (two letters, Sunday first), `shortDate()`; used by both calendars and admin `fmtDate()` |
 | `demo-firebase.js` | 1-265 | Offline Firebase stand-in, active only when `SITE_CONFIG.demo`. `localStorage` store (`load`/`save` 19-26, `newId` 26), `seed()` 29 (local `day(n)` dates, B23), `resetDemo()` 77, fake Firestore (`docSnap` 85, `querySnap` 89, `resolve` 96, `docRef` 102, `query` 125), `db`/`auth` objects 146-176, `fetch` override that answers the PHP endpoints 177-205 (`cron_status` 183 answers a run an hour ago, B14c), demo bar CSS 207, `note()` 223, `addBanner()` 239 (sets `--gm-bar-h`) |
 | `email-templates.json` | 1-12 | Default subject/body for the eleven mail types (`booking_visitor`, `booking_admin`, `booking_confirmed`, `booking_declined`, `reference_visitor`, `question_*`, `rates_*`, `review_request`, `booking_reminder` (B14b)); `{placeholders}` filled by `mailer.php` |
 
@@ -213,9 +214,9 @@ exists), `bookings` and `testimonials` collections, `admins/{uid}` allow-list.
 | `tests/rules.test.js` | 15-58 | Emulator setup, `anon`/`user`/`admin` contexts, fixtures |
 | | 60-304 | 58 tests grouped by collection (admins, config, private, testimonials, bookings, catch-all); optional fields as empty strings and wrong types 183; remaining access branches 276 |
 | `tests/pages/harness.mjs` | 1-168 | `loadPage(page, {now, config, storage, seed, beforeApp, fetch})` 47 in jsdom, fixed clock, CDN scripts stubbed; `fill` 142, `toastText` 151, `submit` 153, `click` 157, `demoData` 165; `GM_ROOT` (30) points it at another copy of the product |
-| `tests/pages/*.test.mjs` | | `smoke`, `index-calendar` (a1, a2, a5), `index-forms` (a3, a4, a6, g6), `admin-config` (b1-b7), `admin-bookings` (c2, c5, c8, g3, B18 retry), `admin-calendar` (c3, c4, c6, c7, c9), `admin-content`, `admin-export` (B16 CSV), `index-privacy` (B17 footer link and `theme-template/privacy.html`), `a11y` (B24: WCAG 2.2 AA colour pairs per preset, 24 px targets, login autocomplete, `accessibilityUrl` and `theme-template/accessibility.html`), `demo-core` (f1, f4, `site-core.js`), `csp-tool` (`tools/csp-hashes.mjs` on scratch copies). |
+| `tests/pages/*.test.mjs` | | `smoke`, `index-calendar` (a1, a2, a5), `index-forms` (a3, a4, a6, g6), `admin-config` (b1-b7), `admin-bookings` (c2, c5, c8, g3, B18 retry), `admin-calendar` (c3, c4, c6, c7, c9), `admin-content`, `admin-export` (B16 CSV), `index-privacy` (B17 footer link and `theme-template/privacy.html`), `a11y` (B24: WCAG 2.2 AA colour pairs per preset, 24 px targets, login autocomplete, `accessibilityUrl` and `theme-template/accessibility.html`), `locale` (B25 month/day names and moved copy keys), `admin-bookings` also covers B26 "Delete as spam", `demo-core` (f1, f4, `site-core.js`), `csp-tool` (`tools/csp-hashes.mjs` on scratch copies). |
 | `tests/pages/coverage.mjs` | 1-84 | V8 function coverage of the page scripts, inline blocks included |
-| `tests/mutate.mjs` | 1-151 | Mutation runner for `tests/mutations.json` (206 entries, `{file, find, replace, run, why}`); `cleanup()` restores the in-place file, removes `gm-mut-` copies and kills running checks on exit, SIGINT/TERM/HUP/BREAK and uncaught errors; `killTree()` (taskkill `/T`, or the process group) on a timeout; `MUT_ROOT` for its own tests (B22) |
+| `tests/mutate.mjs` | 1-151 | Mutation runner for `tests/mutations.json` (214 entries, `{file, find, replace, run, why}`); `cleanup()` restores the in-place file, removes `gm-mut-` copies and kills running checks on exit, SIGINT/TERM/HUP/BREAK and uncaught errors; `killTree()` (taskkill `/T`, or the process group) on a timeout; `MUT_ROOT` for its own tests (B22) |
 | `tests/package.json` | 1-21 | `test:rules`, `test:csp`, `test:pages`, `coverage:pages`, `test:mutations`; dev dependencies only |
 | `tools/csp-hashes.mjs` | 1-77 | Rewrites or checks the CSP hash lists (line endings normalised); `processPage()` 37 exits 1 naming the page when the `<meta>`, its `script-src 'self'` list or the inline scripts cannot be found, or an inline `<script>` has attributes; `--root` 58 points it at a copy |
 | `tools/preview.ps1` | 1-66 | Local preview builder and server |

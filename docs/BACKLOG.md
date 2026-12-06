@@ -55,9 +55,9 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B21 | `.ics` output: fold lines at 75 octets (RFC 5545 SHOULD) in `makeIcal()`; add a unit check | fi phase 2 hunters' note | S | 2 | done 2026-12-06 |
 | B22 | `tests/mutate.mjs`: restore files and remove `gm-mut` scratch folders on SIGTERM, SIGHUP, SIGBREAK and uncaught errors, and kill the whole process tree on Windows timeouts | fi tooling-3, tooling-4, st | S | 2 | done 2026-12-06 |
 | B23 | Demo seed dates: `day(n)` in `demo-firebase.js` builds dates in UTC, so near midnight the demo's dates shift a day; use local dates | fi shared-7 | S | 2 | done 2026-12-06 |
-| B24 | WCAG 2.2 AA pass across all five themes (24 px targets 2.5.8, accessible login 3.3.8, contrast per preset), plus an optional accessibility statement template; folds in the FAQ arrow contrast (ui-13) | re 16, fi ui-13 | S | 2 | todo |
-| B25 | Locale for dates and month names (`Intl.DateTimeFormat` with an optional `locale` key) in both calendars, and `COPY_DEFAULTS` ready for translation | re 15 | M | 2 | todo |
-| B26 | "Delete as spam" on booking cards, with a confirm step (deletes data; design first) | fi ui-12, phase 4 residual | M | 2 | todo |
+| B24 | WCAG 2.2 AA pass across all five themes (24 px targets 2.5.8, accessible login 3.3.8, contrast per preset), plus an optional accessibility statement template; folds in the FAQ arrow contrast (ui-13) | re 16, fi ui-13 | S | 2 | done 2026-12-06 |
+| B25 | Locale for dates and month names (`Intl.DateTimeFormat` with an optional `locale` key) in both calendars, and `COPY_DEFAULTS` ready for translation | re 15 | M | 2 | done 2026-12-06 |
+| B26 | "Delete as spam" on booking cards, with a confirm step (deletes data; design first) | fi ui-12, phase 4 residual | M | 2 | done 2026-12-06 |
 | B27 | `.limit()` with paging on the admin testimonials and bookings queries, so memory is capped without hiding records | fi admin-14, admin-15, su next | M | 2 | todo |
 | B28 | iCal import: expand `RRULE` recurring events into dates (today they are only counted), with a cap per event | fi c9 | M | 2 | todo |
 | B29 | Per-service intake questions defined in admin and shown on the booking form; rules accept a bounded `answers` map (design first) | re 10 | M | 2 | todo |
@@ -188,8 +188,22 @@ building" list stays out.
   or the process group off Windows). `MUT_ROOT` + `tests/tools/mutate.test.mjs` (in `test:setup`, 13 now; SIGTERM case skipped on Windows).
 - **B23** (2026-12-06, `6d29479`, merge `f546139`). `day(n)` in `demo-firebase.js` builds a local `YYYY-MM-DD` instead of
   `toISOString()`, so evening visits no longer shift the demo's dates a day. Page test at 20:30 Chicago (pages 353), one mutation.
+- **B24** (2026-12-06, `dda7365`, merge `f92ab94`). Measured every text and control on both pages in all five presets: accent text on
+  dark sections now uses `--accent-light`, the hero gradient's light end stops at 35% `primary-light`, Grove `accentLight` is
+  `#E6BA7C`, `--danger` `#c0392b`, `--success` `#1d7a45` (index had none), FAQ arrow and focus ring `--primary-light` (accent-light on
+  dark); 24 px targets; login `autocomplete="username"`, `role="alert"`; reduced motion. Optional `accessibilityUrl` footer link
+  (`copy.accessibilityLink`) and `theme-template/accessibility.html`. `tests/pages/a11y.test.mjs` recomputes the pairs from `THEMES`
+  (a new preset must pass), 3 mutations. README → Accessibility says what a `colors` override must keep.
+- **B26** (2026-12-06, `4178448`, merge `ca0fc17`). Design in `docs/backlog-designs.md`. Pending and declined cards get "Delete as
+  spam" with an in-card confirm row (Cancel focused, Escape cancels); "Yes, delete" deletes the doc, removes the card, no email.
+  No rules change (admins could already delete). 5 page tests, 4 mutations. B27 (paging) should keep the card removal working.
+- **B25** (2026-12-06, `e4dec9e` and `411a85b`, merge `0864135`). Optional `SITE_CONFIG.locale` (BCP 47; missing, invalid or
+  not a string = `en-US`, output unchanged for holly-poppins): `siteLocale()`, `monthLabel()`, `weekdayLabels()`, `shortDate()` in
+  `site-core.js` drive both calendars and admin `fmtDate()`. 15 new `COPY_DEFAULTS` keys cover every string `index.html`'s scripts
+  write (form checks, send errors, button states, dropdown ends, rate units, Zelle); README → Language. Static HTML text and the admin
+  stay English. `tests/pages/locale.test.mjs` (5), 4 mutations. Emails still format dates in PHP (English).
 
-Next: B24 (WCAG 2.2 AA pass across the five themes, S), then B25 and the rows after it. B46a (SMS design) is the next design row.
-Suites on `master` after B23: pages 353, PHP 358 (plus 259 calendar and 65 reminder unit checks), CSP ok, setup/tools 13 (1 skipped
-on Windows); rules 61 untouched since B19 (not re-run). `tests/mutations.json` has 203 entries; the three new ones were run and
-killed, the full set was not re-run. Still open from B14c: `ok:false` with `reminderQueued:true` when `mail()` fails on confirm.
+Next: B27 (`.limit()` with paging on the admin testimonials and bookings queries, M), then B28-B31; B32a and B33a are the next
+design rows. Suites on `master` after B25: pages 370, PHP 358 (plus 259 calendar and 65 reminder unit checks), CSP ok; setup/tools
+and rules untouched this batch (not re-run). `tests/mutations.json` has 214 entries; the 11 new ones (B24-B26) were run and killed,
+the full set was not re-run. Still open from B14c: `ok:false` with `reminderQueued:true` when `mail()` fails on confirm.
