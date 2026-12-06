@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-MPdr7GG6eEFIrNV2ZUZyYGKPWEz4ih2Dcy4bDVSYgSw=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-jRRohXeaYXcRgHfOTk91sRK5aeGQpov6+5cu1JNrJrc=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -798,6 +798,9 @@
         .setup-list { margin: 0.75rem 0 1rem 1.25rem; color: var(--text); font-size: 0.9rem; line-height: 1.6; }
         .btn-pad { padding: 0.6rem 1rem; }
         .btn-danger-outline { color: var(--danger); border-color: var(--danger); }
+        .btn-text-danger { background: none; border: none; color: var(--danger); min-height: 24px; padding: 0.2rem 0.4rem; font: inherit; font-size: 0.8rem; text-decoration: underline; cursor: pointer; }
+        .btn-text-danger:disabled { opacity: 0.5; cursor: default; }
+        .bk-confirm-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
         .count-strong { font-weight: 700; color: var(--primary); }
         .strong-primary { color: var(--primary); }
         .flex-1 { flex: 1; }
@@ -2081,6 +2084,7 @@ function renderBookingList(container, bookings, listType) {
                 ${listType !== 'declined'  ? `<button class="btn-sm btn-danger-outline bk-decline">Decline</button>` : ''}
                 ${listType === 'confirmed' ? `<span class="booking-badge confirmed">Confirmed</span>` : ''}
                 ${listType === 'declined'  ? `<span class="booking-badge declined">Declined</span>` : ''}
+                ${listType !== 'confirmed' ? `<button class="btn-text-danger bk-delete">Delete as spam</button>` : ''}
                 ${listType === 'confirmed' && b.reviewRequestedAt ? REVIEW_BADGE : ''}
                 ${listType === 'confirmed' && !b.reviewRequestedAt && b.email && reviewLinkSet() ? `<button class="btn-sm bk-review">Job done — ask for a review</button>` : ''}
                 ${listType === 'confirmed' && (b.reminderQueued || remindersQueued.has(b.id)) ? REMINDER_BADGE : ''}
@@ -2090,6 +2094,7 @@ function renderBookingList(container, bookings, listType) {
         card.querySelector('.bk-review')?.addEventListener('click', () => requestReview(b, card));
         card.querySelector('.bk-calretry')?.addEventListener('click', () => retryCalPush(b, card));
         card.querySelector('.bk-decline')?.addEventListener('click', () => declineBooking(b, card));
+        card.querySelector('.bk-delete')?.addEventListener('click', () => askDeleteBooking(b, card));
         container.appendChild(card);
     });
 }
@@ -2146,6 +2151,46 @@ async function declineBooking(booking, card) {
     if (!await setBookingStatus(booking, card, 'declined', 'Booking declined.', "Couldn't decline this booking — try again.")) return;
     // With the id, mailer.php drops a reminder queued for this booking
     if (booking.email) await sendMail('booking_declined', buildVars(booking), { id: booking.id });
+}
+
+// B26: "Delete as spam" on a pending or declined card. The first click swaps the actions
+// for a confirm row inside the card; only "Yes, delete" removes the document.
+function askDeleteBooking(booking, card) {
+    const actions = card.querySelector('.booking-actions');
+    const saved = [...actions.childNodes];
+    const row = document.createElement('div');
+    row.className = 'bk-confirm-row';
+    row.innerHTML = `<span>Delete this request for good? It cannot be undone.</span>
+        <button class="btn-sm btn-danger-outline bk-delete-yes">Yes, delete</button>
+        <button class="btn-sm bk-delete-cancel">Cancel</button>`;
+    const yes = row.querySelector('.bk-delete-yes'), cancel = row.querySelector('.bk-delete-cancel');
+    const restore = () => {
+        row.remove();
+        saved.forEach(n => actions.appendChild(n));
+        actions.querySelector('.bk-delete')?.focus();
+    };
+    cancel.addEventListener('click', restore);
+    row.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); restore(); } });
+    yes.addEventListener('click', () => deleteBooking(booking, card, [yes, cancel]));
+    saved.forEach(n => actions.removeChild(n));
+    actions.appendChild(row);
+    cancel.focus();
+}
+
+async function deleteBooking(booking, card, buttons) {
+    buttons.forEach(x => { x.disabled = true; });
+    try {
+        await db.collection('bookings').doc(booking.id).delete();
+    } catch (e) {
+        buttons.forEach(x => { x.disabled = false; });
+        showToast("Couldn't delete this request — try again.", 'error');
+        return false;
+    }
+    const list = card.parentElement;
+    card.remove();
+    if (list && !list.querySelector('.booking-card')) list.innerHTML = noteHtml('None.');
+    showToast('Request deleted.', 'success');
+    return true;
 }
 
 // B14: "Reminder queued" on a confirmed card. The set keeps the note for this visit even if

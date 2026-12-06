@@ -1419,5 +1419,33 @@
   "replace": "return d.toISOString().slice(0, 10);",
   "run": "pages/demo-core.test.mjs",
   "why": "B23: demo seed dates in UTC shift a day in the evening"
+ },
+ {
+  "file": "admin.html",
+  "find": "card.querySelector('.bk-delete')?.addEventListener('click', () => askDeleteBooking(b, card));",
+  "replace": "card.querySelector('.bk-delete')?.addEventListener('click', () => deleteBooking(b, card, []));",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B26: the delete runs without the confirm step"
+ },
+ {
+  "file": "admin.html",
+  "find": "${listType !== 'confirmed' ? `<button class=\"btn-text-danger bk-delete\">",
+  "replace": "${true ? `<button class=\"btn-text-danger bk-delete\">",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B26: Delete as spam shows on confirmed cards"
+ },
+ {
+  "file": "admin.html",
+  "find": "if (e.key === 'Escape') { e.stopPropagation(); restore(); }",
+  "replace": "if (e.key === 'Enter') { e.stopPropagation(); restore(); }",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B26: Escape no longer cancels the confirm row"
+ },
+ {
+  "file": "admin.html",
+  "find": "if (list && !list.querySelector('.booking-card')) list.innerHTML = noteHtml('None.');",
+  "replace": "",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B26: an emptied list does not show None."
  }
 ]
