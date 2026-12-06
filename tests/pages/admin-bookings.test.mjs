@@ -14,7 +14,8 @@ function netHook(state) {
         win.fetch = async (url, init) => {
             if (!/(cal-push|mailer)\.php/.test(String(url))) return prev(url, init);
             const body = JSON.parse(init.body);
-            if (body.form === 'cron_status') return prev(url, init);   // the Settings status line, on every sign-in
+            // the Settings status line and the busy days (B30), on every sign-in
+            if (body.form === 'cron_status' || body.form === 'busy_dates') return prev(url, init);
             state.calls.push({ url: String(url), body, headers: init.headers });
             const r = state.reply ? state.reply(String(url), body) : undefined;
             if (r === undefined) return prev(url, init);

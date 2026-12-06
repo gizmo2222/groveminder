@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-B9u1wZeKS4rE9fkmr2aT/hkc8b1vUY1hKZFHr6OXGUU=' 'sha256-coiGnIWE1GdTJSFmgTZUaEDWuia1e2aYDQX36xQz9T0=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-B9u1wZeKS4rE9fkmr2aT/hkc8b1vUY1hKZFHr6OXGUU=' 'sha256-IfS6CPgfiZrjARczX598P3DZI+ws0Dkzg8Dsjjlu3CQ=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1243,6 +1243,7 @@ const DEFAULTS = {
 };
 
 let AVAILABLE_DATES = [];
+let BUSY_DATES = new Set();   // days the operator's busy calendar blocks (B30), never offered
 let CONTACT_EMAIL = '';
 let SERVICE_QUESTIONS = new Map();   // service name -> its intake questions (B29)
 
@@ -1258,6 +1259,23 @@ async function loadConfig() {
         if (doc.exists) cfg = { ...DEFAULTS, ...doc.data() };
     } catch { /* use defaults */ }
     try { applyConfig(cfg); } catch (err) { console.error('applyConfig failed', err); }
+}
+
+// B30: the busy days from the operator's own calendar, imported on the server by the timer.
+// Any failure (no PHP, an older server, the preview) leaves the calendar as the settings have it.
+async function loadBusyDates() {
+    try {
+        const res = await fetch('mailer.php', {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body:    JSON.stringify({ form: 'busy_dates' }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data || !Array.isArray(data.dates)) return;
+        BUSY_DATES = new Set(data.dates.filter(d => typeof d === 'string'));
+        AVAILABLE_DATES = AVAILABLE_DATES.filter(d => !BUSY_DATES.has(d));
+        renderCalendar();
+    } catch { /* ignore: show what the settings offer */ }
 }
 
 function applyConfig(cfg) {
@@ -1317,7 +1335,7 @@ function applyConfig(cfg) {
     renderQuestions();
 
     // Calendar
-    AVAILABLE_DATES = arr(cfg.availableDates) || [];
+    AVAILABLE_DATES = (arr(cfg.availableDates) || []).filter(d => !BUSY_DATES.has(d));
     renderCalendar();
 
     // Testimonials
@@ -1743,6 +1761,7 @@ document.querySelectorAll('form').forEach(form => {
 
 // ── Init ───────────────────────────────────────────────────────
 appCheckReady.then(loadConfig);
+loadBusyDates();
 </script>
 </body>
 </html>

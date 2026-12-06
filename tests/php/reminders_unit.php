@@ -21,7 +21,8 @@ function load($file, $names) {
 }
 
 load("$root/mailer.php", ['fill', 'render_template', 'gm_now', 'gm_valid_id', 'gm_valid_date', 'gm_read_json',
-    'gm_write_json', 'gm_with_queue', 'gm_queue_reminder', 'gm_drop_reminder', 'gm_cron_run', 'gm_cron_status', 'gm_cron_key']);
+    'gm_write_json', 'gm_with_queue', 'gm_queue_reminder', 'gm_drop_reminder', 'gm_cron_run', 'gm_cron_status', 'gm_cron_key',
+    'gm_busy_import', 'gm_busy_summary', 'gm_busy_upcoming', 'gm_busy_host']);
 load("$root/hp-lib.php", ['hp_one_line']);
 function gm_reminder_paths() { return null; }   // as on a host with no writable data folder
 
