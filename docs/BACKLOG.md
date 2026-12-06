@@ -52,9 +52,9 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B18 | Retry button for a failed calendar push on a confirmed booking, driven by the stored `calPushed: false` | fi c5 | S | 2 | done |
 | B19 | Optional `timezone` in `SITE_CONFIG` used by the calendar push instead of the browser's zone (fallback stays) | fi e1 | S | 2 | done 2026-12-04 |
 | B20 | Email calendar push: take the recipient from the saved settings or the secrets file, not from what the admin page posts (last browser-chosen recipient) | fi phase 4 residual, st | S | 2 | done 2026-12-05 |
-| B21 | `.ics` output: fold lines at 75 octets (RFC 5545 SHOULD) in `makeIcal()`; add a unit check | fi phase 2 hunters' note | S | 2 | todo |
-| B22 | `tests/mutate.mjs`: restore files and remove `gm-mut` scratch folders on SIGTERM, SIGHUP, SIGBREAK and uncaught errors, and kill the whole process tree on Windows timeouts | fi tooling-3, tooling-4, st | S | 2 | todo |
-| B23 | Demo seed dates: `day(n)` in `demo-firebase.js` builds dates in UTC, so near midnight the demo's dates shift a day; use local dates | fi shared-7 | S | 2 | todo |
+| B21 | `.ics` output: fold lines at 75 octets (RFC 5545 SHOULD) in `makeIcal()`; add a unit check | fi phase 2 hunters' note | S | 2 | done 2026-12-06 |
+| B22 | `tests/mutate.mjs`: restore files and remove `gm-mut` scratch folders on SIGTERM, SIGHUP, SIGBREAK and uncaught errors, and kill the whole process tree on Windows timeouts | fi tooling-3, tooling-4, st | S | 2 | done 2026-12-06 |
+| B23 | Demo seed dates: `day(n)` in `demo-firebase.js` builds dates in UTC, so near midnight the demo's dates shift a day; use local dates | fi shared-7 | S | 2 | done 2026-12-06 |
 | B24 | WCAG 2.2 AA pass across all five themes (24 px targets 2.5.8, accessible login 3.3.8, contrast per preset), plus an optional accessibility statement template; folds in the FAQ arrow contrast (ui-13) | re 16, fi ui-13 | S | 2 | todo |
 | B25 | Locale for dates and month names (`Intl.DateTimeFormat` with an optional `locale` key) in both calendars, and `COPY_DEFAULTS` ready for translation | re 15 | M | 2 | todo |
 | B26 | "Delete as spam" on booking cards, with a confirm step (deletes data; design first) | fi ui-12, phase 4 residual | M | 2 | todo |
@@ -180,8 +180,16 @@ building" list stays out.
   `email` from `groveminder-secrets/calendar.php`, else `private/calendar` read with the admin's token, else the contact email;
   Firestore unreadable answers "Could not read the saved settings". `admin.html` no longer posts it. Mutation `rules-1` fixed.
 
-Next: B21 (`.ics` line folding, S), then B22 and the rows after it. The B20 session stopped after one row at the token
-hand-off line. B46a (SMS design) is the next design row; B46b follows it. Suites on `master`: pages 352, PHP 358 (plus 250
-calendar and 65 reminder unit checks), CSP ok; rules 61 and setup 9 untouched since B19; `tests/mutations.json` has 200
-entries (the five B20 touched were run and killed; the full set was not re-run). `run.sh` can stall now and then in the B6 mail loop; under `mutate.mjs` that shows as
-"(timed out)" and leaves `php -S`/sink processes holding ports 8099-8101 and 2525 (B22 fixes the cleanup).
+- **B21** (2026-12-06, `50bf6b2`, merge `25d8f81`). `icalFold()` in `cal-push.php` folds every content line `makeIcal()` writes
+  at 75 octets (continuations start with a space, a UTF-8 character is never split, invalid UTF-8 folds by bytes). Nine unit
+  checks in `calendar_unit.php` (259 now) and two mutation entries. Callers (email `.ics`, CalDAV PUT) are unchanged.
+- **B22** (2026-12-06, `2e47331`, merge `79a57c6`). `tests/mutate.mjs`: `cleanup()` restores the in-place file, removes `gm-mut-`
+  copies and kills running checks on exit, SIGINT/TERM/HUP/BREAK and uncaught errors; a timeout kills the whole tree (`taskkill /T`,
+  or the process group off Windows). `MUT_ROOT` + `tests/tools/mutate.test.mjs` (in `test:setup`, 13 now; SIGTERM case skipped on Windows).
+- **B23** (2026-12-06, `6d29479`, merge `f546139`). `day(n)` in `demo-firebase.js` builds a local `YYYY-MM-DD` instead of
+  `toISOString()`, so evening visits no longer shift the demo's dates a day. Page test at 20:30 Chicago (pages 353), one mutation.
+
+Next: B24 (WCAG 2.2 AA pass across the five themes, S), then B25 and the rows after it. B46a (SMS design) is the next design row.
+Suites on `master` after B23: pages 353, PHP 358 (plus 259 calendar and 65 reminder unit checks), CSP ok, setup/tools 13 (1 skipped
+on Windows); rules 61 untouched since B19 (not re-run). `tests/mutations.json` has 203 entries; the three new ones were run and
+killed, the full set was not re-run. Still open from B14c: `ok:false` with `reminderQueued:true` when `mail()` fails on confirm.
