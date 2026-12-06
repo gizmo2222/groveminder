@@ -788,3 +788,92 @@ test('B18: if saving the flag fails, this visit still remembers the push result'
     assert.equal(retryBtn(page), null, 'not offered again this visit');
     page.close();
 });
+
+// ── B26: Delete as spam ──────────────────────────────────────────
+const delBtn = (page, list = 'pending') => page.$(`#bookings-${list} .bk-delete`);
+const exists = (page, id) => col(page, id) !== undefined;
+const key = (page, el, k) => el.dispatchEvent(new page.window.KeyboardEvent('keydown', { key: k, bubbles: true }));
+
+test('B26: Delete as spam shows on pending and declined cards, not confirmed', async () => {
+    const { page } = await open({ seed: { bookings: { p: B('p'), c: B('c', { status: 'confirmed' }), d: B('d', { status: 'declined' }) } } });
+    await page.window.loadBookings();
+    assert.ok(delBtn(page, 'pending'));
+    assert.ok(delBtn(page, 'declined'));
+    assert.equal(delBtn(page, 'confirmed'), null);
+    page.close();
+});
+
+test('B26: the first click asks and removes nothing; Cancel and Escape restore the actions', async () => {
+    const { page, state } = await open({ seed: { bookings: { p: B('p') } } });
+    await page.window.loadBookings();
+    click(page, '.tab-btn[data-tab="calendar"]');   // focus needs a visible tab; it reloads the lists
+    await page.settle(30);
+    click(page, delBtn(page));
+    await page.settle(10);
+    const row = page.$('#bookings-pending .bk-confirm-row');
+    assert.match(row.textContent, /Delete this request for good\? It cannot be undone\./);
+    assert.equal(page.$('#bookings-pending .bk-confirm'), null, 'actions swapped out');
+    assert.equal(page.document.activeElement, page.$('#bookings-pending .bk-delete-cancel'));
+    assert.equal(exists(page, 'p'), true);
+    click(page, page.$('#bookings-pending .bk-delete-cancel'));
+    assert.equal(page.$('#bookings-pending .bk-confirm-row'), null);
+    assert.ok(page.$('#bookings-pending .bk-confirm') && page.$('#bookings-pending .bk-decline'));
+    assert.equal(page.document.activeElement, delBtn(page));
+    click(page, delBtn(page));
+    key(page, page.$('#bookings-pending .bk-delete-cancel'), 'Escape');
+    assert.equal(page.$('#bookings-pending .bk-confirm-row'), null);
+    assert.ok(page.$('#bookings-pending .bk-confirm'));
+    assert.equal(exists(page, 'p'), true);
+    assert.equal(state.calls.length, 0);
+    page.close();
+});
+
+test('B26: Yes, delete removes the document and card, shows None. and toasts, with no mail', async () => {
+    const { page, state } = await open({ seed: { bookings: { p: B('p'), q: B('q', { createdAt: 500 }) } } });
+    await page.window.loadBookings();
+    click(page, delBtn(page));
+    click(page, page.$('#bookings-pending .bk-delete-yes'));
+    await page.settle(30);
+    assert.equal(toastText(page), 'Request deleted.');
+    assert.equal(exists(page, 'p'), false);
+    assert.equal(exists(page, 'q'), true);
+    assert.equal(page.$$('#bookings-pending .booking-card').length, 1);
+    click(page, delBtn(page));
+    click(page, page.$('#bookings-pending .bk-delete-yes'));
+    await page.settle(30);
+    assert.equal(page.$('#bookings-pending').textContent, 'None.');
+    assert.equal(exists(page, 'q'), false);
+    assert.equal(state.calls.length, 0, 'no mailer or calendar call');
+    page.close();
+});
+
+test('B26: a declined card can be removed too', async () => {
+    const { page } = await open({ seed: { bookings: { d: B('d', { status: 'declined' }) } } });
+    await page.window.loadBookings();
+    click(page, delBtn(page, 'declined'));
+    click(page, page.$('#bookings-declined .bk-delete-yes'));
+    await page.settle(30);
+    assert.equal(exists(page, 'd'), false);
+    assert.equal(page.$('#bookings-declined').textContent, 'None.');
+    page.close();
+});
+
+test('B26: a failed delete keeps the card, re-enables the buttons and toasts', async () => {
+    const { page } = await open({ seed: { bookings: { p: B('p') } } });
+    await page.window.loadBookings();
+    await page.eval(`(() => { const o = db.collection.bind(db); db.collection = n => { const c = o(n);
+        if (n === 'bookings') { const d = c.doc; c.doc = id => { const r = d(id); r.delete = async () => { throw new Error('nope'); }; return r; }; }
+        return c; }; })()`);
+    click(page, delBtn(page));
+    const yes = page.$('#bookings-pending .bk-delete-yes'), cancel = page.$('#bookings-pending .bk-delete-cancel');
+    click(page, yes);
+    assert.equal(yes.disabled, true);
+    assert.equal(cancel.disabled, true);
+    await page.settle(30);
+    assert.equal(yes.disabled, false);
+    assert.equal(cancel.disabled, false);
+    assert.equal(toastText(page), "Couldn't delete this request — try again.");
+    assert.equal(page.$$('#bookings-pending .booking-card').length, 1);
+    assert.equal(exists(page, 'p'), true);
+    page.close();
+});

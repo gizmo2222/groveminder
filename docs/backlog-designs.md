@@ -192,3 +192,26 @@ is off by default.
 - B14c: in `admin.html`, the switch, the status line, sending `id` with confirm and decline, and the
   "Reminder queued" note, with page tests and mutation entries. Also the README setup step (cron line,
   secrets file, privacy note for B17) and the template editor entry.
+
+## B26: "Delete as spam" on booking cards
+
+Written 2026-12-06. Status: approved under the standing decision (recommendations taken).
+
+**Who may do it.** Nothing new: `firestore.rules` already lets an admin `delete` a `bookings` document and
+nobody else (`allow read, update, delete: if isAdmin()`, covered by the rules tests). No rules, PHP or
+`SITE_CONFIG` change, so holly-poppins is unaffected.
+
+**Where it shows.** On pending and declined cards only. A confirmed booking may have a calendar event, a
+queued reminder and a review request; deleting it would leave those behind, so it is declined first. The
+button is a quiet text button ("Delete as spam", danger colour) after the other actions.
+
+**Confirm step.** In the card, not a browser dialog: the first click swaps the actions for "Delete this
+request for good? It cannot be undone." with "Yes, delete" (danger) and "Cancel"; focus moves to Cancel,
+Escape cancels. "Yes, delete" disables both, calls `db.collection('bookings').doc(id).delete()`, then removes
+the card, toasts "Request deleted." and shows "None." when the list empties. On failure the buttons come back
+and the toast says "Couldn't delete this request — try again." No email is sent (a spam address should get
+nothing), and no reminder can exist for a pending or declined booking (the mailer queues one on confirm and
+drops it on decline). A `#booking=<id>` link to a deleted request already lands on the "not found" toast.
+
+**Not in scope (later, if needed).** A blocklist of spam addresses, and an undo. Paging (B27) will reuse the
+same card removal.
