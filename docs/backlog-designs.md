@@ -342,3 +342,59 @@ RRULE cases, EXDATE, caps) and the import (keeps last good dates on failure, pur
 CLI timer with `GM_BUSY_FEED_FILE`, `cron_status.busy`. Pages: busy days hidden on the public calendar, a
 failed fetch ignored, the admin save/remove/status and the `.busy` mark. Mutation entries for the admin check,
 the address never returned, TRANSP and the past-day purge.
+
+## B31: recurring booking requests
+
+Written 2026-12-06. Status: approved under the standing decision (recommendations taken).
+
+**What it does.** For a service the operator marks as repeatable, the booking form asks "How often?" (just
+once, every week, every two weeks, every month). The choice is saved on the booking, shown on the admin card,
+named in the emails, and a confirmed booking goes into the operator's calendar as a repeating event.
+
+**Data.**
+- `config/settings.services[].repeatable: true` (absent means no). Set in the admin Services tab with a
+  checkbox, "Offer repeat visits", next to the intake questions. `publicService()` keeps it. The `config`
+  rules already allow any admin write, so no rules change there.
+- `bookings.repeat`: optional, one of `'weekly'`, `'fortnightly'`, `'monthly'`; absent for a one-off. The
+  booking rules add `repeat` to `hasOnly` and `(!('repeat' in data) || data.repeat in ['weekly',
+  'fortnightly', 'monthly'])`. The page writes the key only when the visitor picked a repeat, so a page that
+  never sends it, and a site whose rules are not redeployed, behave as today.
+
+**Public page (`index.html`).** A `<select id="b-repeat">` in the booking form under the service row, hidden
+unless the selected service is repeatable (the same change listener as B29's questions). Its wording comes from
+`siteCopy()` keys (`repeatLabel`, `repeatOnce`, `repeatWeekly`, `repeatFortnightly`, `repeatMonthly`), so a
+theme or locale can change it. `form.reset()` hides it again. The booking submit sends `repeat` to `mailer.php`
+in the vars.
+
+**Emails (`mailer.php`, `email-templates.json`).** `{repeat}` is `''` for a one-off, otherwise a line such as
+"\nRepeats: every week", built on the server from the three allowed values only (anything else is `''`). Since
+it is fixed wording and never the visitor's text, it is allowed in visitor copies too. Default templates:
+`booking_admin` and `booking_visitor` after the date line, `booking_confirmed` likewise. Saved templates need
+it added by hand (README upgrade note).
+
+**Admin (`admin.html`).** The booking card shows a small badge ("Every week") next to the status, the CSV export
+gains a `repeat` column after `answers`, and `buildVars()` passes `repeat` to `calPush()` and the mails.
+
+**Calendar push (`cal-push.php`).** `booking.repeat` is read against the same three values. `makeIcal()` adds
+`RRULE:FREQ=WEEKLY`, `RRULE:FREQ=WEEKLY;INTERVAL=2` or `RRULE:FREQ=MONTHLY` after `DTEND` (so email .ics and
+CalDAV get it); `googleEventBody()` adds `recurrence: ['RRULE:...']`. The series is open-ended: the operator
+ends it in their calendar when the arrangement stops (README says so). A monthly booking on the 29th-31st
+follows RFC 5545 and skips months without that day; the README mentions it.
+
+**Not covered (left as is).** Day-before reminders (B14) go out for the first visit only. Later visits are not
+checked against availability. Both are noted in the README.
+
+**holly-poppins and old themes.** No `SITE_CONFIG` key. Services without `repeatable` show no select; old pages
+send no `repeat`; `mailer.php` and `cal-push.php` treat a missing `repeat` as a one-off. Rules must be
+redeployed only by a site that turns repeat visits on (README upgrade note).
+
+**Rejected.** A free-text or custom interval (needs validation everywhere, and RRULE injection risk). A fixed
+COUNT or end date on the series (the operator cannot pick it; a calendar edit is easier). A site-wide switch
+instead of per service (a one-off tidy-up and a weekly mow are both common on one site).
+
+**Proof.** Rules: each allowed value passes, another string, a number and an empty string fail. Pages: the select
+appears only for a repeatable service, a booking saves `repeat` only when chosen, reset hides it, the admin
+checkbox round-trips through save and `publicService()`, the card badge, the CSV column, `calPush()` sends
+`repeat`. PHP: `makeIcal()` RRULE for each value and none for a missing or bad one, `googleEventBody()`
+recurrence, `{repeat}` in the admin and visitor copies only from the allowed values, a crafted value gives `''`.
+Mutation entries for the rules value check, the cal-push value check and the mailer value check.
