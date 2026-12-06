@@ -74,6 +74,7 @@ A site lives in its own small repo, a **theme**. It holds only what is specific 
 | `site-config.js` | A copy of this repo's `site-config.js`, filled in (below) |
 | Images, e.g. `logo.png` | Optional. The `heroImage` named in `site-config.js` is uploaded automatically; list any others in `THEME_FILES` in the workflow |
 | `privacy.html` | Optional. The privacy notice, from [`theme-template/privacy.html`](theme-template/privacy.html); list it in `THEME_FILES` and set `privacyUrl` (see [Privacy](#privacy)) |
+| `accessibility.html` | Optional. The accessibility statement, from [`theme-template/accessibility.html`](theme-template/accessibility.html); list it in `THEME_FILES` and set `accessibilityUrl` (see [Accessibility](#accessibility)) |
 | `.github/workflows/deploy.yml` | A copy of [`theme-template/deploy.yml`](theme-template/deploy.yml) with the four values marked `CHANGE` set |
 | `.github/known_hosts` | Your server's SSH host keys (below) |
 
@@ -312,6 +313,7 @@ Each run sends the reminders for tomorrow's bookings once it is past 09:00 in th
 | `tools/preview.ps1` | Local preview of the demo, or of a theme laid over this product |
 | `theme-template/deploy.yml` | Deploy workflow to copy into a theme repo |
 | `theme-template/privacy.html` | Privacy notice to fill in and upload with a theme (see [Privacy](#privacy)) |
+| `theme-template/accessibility.html` | Accessibility statement to fill in and upload with a theme (see [Accessibility](#accessibility)) |
 | `.github/workflows/deploy.yml` | Deploys the demo on push to `master` |
 | `.github/known_hosts` | Pinned SSH host keys for the demo's server |
 
@@ -366,6 +368,14 @@ A site that takes names and email addresses should say what it does with them. [
    - A queued reminder goes by itself the day after the booking; declining the booking first deletes it straight away.
    - Old CSV backups you downloaded: delete their rows there too, or the whole file.
 4. Reply to say what you did, within the month, and note the date for your own records.
+
+## Accessibility
+
+The public page and the admin panel were checked against WCAG 2.2 level AA in all five theme presets (backlog B24, December 2026): text keeps 4.5:1 contrast (3:1 for large text, control parts and the focus ring), controls are at least 24 by 24 px or spaced as if they were, the login form can be filled by a password manager, and the floating hero emoji stops when the device asks for reduced motion. `tests/pages/a11y.test.mjs` recomputes the colour pairs from `THEMES` in `site-core.js`, so a new preset that falls short fails the tests.
+
+**Your own colours.** A `colors` override in `site-config.js` is not covered by that check. Keep `accentLight` at 4.5:1 or more against `primary` (it is used for text on the dark sections), `primaryLight` at 4.5:1 against white and `bg`, and `primaryDark` at 4.5:1 against `accent`. Any contrast checker will do.
+
+**Publishing a statement.** [`theme-template/accessibility.html`](theme-template/accessibility.html) is an accessibility statement to fill in, built like the privacy notice: no scripts, nothing loaded from elsewhere. Replace the highlighted `[bracketed]` parts, add `accessibility.html` to `THEME_FILES` and set `accessibilityUrl: "accessibility.html"`. The footer then shows an "Accessibility" link (the wording is `copy.accessibilityLink`); the same address rules as `privacyUrl` apply.
 
 ## Security and spam protection
 

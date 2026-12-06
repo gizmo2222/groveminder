@@ -15,7 +15,7 @@ const THEMES = {
         primaryLight: "#3F6240",
         primaryDark:  "#1A2E1A",
         accent:       "#C8924A",
-        accentLight:  "#E0B070",
+        accentLight:  "#E6BA7C",
         bg:           "#F5EFE3",
     },
     coastal: {
@@ -158,6 +158,7 @@ const COPY_DEFAULTS = {
     cancellationPolicy:     "",
     depositNote:            "",
     privacyLink:            "Privacy",
+    accessibilityLink:      "Accessibility",
 };
 
 function siteCopy(key) {

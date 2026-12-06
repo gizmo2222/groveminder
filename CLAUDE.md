@@ -36,14 +36,14 @@ Preview a theme repo laid over the product, or this folder's own `site-config.js
 
 PHP is never run in the preview, so emails and calendar sync do not work there.
 
-### Tests (all pass on `master` after the backlog B23 merge, 2026-12-06)
+### Tests (all pass on `master` after the backlog B24 merge, 2026-12-06)
 
 | Suite | Command (repo root) | Needs | Covers |
 |---|---|---|---|
 | PHP checks (358, plus 259 calendar and 65 reminder unit checks) | `bash tests/php/run.sh` | PHP, Python, curl, Git Bash | All four endpoints under `php -S`, Firestore pointed at a closed port, mail to a local SMTP sink |
 | CSP hashes | `Set-Location tests; npm run test:csp; Set-Location ..` | Node | The sha256 hash list in each page's CSP `<meta>` matches its inline `<script>` blocks |
 | Firestore rules (61) | `Set-Location tests; npm run test:rules; Set-Location ..` | Node, Firebase CLI, a JDK | Every rule in `firestore.rules` under the emulator, a pass and a fail case each, plus empty-string and wrong-type optional fields |
-| Pages (353) | `Set-Location tests; npm run test:pages; Set-Location ..` | Node | `index.html` and `admin.html` in jsdom, demo mode, no network; a `todo` test would mark a known bug not yet fixed (none left since phase 10) |
+| Pages (360) | `Set-Location tests; npm run test:pages; Set-Location ..` | Node | `index.html` and `admin.html` in jsdom, demo mode, no network; a `todo` test would mark a known bug not yet fixed (none left since phase 10) |
 | Tools (9 setup, 4 mutation runner) | `Set-Location tests; npm run test:setup; Set-Location ..` | Node, Windows PowerShell, Git Bash | `tools/setup.ps1` on scratch theme folders with a fake `firebase.cmd` (skipped off Windows); `tests/mutate.mjs` restores files and kills the whole check tree on a timeout (B22; the SIGTERM case is skipped on Windows) |
 
 Page function coverage: `npm run coverage:pages` in `tests` (lists functions no test reaches).
@@ -213,9 +213,9 @@ exists), `bookings` and `testimonials` collections, `admins/{uid}` allow-list.
 | `tests/rules.test.js` | 15-58 | Emulator setup, `anon`/`user`/`admin` contexts, fixtures |
 | | 60-304 | 58 tests grouped by collection (admins, config, private, testimonials, bookings, catch-all); optional fields as empty strings and wrong types 183; remaining access branches 276 |
 | `tests/pages/harness.mjs` | 1-168 | `loadPage(page, {now, config, storage, seed, beforeApp, fetch})` 47 in jsdom, fixed clock, CDN scripts stubbed; `fill` 142, `toastText` 151, `submit` 153, `click` 157, `demoData` 165; `GM_ROOT` (30) points it at another copy of the product |
-| `tests/pages/*.test.mjs` | | `smoke`, `index-calendar` (a1, a2, a5), `index-forms` (a3, a4, a6, g6), `admin-config` (b1-b7), `admin-bookings` (c2, c5, c8, g3, B18 retry), `admin-calendar` (c3, c4, c6, c7, c9), `admin-content`, `admin-export` (B16 CSV), `index-privacy` (B17 footer link and `theme-template/privacy.html`), `demo-core` (f1, f4, `site-core.js`), `csp-tool` (`tools/csp-hashes.mjs` on scratch copies). |
+| `tests/pages/*.test.mjs` | | `smoke`, `index-calendar` (a1, a2, a5), `index-forms` (a3, a4, a6, g6), `admin-config` (b1-b7), `admin-bookings` (c2, c5, c8, g3, B18 retry), `admin-calendar` (c3, c4, c6, c7, c9), `admin-content`, `admin-export` (B16 CSV), `index-privacy` (B17 footer link and `theme-template/privacy.html`), `a11y` (B24: WCAG 2.2 AA colour pairs per preset, 24 px targets, login autocomplete, `accessibilityUrl` and `theme-template/accessibility.html`), `demo-core` (f1, f4, `site-core.js`), `csp-tool` (`tools/csp-hashes.mjs` on scratch copies). |
 | `tests/pages/coverage.mjs` | 1-84 | V8 function coverage of the page scripts, inline blocks included |
-| `tests/mutate.mjs` | 1-151 | Mutation runner for `tests/mutations.json` (202 entries, `{file, find, replace, run, why}`); `cleanup()` restores the in-place file, removes `gm-mut-` copies and kills running checks on exit, SIGINT/TERM/HUP/BREAK and uncaught errors; `killTree()` (taskkill `/T`, or the process group) on a timeout; `MUT_ROOT` for its own tests (B22) |
+| `tests/mutate.mjs` | 1-151 | Mutation runner for `tests/mutations.json` (206 entries, `{file, find, replace, run, why}`); `cleanup()` restores the in-place file, removes `gm-mut-` copies and kills running checks on exit, SIGINT/TERM/HUP/BREAK and uncaught errors; `killTree()` (taskkill `/T`, or the process group) on a timeout; `MUT_ROOT` for its own tests (B22) |
 | `tests/package.json` | 1-21 | `test:rules`, `test:csp`, `test:pages`, `coverage:pages`, `test:mutations`; dev dependencies only |
 | `tools/csp-hashes.mjs` | 1-77 | Rewrites or checks the CSP hash lists (line endings normalised); `processPage()` 37 exits 1 naming the page when the `<meta>`, its `script-src 'self'` list or the inline scripts cannot be found, or an inline `<script>` has attributes; `--root` 58 points it at a copy |
 | `tools/preview.ps1` | 1-66 | Local preview builder and server |
@@ -225,6 +225,7 @@ exists), `bookings` and `testimonials` collections, `admins/{uid}` allow-list.
 | `tests/tools/mutate.test.mjs` | | `mutate.mjs` on scratch roots with fake `tests/php/run.sh` checks: survived/killed, a timeout kills a background process bash started, SIGTERM restores (B22) |
 | `tools/deploy.sh` | 1-119 | SFTP upload used by both deploy workflows; env-driven, pinned host key |
 | `.github/workflows/deploy.yml` | 1-33 | Demo deploy on push to `master` |
+| `theme-template/accessibility.html` | 1-62 | Accessibility statement template (B24), same shape as `privacy.html`; README → Accessibility |
 | `theme-template/privacy.html` | 1-89 | Privacy notice template for a theme repo (B17): no scripts, `default-src 'none'` CSP, `[bracketed]` placeholders, README → Privacy |
 | `theme-template/deploy.yml` | 1-49 | Deploy workflow for a theme repo (four `CHANGE` values; the product pin at 35 is still the tag `v1.0.0`, see repo-1 in the findings file) |
 
@@ -292,8 +293,8 @@ The template should feel personal rather than corporate, considered rather than 
 --white:         #FFFFFF (card surfaces on bg)
 --text:          #2D2D2D (body copy)
 --text-light:    #666666 (secondary text, hints, metadata)
---danger:        #e74c3c
---success:       #27ae60
+--danger:        #c0392b
+--success:       #1d7a45
 --line:          color-mix(in srgb, var(--primary) 10%, var(--bg)) (hairline borders, dividers)
 --line-strong:   color-mix(in srgb, var(--primary) 18%, var(--bg)) (admin: stronger borders)
 --on-dark:       color-mix(in srgb, var(--white) 88%, transparent) (public: text on dark sections)

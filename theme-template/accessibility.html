@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- No scripts and nothing fetched from anywhere else: this page sets nothing in the visitor's browser. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<title>Accessibility statement</title>
+<!--
+  Accessibility statement template for a GroveMinder site (B24).
+
+  1. Copy this file into the theme repo next to site-config.js.
+  2. Replace every highlighted [bracketed] part, and delete the paragraphs that do not
+     apply (each one says when it applies). Read it through as a visitor would.
+  3. List it in THEME_FILES in the theme's deploy workflow ("accessibility.html") and set
+     accessibilityUrl: "accessibility.html" in site-config.js, so the footer links to it.
+
+  README -> Accessibility says what the product itself was checked against. Check your
+  own changes (colours in site-config.js, photos, wording) before you publish it.
+-->
+<style>
+    body { margin: 0; background: #F5EFE3; color: #2D2D2D; font: 1rem/1.7 Lato, "Segoe UI", system-ui, sans-serif; }
+    main { max-width: 44rem; margin: 0 auto; padding: 3rem 1.5rem 4rem; }
+    h1, h2 { font-family: "Playfair Display", Georgia, serif; color: #2D4A2B; line-height: 1.25; }
+    h1 { font-size: 2rem; margin: 0 0 0.25rem; }
+    h2 { font-size: 1.25rem; margin: 2.25rem 0 0.5rem; }
+    .updated { color: #666666; font-size: 0.9rem; margin: 0 0 2rem; }
+    a { color: #2D4A2B; }
+    mark { background: #F3DDB8; padding: 0 0.15em; }
+    ul { padding-left: 1.25rem; }
+    li { margin: 0.3rem 0; }
+    .back { margin-top: 3rem; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Accessibility statement</h1>
+<p class="updated">Last updated <mark>[date]</mark></p>
+
+<p>I want everyone to be able to use this site to check my availability, book, ask a question or leave a review, whatever device or assistive technology they use.</p>
+
+<h2>How the site measures up</h2>
+<p>The site aims to meet the Web Content Accessibility Guidelines (WCAG) 2.2 at level AA. In particular:</p>
+<ul>
+    <li>Text and controls keep a contrast of at least 4.5:1 (3:1 for large text and for the parts of a control), in every colour theme the site offers.</li>
+    <li>Everything works with a keyboard alone, including the availability calendar, the forms and the star rating, and the focus is always visible.</li>
+    <li>Buttons, links and calendar days are at least 24 by 24 pixels, or spaced so that they are as easy to hit.</li>
+    <li>Form fields have labels, and a form that cannot be sent says what to fix next to the field.</li>
+    <li>Moving decoration stops when your device asks for reduced motion.</li>
+</ul>
+<!-- Keep the next paragraph only if you changed colours, added photos or text, or know of a problem. -->
+<p><strong>Known limits:</strong> <mark>[for example: some photos have no description yet; I am adding them by (date)]</mark>.</p>
+
+<h2>If something does not work for you</h2>
+<p>Please tell me: write to <mark>[email address]</mark><!-- Keep the next part only if you take calls. --> or call <mark>[phone number]</mark><!-- end -->. Say which page and what happened, and I will reply <mark>[within two working days]</mark>. If you cannot use the booking form, I will take your booking by email or phone instead.</p>
+<!-- Keep the next paragraph only if a regulator covers you, for example under the European Accessibility Act. -->
+<p>If you are not happy with my answer, you can contact <mark>[the body that enforces accessibility where you are]</mark>.</p>
+
+<h2>How this was checked</h2>
+<p>The GroveMinder template this site is built on was checked against WCAG 2.2 AA in December 2026, by measuring the colour contrast of every theme and the size of every control. <mark>[I last checked this site myself on (date), by (how, e.g. using it with the keyboard and a screen reader)]</mark>.</p>
+
+<p class="back"><a href="./">Back to the site</a></p>
+</main>
+</body>
+</html>

@@ -1419,5 +1419,26 @@
   "replace": "return d.toISOString().slice(0, 10);",
   "run": "pages/demo-core.test.mjs",
   "why": "B23: demo seed dates in UTC shift a day in the evening"
+ },
+ {
+  "file": "site-core.js",
+  "find": "accentLight:  \"#E6BA7C\",",
+  "replace": "accentLight:  \"#E0B070\",",
+  "run": "pages/a11y.test.mjs",
+  "why": "B24: Grove accent-light back below 4.5:1 on the testimonial cards"
+ },
+ {
+  "file": "index.html",
+  "find": ".hero-title span { color: var(--accent-light); }",
+  "replace": ".hero-title span { color: var(--accent); }",
+  "run": "pages/a11y.test.mjs",
+  "why": "B24: hero name in accent fails 3:1 toward the light end in three presets"
+ },
+ {
+  "file": "admin.html",
+  "find": "name=\"username\" required placeholder=\"your@email.com\" autocomplete=\"username\"",
+  "replace": "required placeholder=\"your@email.com\" autocomplete=\"email\"",
+  "run": "pages/a11y.test.mjs",
+  "why": "B24: login identifier a password manager may not pair with the password (3.3.8)"
  }
 ]
