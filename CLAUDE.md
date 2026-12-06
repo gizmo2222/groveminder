@@ -36,14 +36,14 @@ Preview a theme repo laid over the product, or this folder's own `site-config.js
 
 PHP is never run in the preview, so emails and calendar sync do not work there.
 
-### Tests (all pass on `master` after the backlog B13c merge, 2026-12-04)
+### Tests (all pass on `master` after the backlog B23 merge, 2026-12-06)
 
 | Suite | Command (repo root) | Needs | Covers |
 |---|---|---|---|
-| PHP checks (292, plus 223 unit checks) | `bash tests/php/run.sh` | PHP, Python, curl, Git Bash | All four endpoints under `php -S`, Firestore pointed at a closed port, mail to a local SMTP sink |
+| PHP checks (358, plus 259 calendar and 65 reminder unit checks) | `bash tests/php/run.sh` | PHP, Python, curl, Git Bash | All four endpoints under `php -S`, Firestore pointed at a closed port, mail to a local SMTP sink |
 | CSP hashes | `Set-Location tests; npm run test:csp; Set-Location ..` | Node | The sha256 hash list in each page's CSP `<meta>` matches its inline `<script>` blocks |
 | Firestore rules (61) | `Set-Location tests; npm run test:rules; Set-Location ..` | Node, Firebase CLI, a JDK | Every rule in `firestore.rules` under the emulator, a pass and a fail case each, plus empty-string and wrong-type optional fields |
-| Pages (333) | `Set-Location tests; npm run test:pages; Set-Location ..` | Node | `index.html` and `admin.html` in jsdom, demo mode, no network; a `todo` test would mark a known bug not yet fixed (none left since phase 10) |
+| Pages (353) | `Set-Location tests; npm run test:pages; Set-Location ..` | Node | `index.html` and `admin.html` in jsdom, demo mode, no network; a `todo` test would mark a known bug not yet fixed (none left since phase 10) |
 | Tools (9 setup, 4 mutation runner) | `Set-Location tests; npm run test:setup; Set-Location ..` | Node, Windows PowerShell, Git Bash | `tools/setup.ps1` on scratch theme folders with a fake `firebase.cmd` (skipped off Windows); `tests/mutate.mjs` restores files and kills the whole check tree on a timeout (B22; the SIGTERM case is skipped on Windows) |
 
 Page function coverage: `npm run coverage:pages` in `tests` (lists functions no test reaches).
@@ -95,7 +95,7 @@ symbols: `applyStructuredData()` (index.html, B7), `requestReview()` (admin.html
 | | 83-112 | `SITE_COLORS` 83, document title, generated favicon (canvas, `navEmoji` on `--primary`) |
 | | 113-147 | `startAppCheck()`: optional Firebase App Check with reCAPTCHA v3; resolves either way |
 | | 148-162 | `COPY_DEFAULTS` 148 and `siteCopy(key)` 163: default UI wording, overridable from `SITE_CONFIG.copy` (`privacyLink` 160, B17) |
-| `demo-firebase.js` | 1-263 | Offline Firebase stand-in, active only when `SITE_CONFIG.demo`. `localStorage` store (`load`/`save` 19-26, `newId` 26), `seed()` 29, `resetDemo()` 75, fake Firestore (`docSnap` 83, `querySnap` 87, `resolve` 94, `docRef` 100, `query` 123), `db`/`auth` objects 144-169, `fetch` override that answers the PHP endpoints 172-203 (`cron_status` 181 answers a run an hour ago, B14c), demo bar CSS 205, `note()` 221, `addBanner()` 237 (sets `--gm-bar-h`) |
+| `demo-firebase.js` | 1-265 | Offline Firebase stand-in, active only when `SITE_CONFIG.demo`. `localStorage` store (`load`/`save` 19-26, `newId` 26), `seed()` 29 (local `day(n)` dates, B23), `resetDemo()` 77, fake Firestore (`docSnap` 85, `querySnap` 89, `resolve` 96, `docRef` 102, `query` 125), `db`/`auth` objects 146-176, `fetch` override that answers the PHP endpoints 177-205 (`cron_status` 183 answers a run an hour ago, B14c), demo bar CSS 207, `note()` 223, `addBanner()` 239 (sets `--gm-bar-h`) |
 | `email-templates.json` | 1-12 | Default subject/body for the eleven mail types (`booking_visitor`, `booking_admin`, `booking_confirmed`, `booking_declined`, `reference_visitor`, `question_*`, `rates_*`, `review_request`, `booking_reminder` (B14b)); `{placeholders}` filled by `mailer.php` |
 
 ### Public site: `index.html` (1631 lines)

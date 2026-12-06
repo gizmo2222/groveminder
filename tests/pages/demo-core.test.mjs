@@ -37,6 +37,16 @@ test('seeded available dates are relative to today (day +2 first, +30 last)', as
     page.close();
 });
 
+test('B23: seeded dates are local dates, also late in the evening when UTC is already tomorrow', async () => {
+    // 20:30 in Chicago on Mar 15 is 01:30 UTC on Mar 16
+    const page = await loadPage('index.html', { now: '2026-03-15T20:30:00' });
+    const d = demoData(page, 'config').settings.availableDates;
+    assert.equal(d[0], '2026-03-17');
+    assert.equal(d[16], '2026-04-14');
+    assert.equal(demoData(page, 'bookings').b1.date, '2026-03-17');
+    page.close();
+});
+
 test('seed keeps only public rates in services and puts every rate in private/rates', async () => {
     const page = await loadPage('index.html', { now: NOW });
     const services = demoData(page, 'config').settings.services;

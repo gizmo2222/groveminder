@@ -27,10 +27,12 @@
 
     // Sample content, relative to today so the calendar is never stale
     function seed() {
+        // Local calendar date as YYYY-MM-DD, like the pages' localIso() (toISOString is UTC)
         const day = n => {
             const d = new Date();
             d.setDate(d.getDate() + n);
-            return d.toISOString().slice(0, 10);
+            const p = v => String(v).padStart(2, '0');
+            return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
         };
         const now = Date.now();
         const available = [2, 3, 5, 8, 9, 10, 12, 15, 16, 17, 19, 22, 23, 24, 26, 29, 30].map(day);

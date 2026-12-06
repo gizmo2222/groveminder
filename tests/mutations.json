@@ -1412,5 +1412,12 @@
   "replace": "$cur = ''; }",
   "run": "php",
   "why": "B21: a continuation line without its leading space"
+ },
+ {
+  "file": "demo-firebase.js",
+  "find": "return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;",
+  "replace": "return d.toISOString().slice(0, 10);",
+  "run": "pages/demo-core.test.mjs",
+  "why": "B23: demo seed dates in UTC shift a day in the evening"
  }
 ]
