@@ -712,7 +712,7 @@ sed -i 's#siteUrl: "[^"]*"#siteUrl: ""#' "$WORK/admin/site-config.js"
 fresh
 curl -s -X POST -H 'Content-Type: application/json' -H 'Host: evil.example' -d "{\"form\":\"booking\",\"website\":\"\",\"elapsed\":5000,\"id\":\"$GOODID\",\"vars\":{\"name\":\"Ada\",\"email\":\"bl@example.test\"}}" $A/mailer.php >/dev/null; sleep 1
 refute 'B13c: no siteUrl gives no link (the Host header is never used)' 'admin.html' "$(cat "$MAIL")"
-check 'B13c: index.html sends the new booking id to the mailer' "notify('booking', { name, email, phone, service, date, time, notes, ...(list.length ? { answers: list } : {}) }, bookingId)" "$(cat "$ROOT/index.html")"
+check 'B13c: index.html sends the new booking id to the mailer' "notify('booking', { name, email, phone, service, date, time, notes, ...(list.length ? { answers: list } : {}), ...(repeat ? { repeat } : {}) }, bookingId)" "$(cat "$ROOT/index.html")"
 
 # ── B29: intake answers in the operator's booking mail only ───────────────────
 cp "$WORK/admin/settings.json" "$WORK/admin/settings.b29"
@@ -746,6 +746,32 @@ fresh
 curl -s -X POST -H 'Content-Type: application/json' -d '{"form":"question","website":"","elapsed":5000,"vars":{"name":"Ada","email":"in@example.test","question":"hi","answers":[{"q":"Garden size?","a":"big"}]}}' $A/mailer.php >/dev/null; sleep 1
 refute 'B29: answers mean nothing for other forms' 'Garden size?' "$(cat "$MAIL")"
 mv "$WORK/admin/settings.b29" "$WORK/admin/settings.json"
+
+# ── B31: {repeat} from three values only, in the operator's and the visitor's copies ──
+cp "$WORK/admin/settings.json" "$WORK/admin/settings.b31"
+echo '{"email":"admin@example.test"}' > "$WORK/admin/settings.json"
+rp() { fresh; curl -s -X POST -H 'Content-Type: application/json' -d "{\"form\":\"booking\",\"website\":\"\",\"elapsed\":5000,\"vars\":{\"name\":\"Ada\",\"email\":\"$1\",\"date\":\"2026-12-20\",\"repeat\":$2}}" $A/mailer.php >/dev/null; sleep 1; }
+rp rw@example.test '"weekly"'
+adm=$(mail_to admin@example.test); vis=$(mail_to rw@example.test)
+check 'B31: a weekly booking names the repeat in the admin mail, after the date line' $'Date:    2026-12-20\nRepeats: every week\n' "$adm"
+check '  …and in the visitor copy (fixed wording)' 'Repeats: every week' "$vis"
+rp rf@example.test '"fortnightly"'
+check 'B31: fortnightly reads "every two weeks"' 'Repeats: every two weeks' "$(mail_to admin@example.test)"
+check '  …in the visitor copy too' 'Repeats: every two weeks' "$(mail_to rf@example.test)"
+rp rm@example.test '"monthly"'
+check 'B31: monthly reads "every month"' 'Repeats: every month' "$(mail_to admin@example.test)"
+for bad in '"daily"' '"WEEKLY"' '"weekly\nBcc: x@evil.test"' '["weekly"]' '7' '""'; do
+  rp rx@example.test "$bad"
+  check "B31: a crafted repeat $bad still sends the admin mail" 'New booking request' "$(mail_to admin@example.test)"
+  refute "  …with no Repeats line in any copy" 'Repeats' "$(cat "$MAIL")"
+done
+fresh
+curl -s -X POST -H 'Content-Type: application/json' -d '{"form":"booking","website":"","elapsed":5000,"vars":{"name":"Ada","email":"ro@example.test","date":"2026-12-20"}}' $A/mailer.php >/dev/null; sleep 1
+refute 'B31: a one-off (no repeat) has no Repeats line' 'Repeats' "$(cat "$MAIL")"
+fresh
+post -d '{"form":"booking_confirmed","vars":{"name":"Fay","email":"rc@example.test","service":"S","date":"2026-12-24","repeat":"monthly"}}' $A/mailer.php >/dev/null; sleep 1
+check 'B31: the confirmation names the repeat' $'Date:    2026-12-24\nRepeats: every month\n' "$(mail_to rc@example.test)"
+mv "$WORK/admin/settings.b31" "$WORK/admin/settings.json"
 
 # ── B14b: day-before reminders ────────────────────────────────────────────────
 # Confirm on $A (settings.json stands in for config/settings) queues the reminder; the

@@ -288,6 +288,19 @@ test('bookings: answers must be a map', async () => {
   await assertFails(addBooking(booking({ answers: [ans('A', 'b')] })));
   await assertFails(addBooking(booking({ answers: null })));
 });
+// B31: repeat visits, one of three values
+test('bookings: each repeat value is accepted', async () => {
+  for (const repeat of ['weekly', 'fortnightly', 'monthly']) {
+    await assertSucceeds(addBooking(booking({ repeat })));
+  }
+});
+test('bookings: another repeat value, a number or an empty string is rejected', async () => {
+  await assertFails(addBooking(booking({ repeat: 'daily' })));
+  await assertFails(addBooking(booking({ repeat: 'WEEKLY' })));
+  await assertFails(addBooking(booking({ repeat: 7 })));
+  await assertFails(addBooking(booking({ repeat: '' })));
+  await assertFails(addBooking(booking({ repeat: null })));
+});
 test('testimonials: required fields wrong type or empty', async () => {
   await assertFails(addTestimonial(testimonial({ name: 7 })));
   await assertFails(addTestimonial(testimonial({ name: null })));

@@ -181,7 +181,7 @@ test('B11: Job done posts review_request, records reviewRequestedAt and shows th
     await page.settle(20);
     assert.equal(mail(state).length, 1);
     assert.equal(mail(state)[0].body.form, 'review_request');
-    assert.deepEqual(mail(state)[0].body.vars, { name: 'Ann', email: 'ann@example.com', phone: '555', service: 'Pruning', date: '2026-04-02', time: '9:00', notes: 'gate code' });
+    assert.deepEqual(mail(state)[0].body.vars, { name: 'Ann', email: 'ann@example.com', phone: '555', service: 'Pruning', date: '2026-04-02', time: '9:00', notes: 'gate code', repeat: '' });
     assert.ok(!('reviewUrl' in mail(state)[0].body.vars), 'the server adds the link');
     assert.equal(mail(state)[0].headers['X-Firebase-Token'], 'demo');
     assert.equal(typeof col(page, 'c1').reviewRequestedAt, 'number', 'server timestamp written');
@@ -239,7 +239,7 @@ test('confirm with no calendar method: status saved, mail sent, nothing pushed',
     assert.equal(cal(state).length, 0);
     assert.equal(mail(state).length, 1);
     assert.equal(mail(state)[0].body.form, 'booking_confirmed');
-    assert.deepEqual(mail(state)[0].body.vars, { name: 'Ann', email: 'ann@example.com', phone: '555', service: 'Pruning', date: '2026-04-02', time: '9:00', notes: 'gate code' });
+    assert.deepEqual(mail(state)[0].body.vars, { name: 'Ann', email: 'ann@example.com', phone: '555', service: 'Pruning', date: '2026-04-02', time: '9:00', notes: 'gate code', repeat: '' });
     assert.equal(mail(state)[0].headers['X-Firebase-Token'], 'demo');
     assert.equal(page.$$('#bookings-confirmed .booking-card').length, 1, 'list reloaded');
     page.close();
@@ -387,7 +387,7 @@ test('declining a booking without an email sends no mail', async () => {
 
 test('buildVars fills blanks for missing fields', async () => {
     const { page } = await open();
-    assert.deepEqual(JSON.parse(JSON.stringify(page.window.buildVars({}))), { name: '', email: '', phone: '', service: '', date: '', time: '', notes: '' });
+    assert.deepEqual(JSON.parse(JSON.stringify(page.window.buildVars({}))), { name: '', email: '', phone: '', service: '', date: '', time: '', notes: '', repeat: '' });
     assert.equal(page.window.buildVars({ name: 'Z', extra: 1 }).name, 'Z');
     assert.ok(!('extra' in page.window.buildVars({ extra: 1 })));
     page.close();

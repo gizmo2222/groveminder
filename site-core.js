@@ -175,6 +175,12 @@ const COPY_DEFAULTS = {
     rateMinHours:           "hr min",
     zelleCopied:            "✓ Copied!",
     zelleShow:              "Zelle: {handle}",
+    // Repeat visits on the booking form (B31)
+    repeatLabel:            "How often?",
+    repeatOnce:             "Just once",
+    repeatWeekly:           "Every week",
+    repeatFortnightly:      "Every two weeks",
+    repeatMonthly:          "Every month",
 };
 
 function siteCopy(key) {

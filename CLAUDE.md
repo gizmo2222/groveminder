@@ -36,14 +36,14 @@ Preview a theme repo laid over the product, or this folder's own `site-config.js
 
 PHP is never run in the preview, so emails and calendar sync do not work there.
 
-### Tests (all pass on `master` after the backlog B30 merge, 2026-12-06)
+### Tests (all pass on branch `backlog/B31` after the B31 build, 2026-12-06)
 
 | Suite | Command (repo root) | Needs | Covers |
 |---|---|---|---|
-| PHP checks (408, plus 259 calendar, 65 reminder and 58 busy unit checks) | `bash tests/php/run.sh` | PHP, Python, curl, Git Bash | All four endpoints under `php -S`, Firestore pointed at a closed port, mail to a local SMTP sink |
+| PHP checks (427, plus 280 calendar, 65 reminder and 58 busy unit checks) | `bash tests/php/run.sh` | PHP, Python, curl, Git Bash | All four endpoints under `php -S`, Firestore pointed at a closed port, mail to a local SMTP sink |
 | CSP hashes | `Set-Location tests; npm run test:csp; Set-Location ..` | Node | The sha256 hash list in each page's CSP `<meta>` matches its inline `<script>` blocks |
-| Firestore rules (66) | `Set-Location tests; npm run test:rules; Set-Location ..` | Node, Firebase CLI, a JDK | Every rule in `firestore.rules` under the emulator, a pass and a fail case each, plus empty-string and wrong-type optional fields |
-| Pages (411) | `Set-Location tests; npm run test:pages; Set-Location ..` | Node | `index.html` and `admin.html` in jsdom, demo mode, no network; a `todo` test would mark a known bug not yet fixed (none left since phase 10) |
+| Firestore rules (68) | `Set-Location tests; npm run test:rules; Set-Location ..` | Node, Firebase CLI, a JDK | Every rule in `firestore.rules` under the emulator, a pass and a fail case each, plus empty-string and wrong-type optional fields |
+| Pages (422) | `Set-Location tests; npm run test:pages; Set-Location ..` | Node | `index.html` and `admin.html` in jsdom, demo mode, no network; a `todo` test would mark a known bug not yet fixed (none left since phase 10) |
 | Tools (9 setup, 4 mutation runner) | `Set-Location tests; npm run test:setup; Set-Location ..` | Node, Windows PowerShell, Git Bash | `tools/setup.ps1` on scratch theme folders with a fake `firebase.cmd` (skipped off Windows); `tests/mutate.mjs` restores files and kills the whole check tree on a timeout (B22; the SIGTERM case is skipped on Windows) |
 
 Page function coverage: `npm run coverage:pages` in `tests` (lists functions no test reaches).
@@ -89,15 +89,15 @@ symbols: `applyStructuredData()` (index.html, B7), `requestReview()` (admin.html
 | File | Lines | What is there |
 |---|---|---|
 | `site-config.js` | 1-96 | `SITE_CONFIG`: the one data file a site edits. `firebase` 11-18, `appCheckSiteKey` 23, identity (`siteName`, `navEmoji`, `tagline`, `heroDesc`) 26-29, `mailDomain` 35, `heroImage` 39, `theme` 45, `colors` overrides 49, `themePicker` 60, `copy` overrides 65, `privacyUrl` 66 (B17, footer link to the privacy notice; key positions since then: search), `defaultServices` 81, `defaultTestimonials` 89, `defaultFaq` 91 |
-| `site-config.demo.js` | 1-83 | The demo's `SITE_CONFIG` with `demo: true` (27); deployed as `site-config.js` by this repo; "Garden Tidy-Up" has one intake question (B29) |
+| `site-config.demo.js` | 1-83 | The demo's `SITE_CONFIG` with `demo: true` (27); deployed as `site-config.js` by this repo; "Garden Tidy-Up" has one intake question (B29); "Lawn Care" is `repeatable` (B31) |
 | `site-core.js` | 11-60 | `THEMES`: the five presets (grove, coastal, lavender, slate, terracotta), six colours each |
 | | 62-82 | `THEME_VARS` 62 (theme key to CSS variable name), `applyTheme(themeKey, overrides)` 66 sets the CSS variables, `siteTheme(savedKey)` 76 picks preset vs. saved |
 | | 83-112 | `SITE_COLORS` 83, document title, generated favicon (canvas, `navEmoji` on `--primary`) |
 | | 113-147 | `startAppCheck()`: optional Firebase App Check with reCAPTCHA v3; resolves either way |
-| | 148-162 | `COPY_DEFAULTS` 148 and `siteCopy(key)` 163: default UI wording, overridable from `SITE_CONFIG.copy` (`privacyLink` 160, B17; `accessibilityLink` B24; 15 keys for the wording `index.html`'s scripts write, B25) |
+| | 148-162 | `COPY_DEFAULTS` 148 and `siteCopy(key)` 163: default UI wording, overridable from `SITE_CONFIG.copy` (`privacyLink` 160, B17; `accessibilityLink` B24; 5 `repeat*` keys for the B31 "How often?" select; 15 keys for the wording `index.html`'s scripts write, B25) |
 | | 186-216 | Locale (B25): `siteLocale()` (`SITE_CONFIG.locale` if Intl knows it, else `en-US`), `monthLabel()`, `weekdayLabels()` (two letters, Sunday first), `shortDate()`; used by both calendars and admin `fmtDate()` |
 | `demo-firebase.js` | 1-265 | Offline Firebase stand-in, active only when `SITE_CONFIG.demo`. `localStorage` store (`load`/`save` 19-26, `newId` 26), `seed()` 29 (local `day(n)` dates, B23), `resetDemo()` 77, fake Firestore (`docSnap` 85, `querySnap` 89, `resolve` 96, `docRef` 102, `query` 125), `db`/`auth` objects 146-176, `fetch` override that answers the PHP endpoints 177-205 (`cron_status` 183 answers a run an hour ago, B14c), demo bar CSS 207, `note()` 223, `addBanner()` 239 (sets `--gm-bar-h`); B30: seeded `busy` feed 69, `busy_feed`/`busy_dates`/`cron_status.busy` answered from it (`busyUpcoming` 182, `busySummary` 187) |
-| `email-templates.json` | 1-12 | Default subject/body for the eleven mail types (`booking_visitor`, `booking_admin`, `booking_confirmed`, `booking_declined`, `reference_visitor`, `question_*`, `rates_*`, `review_request`, `booking_reminder` (B14b)); `{placeholders}` filled by `mailer.php`; `booking_admin` has `{answers}` after `{notes}` (B29) |
+| `email-templates.json` | 1-12 | Default subject/body for the eleven mail types (`booking_visitor`, `booking_admin`, `booking_confirmed`, `booking_declined`, `reference_visitor`, `question_*`, `rates_*`, `review_request`, `booking_reminder` (B14b)); `{placeholders}` filled by `mailer.php`; `booking_admin` has `{answers}` after `{notes}` (B29); `booking_admin`, `booking_visitor` and `booking_confirmed` have `{repeat}` (B31) |
 
 ### Public site: `index.html` (1631 lines)
 
@@ -108,7 +108,7 @@ symbols: `applyStructuredData()` (index.html, B7), `requestReview()` (admin.html
 | 879-894 | `<nav>` with `#navLinks`, `#navBook`, `#navAsk` |
 | 897-908 | `#hero` (`#heroTitle`, tagline, floating emoji or hero image) |
 | 911-917 | `#services` cards |
-| 920-993 | `#book`: availability calendar and `#bookingForm` 957; `#b-questions` 982 (B29, under the service row) |
+| 920-993 | `#book`: availability calendar and `#bookingForm` 957; `#b-questions` 982 (B29, under the service row), then `#b-repeat-wrap` 983 with the `#b-repeat` select (B31, hidden unless the service is repeatable) |
 | 996-1044 | `#testimonials` and `#refForm` 1009 (reference submission, keyboard star picker) |
 | 1047-1080 | `#qa`: FAQ accordion and `#qaForm` 1059 |
 | 1083-1125 | `#rates` and `#ratesForm` 1095 |
@@ -116,7 +116,7 @@ symbols: `applyStructuredData()` (index.html, B7), `requestReview()` (admin.html
 | 1150-1153 | Footer; `#footerPrivacyWrap` / `#footerPrivacy` 1152 (B17, hidden unless `privacyUrl` is set) |
 | 1153-1189 | Inline script 1, `applyMeta()`: brand, hero and labels from `SITE_CONFIG` before Firebase loads; privacy link 1195-1201 (B17: an https address or a bare page name only) |
 | 1192-1197 | Firebase compat scripts (app, firestore) with SRI, then `demo-firebase.js` |
-| 1198-1629 | Inline script 2: `appCheckReady` 1201, `db` 1202, `DEFAULTS` 1205, `localIso()` 1220; `loadConfig()` 1224 reads `config/settings`; `applyConfig(cfg)` 1233 renders services, rates, testimonials, FAQ, pay; `notify(form, vars)` 1314 posts to `mailer.php`, `showSendError()` 1330, `clearSendError()` 1342; `esc()` 1346; `looksLikeBot()` 1353 and `validateForm()` 1358; `renderCalendar()` 1398 (month grid; prev/next 1446); mobile nav 1454; booking, Q&A and rates submits 1462, 1492, 1512; Zelle copy button 1533; `highlightStars()` 1554; reference form submit 1568; `initFaqAccordion()` 1603. B29 intake questions: `SERVICE_QUESTIONS` 1247 (filled in `applyConfig()` 1316, keyed by service name), `renderQuestions()` 1539 (on `#b-service` change, one `.form-group` per question, slots `b-q1`..`b-q5`), `readAnswers()` 1565; the booking submit saves `answers` only when non-empty and sends them to `mailer.php` as a list. B30: `BUSY_DATES` 1246, `loadBusyDates()` 1266 (posts `busy_dates`, drops those days from `AVAILABLE_DATES`, ignores any failure) |
+| 1198-1629 | Inline script 2: `appCheckReady` 1201, `db` 1202, `DEFAULTS` 1205, `localIso()` 1220; `loadConfig()` 1224 reads `config/settings`; `applyConfig(cfg)` 1233 renders services, rates, testimonials, FAQ, pay; `notify(form, vars)` 1314 posts to `mailer.php`, `showSendError()` 1330, `clearSendError()` 1342; `esc()` 1346; `looksLikeBot()` 1353 and `validateForm()` 1358; `renderCalendar()` 1398 (month grid; prev/next 1446); mobile nav 1454; booking, Q&A and rates submits 1462, 1492, 1512; Zelle copy button 1533; `highlightStars()` 1554; reference form submit 1568; `initFaqAccordion()` 1603. B29 intake questions: `SERVICE_QUESTIONS` 1247 (filled in `applyConfig()` 1316, keyed by service name), `renderQuestions()` 1539 (on `#b-service` change, one `.form-group` per question, slots `b-q1`..`b-q5`), `readAnswers()` 1565; the booking submit saves `answers` only when non-empty and sends them to `mailer.php` as a list. B31 repeat visits: `SERVICE_REPEAT` 1263 (services with `repeatable: true`), `renderRepeat()` 1599 (called from `renderQuestions()`), `readRepeat()` 1604; `repeat` saved and sent only when chosen; copy keys set in `applyMeta()`. B30: `BUSY_DATES` 1246, `loadBusyDates()` 1266 (posts `busy_dates`, drops those days from `AVAILABLE_DATES`, ignores any failure) |
 
 ### Admin panel: `admin.html` (2351 lines, ranges refreshed after backlog B14c, 2026-12-04; B27 added about 40 lines after line 1105 and 2036, so later ranges drift by up to 40: `ADMIN_PAGE`, `bookingPages`, `testimonialPages`, `setMoreButton()` before `loadPendingSubmissions()`, "Show older bookings" and "Show more submissions" handlers before `renderBookingList()`; B28 added about 150 lines in the iCal sync block, so rows after it drift by up to 190 more: search the symbol)
 
@@ -137,17 +137,17 @@ symbols: `applyStructuredData()` (index.html, B7), `requestReview()` (admin.html
 | 1225-1361 | Config: `loadConfig()` 1225 (merges `config/settings` with `private/rates`), `publicService()` 1256, `saveConfig()` 1262 (splits hidden rates into `private/rates`), `populateUI()` 1296; setup card (B12): `setupHidden()` 1316 (localStorage `groveminder-setup-hidden`), `missingSetup()` 1320, `renderSetupCard()` 1333; `harvestUI()` 1348 |
 | 1362-1390 | Appearance: `renderThemePicker()` 1362, `selectTheme()` 1383 |
 | 1391-1487 | Availability calendar: `renderAdminCalendar()` 1407, `toggleDate()` 1446, `updateCalCount()` 1459, `clearMonth()` 1465, `addWeekdays()` 1472 |
-| 1517-1640 | Services and rates: `renderServicesList()` 1517, intake questions (B29) `MAX_QUESTIONS` 1584, `addQuestionRow()` 1585, `updateQuestionAdd()` 1602, `readQuestions()` 1605 (trimmed, empty dropped, 100 chars, five), `readServicesFromUI()` 1612, `withQuestions()` 1630 (no key when none); tab switching after |
+| 1517-1640 | Services and rates: `renderServicesList()` 1517, intake questions (B29) `MAX_QUESTIONS` 1584, `addQuestionRow()` 1585, `updateQuestionAdd()` 1602, `readQuestions()` 1605 (trimmed, empty dropped, 100 chars, five), `readServicesFromUI()` 1612, `withQuestions()` 1630 (no key when none); B31 "Offer repeat visits" checkbox `.svc-repeat`, `withRepeat()` 1664 (key only when ticked); tab switching after |
 | 1601-1878 | iCal sync: `syncCalendar()` 1601 (via `ical-proxy.php`; note for recurring events not expanded 1620), `MAX_EVENT_DAYS` 1653 (366-day cap per event and recurrence window), `MAX_RRULE_OCCURRENCES` 1655 (500 per event), `localIso()` 1658, `noonDate()` 1663, `parseIcal()` 1669, `eventDays()` 1705, `addSpan()` 1715, `icalExdates()` 1726; B28 `RRULE` expansion: `parseRrule()` 1740 (DAILY/WEEKLY/MONTHLY/YEARLY, INTERVAL, COUNT, UNTIL, BYDAY, BYMONTHDAY, BYMONTH; anything else null = not expanded), `expandRrule()` 1768 (today to +366 days, COUNT from DTSTART, EXDATE removed), `rrulePeriodsBefore()` 1790, `rrulePeriod()` 1803, `monthDays()` 1832; `icalDT()` 1851, `fmtDate()` 1866, `importDates()` 1870 |
 | 1707-1832 | Testimonials: `loadPendingSubmissions()` 1707, `approvePending()` 1745, `rejectPending()` 1772, `renderApprovedList()` 1788, `readApprovedFromUI()` 1816 |
 | 1833-1868 | FAQ: `renderFaqList()` 1833, `readFaqFromUI()` 1854 |
 | 1869-1975 | Calendar push settings in `private/calendar`: `loadCalConfig()` 1877, `populateCalUI()` 1889, `harvestCalUI()` 1902, `saveCalConfig()` 1914, `updateCalFields()` 1920; CalDAV "Find my calendars" handler 1930 |
 | 1977-2008 | Deep link (B13b): `pendingBookingId` 1977, `readBookingHash()` 1978 (`#booking=<id>`), `openBookingLink()` 1986, `handleBookingLink(rows)` 1989 (highlight, focus Confirm, not-found/decided toasts), `hashchange` listener 2007 |
-| 2009-2175 | Bookings: `loadBookings()` 2009, `renderBookingList()` 2049, `noteHtml()` 2086, `showPendingEmptyIfNone()` 2090, `escHtml()` 2095, `authHeaders()` 2100 (`X-Firebase-Token`), `setBookingStatus()` 2105, `confirmBooking()` 2120 and `declineBooking()` 2132 (both send the booking `id`, B14c), `REMINDER_BADGE` 2140, `remindersQueued` 2141 and `noteReminderQueued()` 2143 (B14c: saves `reminderQueued` on the booking, "Reminder queued" note), `CAL_RETRY_BTN` 2170, `calPushResult` 2171, `calPushFailed()` 2173, `addCalRetry()` 2178 and `retryCalPush()` 2185 (B18: "Retry adding to calendar" on a confirmed card with `calPushed: false`), `requestReview()` (B11); `bookingAnswers()` 2349 and `answersHtml()` 2355 (B29: answers under the notes, `.booking-answers`, escaped) |
+| 2009-2175 | Bookings: `loadBookings()` 2009, `renderBookingList()` 2049, `noteHtml()` 2086, `showPendingEmptyIfNone()` 2090, `escHtml()` 2095, `authHeaders()` 2100 (`X-Firebase-Token`), `setBookingStatus()` 2105, `confirmBooking()` 2120 and `declineBooking()` 2132 (both send the booking `id`, B14c), `REMINDER_BADGE` 2140, `remindersQueued` 2141 and `noteReminderQueued()` 2143 (B14c: saves `reminderQueued` on the booking, "Reminder queued" note), `CAL_RETRY_BTN` 2170, `calPushResult` 2171, `calPushFailed()` 2173, `addCalRetry()` 2178 and `retryCalPush()` 2185 (B18: "Retry adding to calendar" on a confirmed card with `calPushed: false`), `requestReview()` (B11); `bookingAnswers()` 2349 and `answersHtml()` 2355 (B29: answers under the notes, `.booking-answers`, escaped); B31 `REPEAT_COPY` 2403, `bookingRepeat()`, `repeatBadge()` 2407 (`.booking-badge.repeat` after the status badge); `buildVars()` passes `repeat` |
 | 2176-2301 | `calPush(booking)` 2219 posts to `cal-push.php`; `EMAIL_TEMPLATE_TYPES` 2217 (eleven, `booking_reminder` B14c); `sendMail(form, vars, extra)` 2240 posts to `mailer.php` and returns its reply; `fmtAgo()` 2257 and `loadCronStatus()` 2266 (B14c, admin-only `cron_status`, fills `#cron-status`); `buildVars()` 2290 |
 | 2302-2341 | Email templates: `renderTemplateEditor()` 2302, `readTemplatesFromUI()` 2331 |
 | 1030-1036 | Settings → Backup (B16): `#exportBookingsBtn`, `#exportTestimonialsBtn`, `#exportSettingsBtn` |
-| 2351-2424 | CSV backup (B16): `csvCell()` 2354 (quotes, defuses `= + - @` tab CR), `toCsv()` 2363, `downloadCsv()` (BOM, CRLF), `exportCsv()`, `bookingRows()` 2737 (all, not 100; `answers` column after `notes`, B29), `testimonialRows()` 2408, `settingsRows()` 2416 (no `private/calendar`) |
+| 2351-2424 | CSV backup (B16): `csvCell()` 2354 (quotes, defuses `= + - @` tab CR), `toCsv()` 2363, `downloadCsv()` (BOM, CRLF), `exportCsv()`, `bookingRows()` 2737 (all, not 100; `answers` column after `notes`, B29; `repeat` after `answers`, B31), `testimonialRows()` 2408, `settingsRows()` 2416 (no `private/calendar`) |
 | 2425-2432 | `showToast()` |
 
 ### PHP endpoints
@@ -165,16 +165,16 @@ symbols: `applyStructuredData()` (index.html, B7), `requestReview()` (admin.html
 | | 374-600 | B30 busy-calendar parser, a PHP port of admin `parseIcal()`: date helpers `gm_iso_*` 377-395, `gm_ical_dt()` 401, `gm_ical_event_days()` 418, `gm_ical_add_span()` 426, `gm_ical_exdates()` 436, `gm_rrule_parse()` 446, `gm_rrule_expand()` 476, `gm_rrule_month_days()` 534, `gm_ical_busy_days()` 559 (skips `TRANSP:TRANSPARENT` and `STATUS:CANCELLED`) |
 | `mailer.php` | 1-29 | Design note; CLI timer entry 22 (`php mailer.php cron`, runs before `hp_require_post()`); input 29 |
 | | 30-92 | `FORMS` map 31; keyed web timer `form: cron` 46 (404 without `../groveminder-secrets/cron.php` or a key under 32 chars, `hash_equals` on `X-Cron-Key`, site-wide bucket `cron` 12/h); `cron_status` 56 (admin only); bot checks 69-73 (`website`, `elapsed` >= 3 s); rate limits 78-79: 5/h per IP, 100/day site-wide |
-| | 93-161 | Template variables, sanitised; `{answers}` 104 (B29: booking form only, at most five `{q, a}`, `hp_one_line` 100/300, empty skipped); settings and default templates; `{bookingLink}` (B13c) |
+| | 93-161 | Template variables, sanitised; `{answers}` 104 (B29: booking form only, at most five `{q, a}`, `hp_one_line` 100/300, empty skipped); `REPEAT_WORDING` 135 and `{repeat}` (B31: "\nRepeats: every week" from the three values only, kept in visitor copies); settings and default templates; `{bookingLink}` (B13c) |
 | | 162-242 | `visitor_copy_vars()` 162 (no visitor text in visitor copies; `answers` '' 169), `admin_copy_vars()` 168, `pay_link_line()` 179, `recipient_key()` 193, `fill()` 200, `render_template()` 205, `send_template()` 211, `gm_send_mail()` 218 |
 | | 230-358 | Reminders (B14b): `gm_now()` 236 (`GM_NOW` honoured on the CLI only), `gm_valid_id()` 241, `gm_valid_date()` 245, `gm_reminder_paths()` 251 (per-site `reminders-<hash>.json`, `.lock`, `cron-last-<hash>.json` in the data folder), `gm_write_json()` 264 (tmp + rename), `gm_with_queue()` 273 (flock), `gm_queue_reminder()` 286, `gm_drop_reminder()` 291, `gm_cron_run()` 302 (purge before today, tomorrow's from 09:00, 3 tries, 50 a run, heartbeat), `gm_cron_status()` 335, `gm_cron_secrets_file()` 344, `gm_cron_key()` 349 |
 | | 61-75 | B30 forms before the bot checks: `busy_feed` 64 (admin only, `{url}`, empty removes), `busy_dates` 71 (public, dates from today only, never the address) |
 | | 383-471 | B30 busy calendar: file `busy-<hash>.json` in `gm_reminder_paths()`, `gm_busy_upcoming()` 389, `gm_busy_host()` 395, `gm_busy_summary()` 401 (host, never the address), `gm_busy_fetch()` 411 (`GM_BUSY_FEED_FILE` on the CLI only), `gm_busy_refresh()` 426 (failure keeps the last good days), `gm_busy_import()` 443 (run by `gm_cron_run()` after the reminders; heartbeat and `cron_status` gain `busy`), `gm_busy_save()` 456 |
 | | 360-399 | Visitor send 361 with per-recipient quota 2/day and 50/day visitor copies in all (366-367); admin send 373; reminder queued on `booking_confirmed` with a valid `id`, `reminders: true` and a future date, dropped on `booking_declined` 381-397 (reply gains `reminderQueued`) |
-| `cal-push.php` | 1-22 | Admin only; rate limit 11; sanitises `booking`, reads `method` and `cal` 13 |
-| | 23-96 | `b64url()` 23, `icalText()` 28, `bookingEnd()` 34, `makeIcal()` 40, `pushEmail()` 70 (.ics attachment) |
+| `cal-push.php` | 1-22 | Admin only; rate limit 11; sanitises `booking` (`repeat` 19, B31), reads `method` and `cal` 13 |
+| | 23-96 | `b64url()` 23, `icalText()` 28, `bookingEnd()` 34, `repeatRule()` 57 (B31: `RRULE` for weekly/fortnightly/monthly, else ''), `makeIcal()` 62 (RRULE after DTEND), `pushEmail()` 70 (.ics attachment) |
 | | 97-296 | CalDAV: size and redirect caps 97-98, `caldavRequest()` 105, `xpathFor()` 171, `xpathQuery()` 180, `caldavStepError()` 185, `caldavRegistrableDomain()` 193, `caldavHostAllowed()` 203, `absoluteUrl()` 215, `discoverCaldav()` 232 / `discoverCaldavSteps()` 243, `pushCaldav()` 284 |
-| | 297-399 | Google: `googleTokenRequest()` 297, `getGoogleToken()` 313 (service-account JWT), `googleEventBody()` 338, `pushGoogle()` 364 |
+| | 297-399 | Google: `googleTokenRequest()` 297, `getGoogleToken()` 313 (service-account JWT), `googleEventBody()` 393 (B31 `recurrence`), `pushGoogle()` 364 |
 | | 400-425 | Server-side secrets: `calendarSecretsFile()` 400 (`../groveminder-secrets/calendar.php`), `loadCalendarSecrets()` 405, `applyCalendarSecrets()` 416 |
 | | 426-470 | Main: apply secrets, pin the CalDAV host, dispatch on `method` at 451 (email, caldav, caldav_discover, google) |
 | `ical-proxy.php` | 1-20 | Admin only, HTTPS only, SSRF guard notes; `fail()` 14 (the fetch helpers and caps moved to `hp-lib.php` in B30) |
@@ -186,19 +186,19 @@ symbols: `applyStructuredData()` (index.html, B7), `requestReview()` (admin.html
 
 | File | Lines | What is there |
 |---|---|---|
-| `firestore.rules` | 12-43 | `isAdmin()`, `isText()`, `hasText()`, `isAnswer()` 28 and `isAnswers()` 35 (B29: slots `q1`..`q5`, each exactly `{q, a}`, `q` 1-100, `a` up to 300) |
+| `firestore.rules` | 12-43 | `isAdmin()`, `isText()`, `hasText()`, `isAnswer()` 28 and `isAnswers()` 35 (B29: slots `q1`..`q5`, each exactly `{q, a}`, `q` 1-100, `a` up to 300); bookings `repeat` is one of `weekly`, `fortnightly`, `monthly` (B31) |
 | | 45-52 | `admins/{uid}`: own entry readable, never writable from a client |
 | | 53-59 | `config/{doc}`: public read, admin write, `icalUrl` refused |
 | | 60-65 | `private/{doc}` (`calendar`, `rates`): admin only |
 | | 66-81 | `testimonials/{doc}`: anyone creates a well-formed pending entry, admin reads/updates/deletes |
-| | 82-98 | `bookings/{doc}`: same shape rules, `status` must start `pending`, optional `answers` (B29) |
+| | 82-98 | `bookings/{doc}`: same shape rules, `status` must start `pending`, optional `answers` (B29) and `repeat` (B31) |
 | | 99-103 | Catch-all deny |
 | `firebase.json` | 1-7 | Rules path and the emulator port (8085) for the tests |
 
 Data model: `config/settings` (public: contact email, payment handles, `availableDates`,
 `services` with public rates, `testimonials`, `faq`, `theme`, `emailTemplates`), `private/rates`
 (hidden rates), `private/calendar` (iCal URL, push method, credentials unless the server file
-exists), `bookings` (optional `answers` map, B29) and `testimonials` collections, `admins/{uid}` allow-list.
+exists), `bookings` (optional `answers` map, B29; optional `repeat`, B31) and `testimonials` collections, `admins/{uid}` allow-list.
 
 ### Tests and tools
 
@@ -217,9 +217,9 @@ exists), `bookings` (optional `answers` map, B29) and `testimonials` collections
 | `tests/rules.test.js` | 15-58 | Emulator setup, `anon`/`user`/`admin` contexts, fixtures |
 | | 60-304 | 58 tests grouped by collection (admins, config, private, testimonials, bookings, catch-all); optional fields as empty strings and wrong types 183; remaining access branches 276 |
 | `tests/pages/harness.mjs` | 1-168 | `loadPage(page, {now, config, storage, seed, beforeApp, fetch})` 47 in jsdom, fixed clock, CDN scripts stubbed; `fill` 142, `toastText` 151, `submit` 153, `click` 157, `demoData` 165; `GM_ROOT` (30) points it at another copy of the product |
-| `tests/pages/*.test.mjs` | | `smoke`, `index-calendar` (a1, a2, a5), `index-forms` (a3, a4, a6, g6), `admin-config` (b1-b7), `admin-bookings` (c2, c5, c8, g3, B18 retry), `admin-calendar` (c3, c4, c6, c7, c9, B28 recurring events), `admin-content`, `admin-export` (B16 CSV), `index-privacy` (B17 footer link and `theme-template/privacy.html`), `a11y` (B24: WCAG 2.2 AA colour pairs per preset, 24 px targets, login autocomplete, `accessibilityUrl` and `theme-template/accessibility.html`), `admin-paging` (B27 Show more on both lists), `locale` (B25 month/day names and moved copy keys), `admin-bookings` also covers B26 "Delete as spam", `intake` (B29 questions on the booking form, admin editor, booking card, CSV), `busy` (B30 public calendar hides busy days, admin busy field, status and `.busy` mark), `demo-core` (f1, f4, `site-core.js`), `csp-tool` (`tools/csp-hashes.mjs` on scratch copies). |
+| `tests/pages/*.test.mjs` | | `smoke`, `index-calendar` (a1, a2, a5), `index-forms` (a3, a4, a6, g6), `admin-config` (b1-b7), `admin-bookings` (c2, c5, c8, g3, B18 retry), `admin-calendar` (c3, c4, c6, c7, c9, B28 recurring events), `admin-content`, `admin-export` (B16 CSV), `index-privacy` (B17 footer link and `theme-template/privacy.html`), `a11y` (B24: WCAG 2.2 AA colour pairs per preset, 24 px targets, login autocomplete, `accessibilityUrl` and `theme-template/accessibility.html`), `admin-paging` (B27 Show more on both lists), `locale` (B25 month/day names and moved copy keys), `admin-bookings` also covers B26 "Delete as spam", `intake` (B29 questions on the booking form, admin editor, booking card, CSV), `repeat` (B31 "How often?", admin checkbox, badge, CSV, cal-push payload), `busy` (B30 public calendar hides busy days, admin busy field, status and `.busy` mark), `demo-core` (f1, f4, `site-core.js`), `csp-tool` (`tools/csp-hashes.mjs` on scratch copies). |
 | `tests/pages/coverage.mjs` | 1-84 | V8 function coverage of the page scripts, inline blocks included |
-| `tests/mutate.mjs` | 1-151 | Mutation runner for `tests/mutations.json` (230 entries, `{file, find, replace, run, why}`); `cleanup()` restores the in-place file, removes `gm-mut-` copies and kills running checks on exit, SIGINT/TERM/HUP/BREAK and uncaught errors; `killTree()` (taskkill `/T`, or the process group) on a timeout; `MUT_ROOT` for its own tests (B22) |
+| `tests/mutate.mjs` | 1-151 | Mutation runner for `tests/mutations.json` (233 entries, `{file, find, replace, run, why}`); `cleanup()` restores the in-place file, removes `gm-mut-` copies and kills running checks on exit, SIGINT/TERM/HUP/BREAK and uncaught errors; `killTree()` (taskkill `/T`, or the process group) on a timeout; `MUT_ROOT` for its own tests (B22) |
 | `tests/package.json` | 1-21 | `test:rules`, `test:csp`, `test:pages`, `coverage:pages`, `test:mutations`; dev dependencies only |
 | `tools/csp-hashes.mjs` | 1-77 | Rewrites or checks the CSP hash lists (line endings normalised); `processPage()` 37 exits 1 naming the page when the `<meta>`, its `script-src 'self'` list or the inline scripts cannot be found, or an inline `<script>` has attributes; `--root` 58 points it at a copy |
 | `tools/preview.ps1` | 1-66 | Local preview builder and server |
