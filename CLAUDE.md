@@ -44,7 +44,7 @@ PHP is never run in the preview, so emails and calendar sync do not work there.
 | CSP hashes | `Set-Location tests; npm run test:csp; Set-Location ..` | Node | The sha256 hash list in each page's CSP `<meta>` matches its inline `<script>` blocks |
 | Firestore rules (61) | `Set-Location tests; npm run test:rules; Set-Location ..` | Node, Firebase CLI, a JDK | Every rule in `firestore.rules` under the emulator, a pass and a fail case each, plus empty-string and wrong-type optional fields |
 | Pages (333) | `Set-Location tests; npm run test:pages; Set-Location ..` | Node | `index.html` and `admin.html` in jsdom, demo mode, no network; a `todo` test would mark a known bug not yet fixed (none left since phase 10) |
-| Setup script (9) | `Set-Location tests; npm run test:setup; Set-Location ..` | Node, Windows PowerShell | `tools/setup.ps1` on scratch theme folders with a fake `firebase.cmd`; skipped off Windows |
+| Tools (9 setup, 4 mutation runner) | `Set-Location tests; npm run test:setup; Set-Location ..` | Node, Windows PowerShell, Git Bash | `tools/setup.ps1` on scratch theme folders with a fake `firebase.cmd` (skipped off Windows); `tests/mutate.mjs` restores files and kills the whole check tree on a timeout (B22; the SIGTERM case is skipped on Windows) |
 
 Page function coverage: `npm run coverage:pages` in `tests` (lists functions no test reaches).
 Mutation check: `npm run test:mutations` in `tests` applies each entry of `tests/mutations.json`
@@ -215,13 +215,14 @@ exists), `bookings` and `testimonials` collections, `admins/{uid}` allow-list.
 | `tests/pages/harness.mjs` | 1-168 | `loadPage(page, {now, config, storage, seed, beforeApp, fetch})` 47 in jsdom, fixed clock, CDN scripts stubbed; `fill` 142, `toastText` 151, `submit` 153, `click` 157, `demoData` 165; `GM_ROOT` (30) points it at another copy of the product |
 | `tests/pages/*.test.mjs` | | `smoke`, `index-calendar` (a1, a2, a5), `index-forms` (a3, a4, a6, g6), `admin-config` (b1-b7), `admin-bookings` (c2, c5, c8, g3, B18 retry), `admin-calendar` (c3, c4, c6, c7, c9), `admin-content`, `admin-export` (B16 CSV), `index-privacy` (B17 footer link and `theme-template/privacy.html`), `demo-core` (f1, f4, `site-core.js`), `csp-tool` (`tools/csp-hashes.mjs` on scratch copies). |
 | `tests/pages/coverage.mjs` | 1-84 | V8 function coverage of the page scripts, inline blocks included |
-| `tests/mutate.mjs` | 1-112 | Mutation runner for `tests/mutations.json` (193 entries, `{file, find, replace, run, why}`) |
+| `tests/mutate.mjs` | 1-151 | Mutation runner for `tests/mutations.json` (202 entries, `{file, find, replace, run, why}`); `cleanup()` restores the in-place file, removes `gm-mut-` copies and kills running checks on exit, SIGINT/TERM/HUP/BREAK and uncaught errors; `killTree()` (taskkill `/T`, or the process group) on a timeout; `MUT_ROOT` for its own tests (B22) |
 | `tests/package.json` | 1-21 | `test:rules`, `test:csp`, `test:pages`, `coverage:pages`, `test:mutations`; dev dependencies only |
 | `tools/csp-hashes.mjs` | 1-77 | Rewrites or checks the CSP hash lists (line endings normalised); `processPage()` 37 exits 1 naming the page when the `<meta>`, its `script-src 'self'` list or the inline scripts cannot be found, or an inline `<script>` has attributes; `--root` 58 points it at a copy |
 | `tools/preview.ps1` | 1-66 | Local preview builder and server |
 | `tools/setup.ps1` | 1-173 | Read-only checklist for a theme repo (README steps 1-8): `[ok]`/`[todo]`/`[skip]`/`[manual]` lines, exit 0/1/2; `-DeployRules` runs the firebase rules deploy, honours `-WhatIf` |
 | `tools/README.md` | | Script index: one line per tool with an example |
 | `tests/tools/setup.test.mjs` | | `setup.ps1` on scratch theme folders with a fake `firebase.cmd` (Windows only) |
+| `tests/tools/mutate.test.mjs` | | `mutate.mjs` on scratch roots with fake `tests/php/run.sh` checks: survived/killed, a timeout kills a background process bash started, SIGTERM restores (B22) |
 | `tools/deploy.sh` | 1-119 | SFTP upload used by both deploy workflows; env-driven, pinned host key |
 | `.github/workflows/deploy.yml` | 1-33 | Demo deploy on push to `master` |
 | `theme-template/privacy.html` | 1-89 | Privacy notice template for a theme repo (B17): no scripts, `default-src 'none'` CSP, `[bracketed]` placeholders, README → Privacy |

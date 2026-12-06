@@ -10,19 +10,24 @@
 //                            so the checkout is never touched; run in parallel
 //   "rules"                  npm run test:rules (needs JAVA_HOME), file edited in place
 //   "php"                    bash tests/php/run.sh, file edited in place
-// In-place edits are always restored, also on Ctrl+C. A run that passes the
-// time limit counts as killed (a hang fails CI too).
-// MUT_JOBS (default 4) parallel page runs; MUT_TIMEOUT seconds per run (default 600).
+// In-place edits are always restored and scratch copies removed: on a normal end,
+// on Ctrl+C, SIGTERM, SIGHUP, SIGBREAK and on an uncaught error. A run that passes
+// the time limit counts as killed (a hang fails CI too); its whole process tree is
+// killed (taskkill /T on Windows, the process group elsewhere), so no php -S or
+// SMTP sink is left holding a port.
+// MUT_JOBS (default 4) parallel page runs; MUT_TIMEOUT seconds per run (default 600);
+// MUT_ROOT runs against another folder instead of this repo (the tool's own tests).
 // Exit code 1 if any mutation survives or cannot be applied.
 
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const TESTS = path.join(ROOT, 'tests');
+const TESTS = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = process.env.MUT_ROOT ? path.resolve(process.env.MUT_ROOT) : path.resolve(TESTS, '..');
+const WIN = process.platform === 'win32';
 const PAGE_FILES = ['index.html', 'admin.html', 'site-config.demo.js', 'site-core.js', 'demo-firebase.js', 'email-templates.json'];
 const JOBS = Math.max(1, +process.env.MUT_JOBS || 4);
 const TIMEOUT = 1000 * (+process.env.MUT_TIMEOUT || 600);
@@ -32,16 +37,48 @@ if (!listFile) { console.error('usage: node mutate.mjs <mutations.json> [pages|r
 const all = JSON.parse(readFileSync(path.resolve(listFile), 'utf8'));
 const muts = only ? all.filter(m => m.run.startsWith(only)) : all;
 
+// What cleanup() has to undo: the in-place edit, the scratch copies, the running checks.
 let restore = null;
-process.on('SIGINT', () => { if (restore) restore(); process.exit(130); });
+const scratch = new Set();
+const children = new Set();
 
-// Resolves to 0 (tests passed), a non-zero code, or 'timeout'.
+// Kill a check and everything it started. Synchronous, so it also works from 'exit'.
+function killTree(child) {
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    if (WIN) spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+    else {
+        try { process.kill(-child.pid, 'SIGKILL'); } catch { try { child.kill('SIGKILL'); } catch { /* gone */ } }
+    }
+}
+
+function cleanup() {
+    for (const c of children) killTree(c);
+    children.clear();
+    if (restore) restore();
+    for (const dir of scratch) {
+        try { rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* best effort */ }
+    }
+    scratch.clear();
+}
+
+for (const [sig, code] of Object.entries({ SIGINT: 130, SIGTERM: 143, SIGHUP: 129, SIGBREAK: 149 })) {
+    try { process.on(sig, () => { cleanup(); process.exit(code); }); } catch { /* signal unknown here */ }
+}
+for (const ev of ['uncaughtException', 'unhandledRejection']) {
+    process.on(ev, err => { console.error(err); cleanup(); process.exit(1); });
+}
+process.on('exit', cleanup);
+
+// Resolves to 0 (tests passed), a non-zero code, or 'timeout'. Off Windows each check
+// runs in its own process group, so a timeout can kill the group.
 function sh(cmd, args, opts) {
     return new Promise(resolve => {
-        const child = spawn(cmd, args, { stdio: 'ignore', shell: process.platform === 'win32' && cmd === 'npm', ...opts });
-        const timer = setTimeout(() => { child.kill(); resolve('timeout'); }, TIMEOUT);
-        child.on('exit', code => { clearTimeout(timer); resolve(code ?? 1); });
-        child.on('error', () => { clearTimeout(timer); resolve(1); });
+        const child = spawn(cmd, args, { stdio: 'ignore', shell: WIN && cmd === 'npm', detached: !WIN, ...opts });
+        children.add(child);
+        const done = result => { clearTimeout(timer); children.delete(child); resolve(result); };
+        const timer = setTimeout(() => { killTree(child); done('timeout'); }, TIMEOUT);
+        child.on('exit', code => done(code ?? 1));
+        child.on('error', () => done(1));
     });
 }
 
@@ -75,6 +112,7 @@ function report(m, status) {
 
 async function runPage(m) {
     const root = mkdtempSync(path.join(tmpdir(), 'gm-mut-'));
+    scratch.add(root);
     try {
         for (const f of PAGE_FILES) cpSync(path.join(ROOT, f), path.join(root, f));
         const target = path.join(root, m.file);
@@ -83,7 +121,8 @@ async function runPage(m) {
         writeFileSync(target, changed);
         report(m, await runTests(m, root));
     } finally {
-        rmSync(root, { recursive: true, force: true });
+        scratch.delete(root);
+        rmSync(root, { recursive: true, force: true, maxRetries: 5 });
     }
 }
 
