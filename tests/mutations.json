@@ -1545,5 +1545,33 @@
   "replace": "    testimonialPages = 1;",
   "run": "pages/admin-paging.test.mjs",
   "why": "B27: Show more submissions does not load another page"
+ },
+ {
+  "file": "firestore.rules",
+  "find": "&& m.keys().hasOnly(['q1', 'q2', 'q3', 'q4', 'q5'])",
+  "replace": "&& true",
+  "run": "rules",
+  "why": "B29: an answers map may have any slot key (q6, x)"
+ },
+ {
+  "file": "firestore.rules",
+  "find": "&& isText(m.a, 300);",
+  "replace": "&& isText(m.a, 400);",
+  "run": "rules",
+  "why": "B29: an answer over 300 characters is accepted"
+ },
+ {
+  "file": "mailer.php",
+  "find": "$out['answers']     = '';   // likewise: the visitor typed them",
+  "replace": "$out['answers']     = $vars['answers'];",
+  "run": "php",
+  "why": "B29: the visitor copy gets the intake answers"
+ },
+ {
+  "file": "mailer.php",
+  "find": "array_slice(array_values($raw['answers']), 0, 5)",
+  "replace": "array_slice(array_values($raw['answers']), 0, 6)",
+  "run": "php",
+  "why": "B29: the mailer keeps more than five answers"
  }
 ]

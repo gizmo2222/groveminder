@@ -101,6 +101,19 @@ $vars['siteName'] = hp_site_config()['siteName'];
 // The reply promise in the visitor copies: copy.replyWindow in site-config.js, or the default.
 $vars['replyWindow'] = hp_one_line(hp_site_config()['replyWindow'], 60) ?: 'within 24 hours';
 $vars['reviewUrl']   = $reviewUrl;
+// Intake answers on a booking (B29): a list of { q, a } from the page. At most five, each on
+// one line (q 100, a 300 characters), empty ones skipped. The operator's copy only: a blank
+// line, then "label: answer" per line; visitor_copy_vars() sets it to ''.
+$answerLines = [];
+if ($form === 'booking' && is_array($raw['answers'] ?? null)) {
+    foreach (array_slice(array_values($raw['answers']), 0, 5) as $item) {
+        if (!is_array($item)) continue;
+        $q = hp_one_line($item['q'] ?? '', 100);
+        $a = hp_one_line($item['a'] ?? '', 300);
+        if ($q !== '' && $a !== '') $answerLines[] = "{$q}: {$a}";
+    }
+}
+$vars['answers'] = $answerLines ? "\n\n" . implode("\n", $answerLines) : '';
 
 $visitorEmail = filter_var($vars['email'], FILTER_VALIDATE_EMAIL) ?: '';
 // FILTER_VALIDATE_EMAIL accepts quoted local parts such as "a,b@evil.test"@x.test, which a
@@ -153,6 +166,7 @@ function visitor_copy_vars($vars, $settings) {
     $out['policy']      = $vars['policy'];
     $out['deposit']     = $vars['deposit'];
     $out['bookingLink'] = '';   // the operator's copy only, whatever a saved template says
+    $out['answers']     = '';   // likewise: the visitor typed them
     $names = [];
     foreach (is_array($settings['services'] ?? null) ? $settings['services'] : [] as $s) {
         if (is_array($s) && is_string($s['name'] ?? null) && $s['name'] !== '') $names[] = $s['name'];

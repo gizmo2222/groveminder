@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-gDw8KcCOZaNV6ISFMuh1tb5QwXESuhLS9VnOI5x7xSA=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-Q2sVATSnYakIIli6mLguvreaKn1A3n9LjudTf1DtlHM=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -703,6 +703,9 @@
             margin-top: 0.25rem;
         }
 
+        .booking-answers { font-size: 0.82rem; color: var(--text); margin-top: 0.25rem; }
+        .booking-answers .answer-q { font-weight: 700; }
+
         .booking-actions {
             display: flex;
             flex-direction: column;
@@ -828,6 +831,11 @@
             color: var(--text-light);
             padding: 0.25rem 0; margin-top: 0.3rem; text-align: left;
         }
+        .svc-questions { margin: 0.25rem 0 0.5rem; }
+        .svc-q-title { font-size: 0.8rem; font-weight: 700; color: var(--text-light); margin-bottom: 0.4rem; }
+        .svc-q-row { margin-bottom: 0.4rem; flex-wrap: nowrap; }
+        .svc-q-row .ctl { flex: 1; min-width: 0; }
+        .svc-q-del { background: none; border: none; font-size: 0.75rem; cursor: pointer; color: var(--text-light); min-height: 24px; min-width: 24px; }
 
         /* Compact form controls used in generated rows and dropdowns */
         .ctl, .field-group .ctl {
@@ -1525,6 +1533,11 @@ function renderServicesList() {
                 <textarea class="svc-desc ctl area min-60" placeholder="Description">${escHtml(svc.desc)}</textarea>
                 <input class="svc-paylink ctl fs-85" type="url" value="${escHtml(svc.payLink)}" placeholder="Payment link (optional)" aria-label="Payment link (optional)">
                 <p class="note">e.g. a Stripe, Square or PayPal payment link. Sent in the confirmation email.</p>
+                <div class="svc-questions">
+                    <p class="svc-q-title">Intake questions (optional)</p>
+                    <div class="svc-q-list"></div>
+                    <button type="button" class="btn-sm svc-q-add">+ Add question</button>
+                </div>
                 <button type="button" class="svc-delete">✕ remove</button>
                 <div class="rate-section">
                     <div class="rate-row">
@@ -1545,6 +1558,14 @@ function renderServicesList() {
                 </div>
             </div>
         `;
+        const qList = row.querySelector('.svc-q-list');
+        (Array.isArray(svc.questions) ? svc.questions.slice(0, MAX_QUESTIONS) : []).forEach(q => addQuestionRow(qList, q));
+        updateQuestionAdd(row);
+        row.querySelector('.svc-q-add').addEventListener('click', () => {
+            addQuestionRow(qList, { label: '', required: false });
+            updateQuestionAdd(row);
+            qList.lastElementChild?.querySelector('.svc-q-label')?.focus();
+        });
         row.querySelector('input[type=checkbox]').addEventListener('change', function() {
             row.classList.toggle('inactive', !this.checked);
         });
@@ -1559,8 +1580,37 @@ function renderServicesList() {
     });
 }
 
+// Intake questions (B29): at most five per service, { label, required }, shown on the booking form
+const MAX_QUESTIONS = 5;
+function addQuestionRow(list, q) {
+    const n = list.children.length + 1;
+    const row = document.createElement('div');
+    row.className = 'svc-q-row row-center';
+    row.innerHTML = `
+        <input class="svc-q-label ctl fs-85" type="text" maxlength="100" placeholder="Question, e.g. Roughly how big is the garden?" aria-label="Question ${n}">
+        <label class="switch-label"><input type="checkbox" class="svc-q-req"> Required</label>
+        <button type="button" class="svc-q-del" aria-label="Remove question ${n}">✕</button>`;
+    row.querySelector('.svc-q-label').value = String(q?.label ?? '');
+    row.querySelector('.svc-q-req').checked = !!q?.required;
+    row.querySelector('.svc-q-del').addEventListener('click', () => {
+        const svcRow = row.closest('.service-row');
+        row.remove();
+        updateQuestionAdd(svcRow);
+    });
+    list.appendChild(row);
+}
+function updateQuestionAdd(svcRow) {
+    svcRow.querySelector('.svc-q-add').hidden = svcRow.querySelectorAll('.svc-q-row').length >= MAX_QUESTIONS;
+}
+function readQuestions(row) {
+    return Array.from(row.querySelectorAll('.svc-q-row'))
+        .map(q => ({ label: q.querySelector('.svc-q-label').value.trim().slice(0, 100), required: q.querySelector('.svc-q-req').checked }))
+        .filter(q => q.label)
+        .slice(0, MAX_QUESTIONS);
+}
+
 function readServicesFromUI() {
-    return Array.from(document.querySelectorAll('#services-list .service-row')).map((row, i) => ({
+    return Array.from(document.querySelectorAll('#services-list .service-row')).map((row, i) => withQuestions({
         ...(config.services[i] || {}),
         active: row.querySelector('input[type=checkbox]').checked,
         icon:   row.querySelector('.svc-icon-input').value,
@@ -1573,7 +1623,13 @@ function readServicesFromUI() {
             notes:  row.querySelector('.rate-notes').value.trim(),
             public: row.querySelector('.rate-public').checked,
         },
-    }));
+    }, readQuestions(row)));
+}
+
+// A service without questions keeps no questions key, as before B29
+function withQuestions(svc, questions) {
+    const { questions: _old, ...rest } = svc;
+    return questions.length ? { ...rest, questions } : rest;
 }
 
 document.getElementById('addServiceBtn').addEventListener('click', () => {
@@ -2267,6 +2323,7 @@ function renderBookingList(container, bookings, listType) {
                     ${b.phone ? `<span>📞 ${escHtml(b.phone)}</span>` : ''}
                 </div>
                 ${b.notes ? `<div class="booking-notes">${escHtml(b.notes)}</div>` : ''}
+                ${answersHtml(b.answers)}
             </div>
             <div class="booking-actions">
                 ${listType === 'pending'   ? `<button class="btn-primary bk-confirm" title="Confirm and push to calendar">Confirm</button>` : ''}
@@ -2286,6 +2343,19 @@ function renderBookingList(container, bookings, listType) {
         card.querySelector('.bk-delete')?.addEventListener('click', () => askDeleteBooking(b, card));
         container.appendChild(card);
     });
+}
+
+// Intake answers (B29) as [{ q, a }] in slot order, from the booking's answers map
+function bookingAnswers(answers) {
+    if (!answers || typeof answers !== 'object') return [];
+    return ['q1', 'q2', 'q3', 'q4', 'q5'].map(k => answers[k])
+        .filter(v => v && typeof v === 'object' && v.q)
+        .map(v => ({ q: String(v.q), a: String(v.a ?? '') }));
+}
+function answersHtml(answers) {
+    const list = bookingAnswers(answers);
+    if (!list.length) return '';
+    return `<div class="booking-answers">${list.map(x => `<div><span class="answer-q">${escHtml(x.q)}:</span> ${escHtml(x.a)}</div>`).join('')}</div>`;
 }
 
 function noteHtml(text, isError) {
@@ -2492,7 +2562,7 @@ async function calPush(booking) {
 // ── Email Templates ───────────────────────────────────────────────
 const EMAIL_TEMPLATE_TYPES = [
     { key: 'booking_visitor',   label: 'Booking request received',  hint: 'Sent to visitor on submission. Available: {name} {email} {service} {date} {time} {phone} {notes} {siteName} {replyWindow}' },
-    { key: 'booking_admin',     label: 'New booking notification',   hint: 'Sent to you on submission. Available: {name} {email} {service} {date} {time} {phone} {notes} {bookingLink} (a link to the booking in this panel, when siteUrl is set)' },
+    { key: 'booking_admin',     label: 'New booking notification',   hint: 'Sent to you on submission. Available: {name} {email} {service} {date} {time} {phone} {notes} {answers} (the intake answers, if any) {bookingLink} (a link to the booking in this panel, when siteUrl is set)' },
     { key: 'booking_confirmed', label: 'Booking confirmed',          hint: 'Sent to visitor when you confirm. Available: {name} {email} {service} {date} {time} {siteName} {policy} {deposit} {payLink}' },
     { key: 'booking_declined',  label: 'Booking declined',           hint: 'Sent to visitor when you decline. Available: {name} {email} {service} {date} {siteName}' },
     { key: 'reference_visitor', label: 'Reference received',         hint: 'Sent to visitor after submitting a reference. Available: {name} {siteName}' },
@@ -2667,8 +2737,11 @@ async function exportCsv(what, build) {
 async function bookingRows() {
     const snap = await db.collection('bookings').orderBy('createdAt', 'desc').get();
     const rows = [];
-    snap.forEach(doc => rows.push({ id: doc.id, ...doc.data() }));
-    return { rows, first: ['id', 'status', 'createdAt', 'date', 'time', 'service', 'name', 'email', 'phone', 'notes'] };
+    snap.forEach(doc => {
+        const data = doc.data();
+        rows.push({ id: doc.id, ...data, answers: bookingAnswers(data.answers).map(x => `${x.q}: ${x.a}`).join(' | ') });
+    });
+    return { rows, first: ['id', 'status', 'createdAt', 'date', 'time', 'service', 'name', 'email', 'phone', 'notes', 'answers'] };
 }
 
 // Approved testimonials live in the settings; pending ones in their own collection
