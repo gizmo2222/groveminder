@@ -27,6 +27,8 @@ function hookDb(w, hook) {
             const q = oo(...a);
             const g = q.get.bind(q);
             q.get = async () => { await hook('query', name, null, a); return g(); };
+            const ql = q.limit.bind(q);
+            q.limit = n => { const l = ql(n); const lg = l.get.bind(l); l.get = async () => { await hook('query', name, null, a); return lg(); }; return l; };
             return q;
         };
         return c;

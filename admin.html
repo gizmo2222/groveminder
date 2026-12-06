@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-huj1PBYMoVfZzkKN6VaXFw8k1dDxH0xHbYFKeUdIcdk=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-2yUNWxU763aKHuUIbe2HnMJOvPLl9gIKqHYWp4EAM1c=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1080,6 +1080,7 @@
 
                 <h2 class="section-heading heading-gap">Declined</h2>
                 <div id="bookings-declined"><p class="note">Loading…</p></div>
+                <div id="bookings-more" class="mt-75" style="display:none"><button type="button" class="btn-sm" id="bookings-more-btn">Show older bookings</button></div>
 
             </div>
 
@@ -1103,6 +1104,7 @@
                     Testimonials submitted by visitors. Approve to add to the public site, or dismiss to remove.
                 </p>
                 <div id="pending-list"><p class="note">Loading…</p></div>
+                <div id="pending-more" class="mt-75" style="display:none"><button type="button" class="btn-sm" id="pending-more-btn">Show more submissions</button></div>
 
                 <h2 class="section-heading heading-gap">Approved Testimonials</h2>
                 <p class="note mb-15">
@@ -1723,6 +1725,19 @@ function importDates(dates, merge) {
 }
 
 // ── Testimonials (pending submissions) ────────────────────────────
+// Both admin lists load the newest ADMIN_PAGE * pages documents, and "Show more" adds a page.
+// A reload (after Confirm, Approve...) keeps the pages already opened. The CSV export (B16) is
+// not paged on purpose.
+const ADMIN_PAGE = 100;
+let bookingPages = 1, testimonialPages = 1;
+
+// Show the "more" button only when the query came back full (there may be older documents).
+function setMoreButton(wrapId, full) {
+    const wrap = document.getElementById(wrapId);
+    wrap.style.display = full ? '' : 'none';
+    wrap.querySelector('button').disabled = false;
+}
+
 async function loadPendingSubmissions() {
     const el = document.getElementById('pending-list');
     el.innerHTML = noteHtml('Loading…');
@@ -1731,7 +1746,9 @@ async function loadPendingSubmissions() {
         // deletes the doc), so no where() is needed; one would require a composite index.
         const snap = await db.collection('testimonials')
             .orderBy('createdAt', 'desc')
+            .limit(ADMIN_PAGE * testimonialPages)
             .get();
+        setMoreButton('pending-more', snap.size >= ADMIN_PAGE * testimonialPages);
         const pendingDocs = [];
         snap.forEach(doc => { if (doc.data().approved === false) pendingDocs.push(doc); });
         if (!pendingDocs.length) {
@@ -2033,12 +2050,14 @@ async function loadBookings() {
         noteHtml('Loading…');
 
     try {
-        // Pending requests are fetched on their own so an old one never falls off the
-        // 100-newest window. No orderBy here: that would need a composite index.
+        // Pending requests are fetched on their own so an old one never falls off the newest
+        // window. No orderBy here: that would need a composite index.
+        const lim = ADMIN_PAGE * bookingPages;
         const [snap, pendSnap] = await Promise.all([
-            db.collection('bookings').orderBy('createdAt', 'desc').limit(100).get(),
-            db.collection('bookings').where('status', '==', 'pending').get(),
+            db.collection('bookings').orderBy('createdAt', 'desc').limit(lim).get(),
+            db.collection('bookings').where('status', '==', 'pending').limit(lim).get(),
         ]);
+        setMoreButton('bookings-more', snap.size >= lim || pendSnap.size >= lim);
         const seen = new Set(), rows = [];
         [pendSnap, snap].forEach(sn => sn.forEach(doc => {
             if (seen.has(doc.id)) return;
@@ -2064,6 +2083,17 @@ async function loadBookings() {
         pendEl.innerHTML = confEl.innerHTML = declEl.innerHTML = msg;
     }
 }
+
+document.getElementById('bookings-more-btn').addEventListener('click', e => {
+    e.currentTarget.disabled = true;
+    bookingPages++;
+    loadBookings();
+});
+document.getElementById('pending-more-btn').addEventListener('click', e => {
+    e.currentTarget.disabled = true;
+    testimonialPages++;
+    loadPendingSubmissions();
+});
 
 function renderBookingList(container, bookings, listType) {
     if (!bookings.length) {
