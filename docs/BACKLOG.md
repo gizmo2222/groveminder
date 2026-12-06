@@ -61,7 +61,7 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B27 | `.limit()` with paging on the admin testimonials and bookings queries, so memory is capped without hiding records | fi admin-14, admin-15, su next | M | 2 | done 2026-12-06 |
 | B28 | iCal import: expand `RRULE` recurring events into dates (today they are only counted), with a cap per event | fi c9 | M | 2 | done 2026-12-06 |
 | B29 | Per-service intake questions defined in admin and shown on the booking form; rules accept a bounded `answers` map (design first) | re 10 | M | 2 | done 2026-12-06 |
-| B30 | Scheduled iCal import so busy dates block themselves, reusing the `ical-proxy.php` checks server side; same timer as B14 (design first) | re 13 | M | 2 | todo |
+| B30 | Scheduled iCal import so busy dates block themselves, reusing the `ical-proxy.php` checks server side; same timer as B14 (design first) | re 13 | M | 2 | done 2026-12-06 |
 | B31 | Recurring request (weekly / fortnightly / monthly) on the booking form, shown on the admin card and sent as an `RRULE` in the calendar push (design first) | re 11 | M | 2 | todo |
 | B32a | Part-of-day availability (morning / afternoon / all day), step 1: design the `availableDates` shape so an old list of plain dates still reads as "all day" (holly-poppins keeps working) | re 12 | S | 2 | todo |
 | B32b | Part-of-day, step 2: the admin calendar sets a part per date | re 12 | M | 2 | blocked: waits for B32a approval |
@@ -213,7 +213,12 @@ building" list stays out.
   the booking form shows them and saves `answers` (`q1`..`q5` -> `{q, a}`, rules `isAnswers()`), the card and CSV show them, the
   operator mail gets `{answers}`. Live sites must redeploy the rules before adding questions (README v1.3.0). B31 can reuse the field pattern.
 
-Next: B30 (scheduled iCal import, design first, M), then B31; B32a and B33a are the next design rows. Suites on `master` after B29:
-pages 399, PHP 374 (plus 259 calendar and 65 reminder unit checks), rules 66, CSP ok; setup/tools 12 pass, 1 skipped (B29 worker run).
-`tests/mutations.json` has 225 entries; the 11 new ones (B27-B29) were run and killed, the full set was not re-run. Still open from
+- **B30** (2026-12-06, design `f9d9b3d`, `fcd8bc0`, `e796ac5`, merge `3402a0b`). Settings → "Block busy dates automatically": the
+  admin saves a busy iCal address (`busy_feed`, admin only, kept in `groveminder-data/busy-<hash>.json`, never sent back); the B14 timer
+  re-imports it each run (`gm_ical_busy_days()` in `hp-lib.php`, a port of `parseIcal()` plus TRANSP/CANCELLED) and the public page
+  drops the days from `busy_dates`. Fetch helpers moved from `ical-proxy.php` to `hp-lib.php`. B32 must keep busy days whole-day.
+
+Next: B31 (recurring request, design first, M); B32a and B33a are the next design rows. Suites on `master` after B30:
+pages 411, PHP 408 (plus 259 calendar, 65 reminder and 58 busy unit checks), rules 66, CSP ok; setup/tools 12 pass, 1 skipped.
+`tests/mutations.json` has 230 entries; the 5 B30 ones were run and killed, the full set was not re-run. Still open from
 B14c: `ok:false` with `reminderQueued:true` when `mail()` fails on confirm.
