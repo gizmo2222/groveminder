@@ -1468,5 +1468,33 @@
   "replace": "",
   "run": "pages/admin-bookings.test.mjs",
   "why": "B26: an emptied list does not show None."
+ },
+ {
+  "file": "site-core.js",
+  "find": "if (typeof want !== 'string' || !want) return 'en-US';",
+  "replace": "if (!want) return 'en-US';",
+  "run": "pages/locale.test.mjs",
+  "why": "B25: a non-string locale is not rejected"
+ },
+ {
+  "file": "admin.html",
+  "find": "return shortDate(d);",
+  "replace": "return new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });",
+  "run": "pages/locale.test.mjs",
+  "why": "B25: admin fmtDate ignores the locale"
+ },
+ {
+  "file": "index.html",
+  "find": "monthLabel(year, month)",
+  "replace": "['January','February','March','April','May','June','July','August','September','October','November','December'][month] + ' ' + year",
+  "run": "pages/locale.test.mjs",
+  "why": "B25: public calendar header ignores the locale"
+ },
+ {
+  "file": "index.html",
+  "find": "msg = siteCopy('fieldRequired')",
+  "replace": "msg = 'This field is required.'",
+  "run": "pages/locale.test.mjs",
+  "why": "B25: a copy override of the required message is ignored"
  }
 ]

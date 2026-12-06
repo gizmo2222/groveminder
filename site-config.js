@@ -28,6 +28,10 @@ const SITE_CONFIG = {
     tagline:  "Your tagline here",
     heroDesc: "A short description of what you offer — the kind of work, who it's for, and why someone should reach out.",
 
+    // BCP 47 tag such as "de-DE" or "fr-CA" for month and day names in both
+    // calendars. Empty = English. Wording the page writes is set under `copy`.
+    locale: "",
+
     // The domain the site's emails are sent from (noreply@ this domain). Use the
     // domain the site is served from, so the mail passes SPF and DMARC. Every theme
     // must set it. Left empty, the server's own name is used, which on some hosts
@@ -114,6 +118,21 @@ const SITE_CONFIG = {
         // depositNote:            "A deposit of $20 holds your date.",  // booking form, and in the confirmation email with your payment handles; empty = not shown
         // privacyLink:            "Privacy",              // footer link text, shown when privacyUrl is set
         // accessibilityLink:      "Accessibility",        // footer link text, shown when accessibilityUrl is set
+        // fieldRequired:          "This field is required.",        // form check: empty required field
+        // datePick:               "Please pick a date from the calendar.",  // form check: date not chosen
+        // emailInvalid:           "Please enter a valid email address.",    // form check: bad email
+        // sendFailed:             "Sorry, that did not go through.",        // first sentence of the send error
+        // sendFailedEmail:        "Please email {email} directly.",         // send error when a contact email is set
+        // sendFailedLater:        "Please try again later.",                // send error without a contact email
+        // sending:                "Sending…",             // submit button while a form sends
+        // submitting:             "Submitting…",          // submit button while a review saves
+        // selectOption:           "Select...",            // first option of the service dropdowns
+        // otherOption:            "Other",                // last option of the service dropdowns
+        // dayAvailable:           "Available — click to book",  // tooltip on an open calendar day
+        // ratePerHour:            "/hr",                  // after a public rate, e.g. $40/hr
+        // rateMinHours:           "hr min",               // after the minimum, e.g. 2 hr min
+        // zelleCopied:            "✓ Copied!",            // Zelle button after copying the handle
+        // zelleShow:              "Zelle: {handle}",      // Zelle button when copying fails
     },
 
     // ── Default content ───────────────────────────────────────────────────────
