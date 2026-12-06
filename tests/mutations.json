@@ -700,7 +700,7 @@
   "why": "non-iCal body answered 200"
  },
  {
-  "file": "ical-proxy.php",
+  "file": "hp-lib.php",
   "find": "? $location : null;",
   "replace": "? $location : $location;",
   "run": "php",
@@ -1573,5 +1573,40 @@
   "replace": "array_slice(array_values($raw['answers']), 0, 6)",
   "run": "php",
   "why": "B29: the mailer keeps more than five answers"
+ },
+ {
+  "file": "mailer.php",
+  "find": "if ($form === 'busy_feed') {",
+  "replace": "if ($form === 'busy_feed') { if (false)",
+  "run": "php",
+  "why": "B30: busy_feed without the admin check"
+ },
+ {
+  "file": "mailer.php",
+  "find": "hp_json(['ok' => true, 'dates' => gm_busy_upcoming(",
+  "replace": "hp_json(['ok' => true, 'url' => $state['url'] ?? '', 'dates' => gm_busy_upcoming(",
+  "run": "php",
+  "why": "B30: busy_dates leaks the feed address"
+ },
+ {
+  "file": "hp-lib.php",
+  "find": "if (preg_match('/^TRANSP[^\\n:]*:\\s*TRANSPARENT\\s*$/mi', $block)) continue;",
+  "replace": "",
+  "run": "php",
+  "why": "B30: a \"show as free\" event blocks its day"
+ },
+ {
+  "file": "mailer.php",
+  "find": "$state['dates'] = gm_busy_upcoming($state['dates'] ?? [], $today);",
+  "replace": "$state['dates'] = $state['dates'] ?? [];",
+  "run": "php",
+  "why": "B30: a failed import keeps past busy days"
+ },
+ {
+  "file": "index.html",
+  "find": "AVAILABLE_DATES = AVAILABLE_DATES.filter(d => !BUSY_DATES.has(d));",
+  "replace": "",
+  "run": "pages/busy.test.mjs",
+  "why": "B30: busy days stay on the public calendar"
  }
 ]

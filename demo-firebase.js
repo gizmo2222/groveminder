@@ -65,6 +65,8 @@
         SITE_CONFIG.defaultServices.forEach(s => { if (s.rate) rates[s.id] = s.rate; });
         rates.lawn = { base: '35', min: '1', notes: 'Quoted after a first visit.', public: false };
         save('private', { rates: { services: rates } });
+        // B30: a busy calendar that blocks two of the offered days (the server's busy file stands in here)
+        save('busy', { feed: { host: 'calendar.example.com', dates: [day(9), day(16)], importedAt: Math.floor(now / 1000) - 1200 } });
         localStorage.setItem(SEEDED, '1');
     }
     try {
@@ -172,6 +174,21 @@
 
     // ── Server calls: nothing leaves the browser ─────────────────────────────
     const realFetch = window.fetch.bind(window);
+    const todayIso = () => {
+        const d = new Date();
+        const p = v => String(v).padStart(2, '0');
+        return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+    };
+    const busyUpcoming = () => {
+        const feed = load('busy').feed;
+        const today = todayIso();
+        return feed && Array.isArray(feed.dates) ? feed.dates.filter(d => d >= today) : [];
+    };
+    const busySummary = () => {
+        const feed = load('busy').feed;
+        if (!feed) return { set: false, host: '', count: 0, importedAt: null, error: '' };
+        return { set: true, host: feed.host, count: busyUpcoming().length, importedAt: feed.importedAt ?? null, error: '' };
+    };
     const json = (body, status = 200) =>
         new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
     window.fetch = async (input, init) => {
@@ -182,7 +199,25 @@
             // The admin's reminder status line: a timer that ran an hour ago, no email
             if (form === 'cron_status') {
                 return json({ ok: true, ranAt: Math.floor(Date.now() / 1000) - 3600, ago: 3600,
-                              reminders: { sent: 0, failed: 0, purged: 0, waiting: 0 } });
+                              reminders: { sent: 0, failed: 0, purged: 0, waiting: 0 }, busy: busySummary() });
+            }
+            // B30: the busy calendar, kept in the demo store instead of the server's data folder
+            if (form === 'busy_dates') return json({ ok: true, dates: busyUpcoming() });
+            if (form === 'busy_feed') {
+                let url = '';
+                try { url = String(JSON.parse(init.body).url || '').trim(); } catch { /* ignore */ }
+                if (!url) {
+                    save('busy', {});
+                    return json({ ok: true, host: '', count: 0, importedAt: null, error: '' });
+                }
+                let host = '';
+                try { host = /^https:\/\//i.test(url) ? new URL(url).hostname : ''; } catch { /* not a URL */ }
+                if (!host) return json({ ok: false, error: 'Please use an https:// calendar link.' }, 400);
+                note('Demo: a real site would fetch this calendar every hour and hide its busy days.');
+                const feed = load('busy').feed || {};
+                save('busy', { feed: { host, dates: feed.dates || [], importedAt: Math.floor(Date.now() / 1000) } });
+                const s = busySummary();
+                return json({ ok: true, host: s.host, count: s.count, importedAt: s.importedAt, error: '' });
             }
             note(`Demo: a real site would now send the "${form.replace(/_/g, ' ')}" email.`);
             return json({ ok: true });

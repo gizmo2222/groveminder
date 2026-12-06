@@ -317,9 +317,19 @@ Each run sends the reminders for tomorrow's bookings once it is past 09:00 in th
 | `.github/workflows/deploy.yml` | Deploys the demo on push to `master` |
 | `.github/known_hosts` | Pinned SSH host keys for the demo's server |
 
+### 11. Busy calendar (optional)
+
+The same hourly cron line from step 10 can keep the booking calendar clear of days you are busy. Give the admin panel the secret iCal address of your own calendar (Settings → **Block busy dates automatically**, then **Save busy calendar**). The server fetches it at once and then on every timer run, and the public calendar stops offering any day that has an event in it. Your available dates in Firestore are not changed: remove the address (**Remove**) and those days are offered again.
+
+- An event marked "show as free" (`TRANSP:TRANSPARENT`) or cancelled blocks nothing. A timed event blocks its whole day. Recurring events are expanded for the coming year, as in the manual import.
+- The status line under the field shows how many busy days were found, from which host, and when the feed was last read, or the last error. A failed read keeps the last good list.
+- The address is kept only on the server, in the private `groveminder-data` folder (never in Firestore, never sent back to the page; the field shows only its host). The fetch has the same checks as "Sync from Calendar": `https://` only, no private or internal addresses, at most 5 MB.
+- **Privacy.** Anyone can ask the server for the list of busy days, the same way anyone can see which days the calendar offers. The list has dates only, never titles or times, but it does show which future days have something in that calendar. Use a calendar that holds only what should block bookings, or mark private events as free.
+- This is separate from **Sync from Calendar** above it, which reads a calendar of the days you *are* available and copies them into the availability grid when you click it.
+
 ## Admin features
 
-- **Settings** — email, Venmo, Cash App, Zelle, iCal sync URL, email templates, auto-add to calendar
+- **Settings** — email, Venmo, Cash App, Zelle, iCal sync URL, busy calendar (blocks busy days automatically, see setup step 11), email templates, auto-add to calendar
 - **Emailed .ics recipient** — with the "email me an .ics" method, `cal-push.php` sends the booking to the address saved in Settings → Auto-add to calendar (or, if that is blank, the contact email), read from Firestore on the server; what the page posts is ignored. An `email` in the server calendar file (`groveminder-secrets/calendar.php`) overrides both. Save the address before confirming a booking.
 - **Calendar time zone** — set `timezone` in `site-config.js` (an IANA name such as `"America/Chicago"`) and bookings added to your calendar are placed in that zone, whichever browser you confirm from. Empty, Google events use the admin browser's zone and the emailed or CalDAV `.ics` uses a floating time your calendar reads as its own. A name PHP does not know counts as empty.
 - **Calendar push retry** — when adding a confirmed booking to your calendar fails, its card shows "Retry adding to calendar" until a try succeeds. The button needs a method set in Settings → Auto-add to Calendar; a retry sends no email.

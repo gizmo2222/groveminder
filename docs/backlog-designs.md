@@ -271,3 +271,74 @@ answers in the calendar push (that would touch `cal-push.php`), and questions on
   questions, `publicService()` keeps them; the booking card shows the answers escaped; the CSV column.
 - PHP: `{answers}` in the admin copy, empty in the visitor copy, capped at five, header-injection-safe.
 - Mutations: the rules key check, the visitor-copy blanking, the five-question cap.
+
+## B30: scheduled busy-calendar import
+
+Written 2026-12-06. Status: approved under the standing decision (recommendations taken).
+
+**What it does.** The operator gives a second iCal address, their own busy calendar. Every hourly timer run
+(B14's cron line) the server fetches it, works out which days have an event, and the public booking
+calendar stops offering those days. Nothing is written to Firestore. The existing "Sync from Calendar"
+(feed events become available dates, imported by hand) is unchanged.
+
+**Limits that shape it** (from B14's design): the timer has no admin token and, under App Check enforcement,
+cannot read or write Firestore; a new PHP file would change `tools/deploy.sh`. So the busy feed and its dates
+live in the server's private data folder, and every new entry point goes through `mailer.php`.
+
+**Server (`hp-lib.php`, `mailer.php`, `ical-proxy.php`).**
+- The fetch helpers (`gm_check_url`, `gm_redirect_target`, `gm_make_writer`, `gm_curl_fetch`,
+  `gm_fetch_following` and the two `GM_ICAL_*` caps) move from `ical-proxy.php` to `hp-lib.php` unchanged, so
+  the timer gets the same SSRF guard (https only, public addresses only, each redirect hop rechecked, IP
+  pinned, 5 MB). `ical-proxy.php` keeps its admin check, `fail()` and main block.
+- A PHP port of the admin page's parser, `gm_ical_busy_days($text, $today)` in `hp-lib.php`, with the same
+  rules as `parseIcal()`: unfolded lines, DTSTART/DTEND dates or date-times (a trailing `Z` converted to the
+  site's zone, `hp_site_config()['timezone']` or the server's; TZID and floating times read as written),
+  DTEND exclusive for all-day events, a timed event past midnight covering its last day, the B28 `RRULE`
+  subset (DAILY/WEEKLY/MONTHLY/YEARLY, INTERVAL, COUNT, UNTIL, BYDAY, BYMONTHDAY, BYMONTH) with EXDATE,
+  from today to 366 days ahead, 366 days per event, 500 occurrences per event. Two extra rules for a busy
+  calendar: an event with `TRANSP:TRANSPARENT` ("show as free") or `STATUS:CANCELLED` blocks nothing. A rule
+  it cannot read counts its first occurrence only and is counted as `notExpanded`.
+- One file per site in `hp_data_dir()`: `busy-<hash>.json` (same hash as the reminder files) holding
+  `{url, savedAt, dates, importedAt, error, notExpanded}`. Written with `gm_write_json()` (tmp + rename).
+- `form: "busy_feed"`, admin only (`hp_require_admin()`), body `{url}`: an https address is checked with
+  `gm_check_url()`, saved, and imported at once; the reply is `{ok, host, count, importedAt, error}`. An empty
+  `url` deletes the file, so nothing is blocked any more. The address is never sent back, only its host.
+- `form: "busy_dates"`, public, answered before the bot checks and the mail rate limits (it sends no mail and
+  reads one small file): `{ok: true, dates: [...]}` with today and later only, `[]` with no file. Never the
+  address, the error or anything else.
+- The timer: `gm_cron_run()` runs `gm_busy_import()` after the reminders when the file exists. A failed fetch
+  or a body without `BEGIN:VCALENDAR` keeps the last good dates (past ones dropped) and records the error; a
+  good one replaces them. The heartbeat and `cron_status` gain `busy: {set, host, count, importedAt, error}`.
+- Tests can point the import at a local file with `GM_BUSY_FEED_FILE`, honoured on the command line only (as
+  `GM_NOW` is), so `run.sh` can run the timer end to end without the network.
+
+**Pages.**
+- `index.html`: after `loadConfig()`, one POST `{form: "busy_dates"}` to `mailer.php`; the dates it returns
+  are taken out of the available dates before the calendar renders. Any failure (no PHP, an old server, the
+  preview) is ignored and the calendar shows what it shows today.
+- `admin.html` Settings, under "Import available dates": "Block busy dates automatically" with a URL field
+  (`#cfg-busy`), Save and Remove buttons and a status line from `cron_status` ("12 busy days from
+  calendar.google.com, checked 20 minutes ago", the last error, or "Needs the timer: see the README" when it
+  has never run). The address is not kept in Firestore. The admin calendar marks a busy day that is also
+  available (`.busy`, title "Busy in your calendar, hidden from visitors").
+- `demo-firebase.js` answers the three forms from its local store (two seeded busy days in the demo).
+
+**Who may do what.** Only a signed-in admin can set or remove the feed. Anyone can read the busy dates, the
+same way anyone can see which days the calendar offers. That does show which future days have something in
+that calendar, never titles or times; the README says to use a calendar holding only what should block
+bookings, or to mark private events as free.
+
+**holly-poppins and old themes.** No `SITE_CONFIG` key. Nothing changes until an operator saves a busy feed;
+an old page never sends the new forms; the existing forms and `ical-proxy.php` behave as before.
+
+**Rejected.** Writing `availableDates` (needs a service account, see B14). Reusing the "available dates"
+feed (opposite meaning). Serving the dates from a JSON file in the web root (writes into the web root;
+`mailer.php` already has the data folder). Intersecting with the offered dates on the server (it cannot read
+them under App Check, and a script could ask for every date anyway).
+
+**Proof.** PHP unit checks for the parser (all-day, timed past midnight, UTC conversion, TRANSP, CANCELLED,
+RRULE cases, EXDATE, caps) and the import (keeps last good dates on failure, purges past days); `run.sh`:
+`busy_feed` admin only, https and private-address refusals, clear, `busy_dates` never leaks the address, the
+CLI timer with `GM_BUSY_FEED_FILE`, `cron_status.busy`. Pages: busy days hidden on the public calendar, a
+failed fetch ignored, the admin save/remove/status and the `.busy` mark. Mutation entries for the admin check,
+the address never returned, TRANSP and the past-day purge.

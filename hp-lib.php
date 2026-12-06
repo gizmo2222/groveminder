@@ -261,3 +261,333 @@ function gm_resolve_host($host) {
     foreach ((@gethostbynamel($host) ?: []) as $ip) $v4[] = $ip;
     return array_values(array_unique(array_merge($v4, $v6)));
 }
+
+// ── iCal fetch (moved from ical-proxy.php in B30, unchanged) ───────────────────
+// Used by ical-proxy.php (the admin's Sync from Calendar) and the busy-calendar import.
+
+const GM_ICAL_MAX_BYTES     = 5 * 1024 * 1024;
+const GM_ICAL_MAX_REDIRECTS = 3;
+
+// Checks one URL (the first request, or a redirect hop). Returns the address to
+// pin the request to, or an error. Every resolved address must be public.
+function gm_check_url($url) {
+    $p = parse_url($url);
+    if (!filter_var($url, FILTER_VALIDATE_URL) || !$p || strtolower($p['scheme'] ?? '') !== 'https' || empty($p['host'])
+        || isset($p['user']) || isset($p['pass'])) {
+        return ['ok' => false, 'status' => 400, 'error' => 'Please use an https:// calendar link.'];
+    }
+    $ips = gm_resolve_host($p['host']);
+    if (!$ips) return ['ok' => false, 'status' => 502, 'error' => 'Could not find that calendar address.'];
+    foreach ($ips as $ip) {
+        if (!gm_ip_is_public($ip)) {
+            return ['ok' => false, 'status' => 400, 'error' => 'That calendar address points to a private or internal network, so it can\'t be used.'];
+        }
+    }
+    $host = trim($p['host'], '[]');
+    return ['ok' => true, 'host' => $host, 'port' => $p['port'] ?? 443, 'ip' => $ips[0], 'literal' => (bool)filter_var($host, FILTER_VALIDATE_IP)];
+}
+
+// Turns a Location header into an absolute https URL, or null.
+function gm_redirect_target($base, $location) {
+    $location = trim($location);
+    if ($location === '' || preg_match('/[\x00-\x20\x7f]/', $location)) return null;
+    $p = parse_url($base);
+    if (!$p || empty($p['host'])) return null;
+    $origin = 'https://' . $p['host'] . (isset($p['port']) ? ':' . $p['port'] : '');
+    if (preg_match('#^[a-z][a-z0-9+.-]*:#i', $location)) return preg_match('#^https://#i', $location) ? $location : null;
+    if (strpos($location, '//') === 0) return 'https:' . $location;
+    if ($location[0] === '/') return $origin . $location;
+    $dir = preg_replace('#[^/]*$#', '', $p['path'] ?? '/');
+    return $origin . ($dir === '' ? '/' : $dir) . $location;
+}
+
+// Collects the body, and stops the transfer as soon as it passes $limit bytes.
+function gm_make_writer($limit, &$state) {
+    $state = ['bytes' => 0, 'body' => '', 'toobig' => false];
+    return function ($ch, $chunk) use ($limit, &$state) {
+        $state['bytes'] += strlen($chunk);
+        if ($state['bytes'] > $limit) { $state['toobig'] = true; $state['body'] = ''; return 0; }
+        $state['body'] .= $chunk;
+        return strlen($chunk);
+    };
+}
+
+// One request with no redirects, pinned to the address that gm_check_url approved.
+function gm_curl_fetch($url, $check) {
+    $location = '';
+    $writer = gm_make_writer(GM_ICAL_MAX_BYTES, $state);
+    $ch = curl_init($url);
+    $opts = [
+        CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_PROXY          => '',
+        CURLOPT_PROTOCOLS      => CURLPROTO_HTTPS,
+        CURLOPT_TIMEOUT        => 10,
+        CURLOPT_USERAGENT      => 'GroveMinder/1.0 iCal-Proxy',
+        CURLOPT_WRITEFUNCTION  => $writer,
+        CURLOPT_HEADERFUNCTION => function ($ch, $line) use (&$location) {
+            if (stripos($line, 'location:') === 0) $location = trim(substr($line, 9));
+            return strlen($line);
+        },
+    ];
+    if (empty($check['literal'])) {
+        $ip = strpos($check['ip'], ':') !== false ? '[' . $check['ip'] . ']' : $check['ip'];
+        $opts[CURLOPT_RESOLVE] = [$check['host'] . ':' . $check['port'] . ':' . $ip];
+    }
+    curl_setopt_array($ch, $opts);
+    curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err  = curl_error($ch);
+    curl_close($ch);
+    return ['code' => $code, 'body' => $state['body'], 'location' => $location, 'toobig' => $state['toobig'], 'error' => $err];
+}
+
+// Fetches $url, following at most GM_ICAL_MAX_REDIRECTS redirects by hand and
+// checking every hop. $fetch(url, check) does one request. Returns ['body' => ...]
+// or ['status' => the HTTP code to answer with, 'error' => message].
+function gm_fetch_following($url, $fetch = 'gm_curl_fetch') {
+    for ($hop = 0; $hop <= GM_ICAL_MAX_REDIRECTS; $hop++) {
+        $check = gm_check_url($url);
+        if (!$check['ok']) return ['status' => $check['status'], 'error' => $check['error']];
+        $r = $fetch($url, $check);
+        if (!empty($r['toobig'])) return ['status' => 502, 'error' => 'The calendar feed is larger than 5 MB, so it was not read.'];
+        if ($r['code'] >= 300 && $r['code'] < 400 && $r['location'] !== '') {
+            $url = gm_redirect_target($url, $r['location']);
+            if ($url === null) return ['status' => 502, 'error' => 'The calendar address redirected somewhere that can\'t be used.'];
+            continue;
+        }
+        if (!empty($r['error'])) return ['status' => 502, 'error' => 'Could not fetch the calendar URL: ' . $r['error']];
+        if ($r['code'] < 200 || $r['code'] >= 300) return ['status' => 502, 'error' => 'Could not fetch the calendar URL'];
+        return ['body' => $r['body']];
+    }
+    return ['status' => 502, 'error' => 'The calendar address redirected too many times.'];
+}
+
+// ── Busy calendar parser (B30) ────────────────────────────────────────────────
+// A port of admin.html parseIcal() and its helpers, for the timer's busy-calendar import:
+// which days from $today on have an event. Same rules as the admin page (DTEND exclusive
+// for all-day events, a timed event past midnight covers its last day, the B28 RRULE subset
+// with EXDATE from today to 366 days ahead, 366 days and 500 occurrences per event), plus
+// two for a busy calendar: TRANSP:TRANSPARENT ("show as free") and STATUS:CANCELLED block
+// nothing. A trailing Z is read in $zone (SITE_CONFIG.timezone, else the server's zone);
+// TZID and floating times are read as written. Dates are Y-m-d strings, counted at UTC noon.
+
+const GM_BUSY_MAX_EVENT_DAYS  = 366;
+const GM_BUSY_MAX_OCCURRENCES = 500;
+
+function gm_iso_add($iso, $n) {
+    return gmdate('Y-m-d', strtotime($iso . 'T12:00:00Z') + 86400 * $n);
+}
+
+function gm_iso_diff($a, $b) {
+    return (int)round((strtotime($b . 'T12:00:00Z') - strtotime($a . 'T12:00:00Z')) / 86400);
+}
+
+function gm_iso_wd($iso) {
+    return (int)gmdate('w', strtotime($iso . 'T12:00:00Z'));
+}
+
+// Year and month may overflow (month 13 is next January); the day must fit the month.
+function gm_iso_ymd($y, $m, $d) {
+    $t = $y * 12 + $m - 1;
+    return sprintf('%04d-%02d-%02d', intdiv($t, 12), $t % 12 + 1, $d);
+}
+
+function gm_days_in_month($y, $m) {
+    $t = $y * 12 + $m - 1;
+    return (int)gmdate('t', gmmktime(12, 0, 0, $t % 12 + 1, 1, intdiv($t, 12)));
+}
+
+// An iCal date or date-time: ['iso' => Y-m-d, 'timed' => bool, 'hms' => 'HHMMSS'], or null.
+function gm_ical_dt($val, $tz) {
+    if (!preg_match('/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?/', (string)$val, $m)) return null;
+    $y = (int)$m[1]; $mo = (int)$m[2]; $d = (int)$m[3];
+    if (!checkdate($mo, $d, $y)) return null;
+    $timed = isset($m[4]) && $m[4] !== '';
+    if ($timed && ((int)$m[4] > 23 || (int)$m[5] > 59 || (int)$m[6] > 60)) return null;
+    $iso = sprintf('%04d-%02d-%02d', $y, $mo, $d);
+    $hms = $timed ? $m[4] . $m[5] . $m[6] : '000000';
+    if ($timed && ($m[7] ?? '') === 'Z') {
+        $dt  = (new DateTimeImmutable(sprintf('%sT%s:%s:%02d', $iso, $m[4], $m[5], min(59, (int)$m[6])), new DateTimeZone('UTC')))->setTimezone($tz);
+        $iso = $dt->format('Y-m-d');
+        $hms = $dt->format('His');
+    }
+    return ['iso' => $iso, 'timed' => $timed, 'hms' => $hms];
+}
+
+// Days an event covers from its start date (eventDays() in admin.html).
+function gm_ical_event_days($start, $endDT) {
+    $end = $endDT ? $endDT['iso'] : null;
+    if (!$end || $end <= $start) return 1;
+    if ($endDT['timed'] && $endDT['hms'] !== '000000') $end = gm_iso_add($end, 1);
+    return gm_iso_diff($start, $end);
+}
+
+// Adds an event's days from today on, at most 366 of them (addSpan() in admin.html).
+function gm_ical_add_span(&$dates, $start, $days, $today) {
+    if ($days <= 1) { $dates[$start] = true; return; }
+    $cur = $start < $today ? $today : $start;
+    $fin = gm_iso_add($start, $days);
+    $cap = gm_iso_add($cur, GM_BUSY_MAX_EVENT_DAYS);
+    if ($fin > $cap) $fin = $cap;
+    for (; $cur < $fin; $cur = gm_iso_add($cur, 1)) $dates[$cur] = true;
+}
+
+// EXDATE values (any number of lines, comma lists, dates or date-times), as a set of dates.
+function gm_ical_exdates($block, $tz) {
+    $out = [];
+    preg_match_all('/^EXDATE[^\n:]*:(.*)$/m', $block, $all);
+    foreach ($all[1] as $line) {
+        foreach (explode(',', $line) as $v) { $dt = gm_ical_dt(trim($v), $tz); if ($dt) $out[$dt['iso']] = true; }
+    }
+    return $out;
+}
+
+// The RRULE parts the import can expand (parseRrule() in admin.html), or null.
+function gm_rrule_parse($str, $tz) {
+    $rule = ['freq' => null, 'interval' => 1, 'count' => null, 'until' => null, 'byday' => [], 'bymonthday' => [], 'bymonth' => []];
+    $num  = function ($v, $lo, $hi) { return preg_match('/^[+-]?\d+$/D', $v) && (int)$v >= $lo && (int)$v <= $hi && (int)$v !== 0; };
+    $wds  = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+    foreach (explode(';', $str) as $part) {
+        $kv = explode('=', $part); $k = $kv[0]; $v = $kv[1] ?? '';
+        $list = explode(',', $v);
+        $every = function ($test) use ($list) { foreach ($list as $x) if (!$test($x)) return false; return true; };
+        if ($k === 'FREQ' && in_array($v, ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'], true)) $rule['freq'] = $v;
+        elseif ($k === 'INTERVAL' && $num($v, 1, 9999)) $rule['interval'] = (int)$v;
+        elseif ($k === 'COUNT' && $num($v, 1, 99999)) $rule['count'] = (int)$v;
+        elseif ($k === 'UNTIL' && ($u = gm_ical_dt($v, $tz))) $rule['until'] = $u['iso'];
+        elseif ($k === 'BYDAY' && $every(function ($x) { return preg_match('/^([+-]?[1-5])?(SU|MO|TU|WE|TH|FR|SA)$/D', $x); })) {
+            $rule['byday'] = array_map(function ($x) use ($wds) { return ['n' => (int)$x, 'wd' => array_search(substr($x, -2), $wds, true)]; }, $list);
+        }
+        elseif ($k === 'BYMONTHDAY' && $every(function ($x) use ($num) { return $num($x, -31, 31); })) $rule['bymonthday'] = array_map('intval', $list);
+        elseif ($k === 'BYMONTH' && $every(function ($x) use ($num) { return $num($x, 1, 12); })) $rule['bymonth'] = array_map('intval', $list);
+        elseif ($k !== 'WKST') return null;
+    }
+    $f = $rule['freq'];
+    if (!$f) return null;
+    if ($rule['byday'] && $f !== 'WEEKLY' && $f !== 'MONTHLY') return null;
+    if ($f === 'WEEKLY') foreach ($rule['byday'] as $b) if ($b['n']) return null;
+    if ($rule['bymonthday'] && $f !== 'MONTHLY') return null;
+    if ($rule['bymonth'] && $f !== 'YEARLY') return null;
+    return $rule;
+}
+
+// Start dates of a recurring event's occurrences in [$from, $horizon), EXDATEs removed
+// (expandRrule() in admin.html). COUNT counts from DTSTART; UNTIL is inclusive.
+function gm_rrule_expand($start, $rule, $exdates, $from, $horizon) {
+    $out  = [];
+    $seen = 0;
+    for ($k = $rule['count'] ? 0 : gm_rrule_periods_before($start, $rule, $from); ; $k += $rule['interval']) {
+        $period = gm_rrule_period($start, $rule, $k);
+        if ($period['first'] >= $horizon || ($rule['until'] && $period['first'] > $rule['until'])) return $out;
+        foreach ($period['days'] as $day) {
+            if ($day < $start) continue;
+            if ($rule['until'] && $day > $rule['until']) return $out;
+            if ($rule['count'] && ++$seen > $rule['count']) return $out;
+            if ($day >= $horizon) return $out;
+            if ($day >= $from && !isset($exdates[$day])) {
+                $out[] = $day;
+                if (count($out) >= GM_BUSY_MAX_OCCURRENCES) return $out;
+            }
+        }
+    }
+}
+
+// Whole periods that can be skipped before $from (only without COUNT).
+function gm_rrule_periods_before($start, $rule, $from) {
+    if ($from <= $start) return 0;
+    [$sy, $sm] = array_map('intval', explode('-', $start));
+    [$fy, $fm] = array_map('intval', explode('-', $from));
+    $gap = gm_iso_diff($start, $from);
+    $f = $rule['freq'];
+    $units = $f === 'DAILY' ? $gap : ($f === 'WEEKLY' ? intdiv($gap, 7) : ($f === 'MONTHLY' ? ($fy - $sy) * 12 + $fm - $sm : $fy - $sy));
+    return max(0, intdiv($units, $rule['interval']) - 1) * $rule['interval'];
+}
+
+// Period $k in FREQ units from DTSTART's period: its first day and its candidate dates, sorted.
+function gm_rrule_period($start, $rule, $k) {
+    [$y, $m, $d] = array_map('intval', explode('-', $start));
+    if ($rule['freq'] === 'DAILY') {
+        $day = gm_iso_add($start, $k);
+        return ['first' => $day, 'days' => [$day]];
+    }
+    if ($rule['freq'] === 'WEEKLY') {
+        $monday = gm_iso_add($start, $k * 7 - (gm_iso_wd($start) + 6) % 7);
+        if (!$rule['byday']) return ['first' => $monday, 'days' => [gm_iso_add($start, $k * 7)]];
+        $offs = array_map(function ($b) { return ($b['wd'] + 6) % 7; }, $rule['byday']);
+        sort($offs);
+        return ['first' => $monday, 'days' => array_map(function ($o) use ($monday) { return gm_iso_add($monday, $o); }, $offs)];
+    }
+    if ($rule['freq'] === 'MONTHLY') {
+        $first = gm_iso_ymd($y, $m + $k, 1);
+        return ['first' => $first, 'days' => gm_rrule_month_days($first, $rule, $d)];
+    }
+    // YEARLY: DTSTART's day in DTSTART's month or each BYMONTH; skipped where the month lacks it
+    $yr = $y + $k;
+    $months = $rule['bymonth'] ?: [$m];
+    sort($months);
+    $days = [];
+    foreach ($months as $mo) if ($d <= gm_days_in_month($yr, $mo)) $days[] = gm_iso_ymd($yr, $mo, $d);
+    return ['first' => gm_iso_ymd($yr, 1, 1), 'days' => $days];
+}
+
+// The days of one month a MONTHLY rule picks (monthDays() in admin.html).
+function gm_rrule_month_days($first, $rule, $dtDay) {
+    [$y, $m] = array_map('intval', explode('-', $first));
+    $dim = gm_days_in_month($y, $m);
+    $picked = array_map(function ($n) use ($dim) { return $n > 0 ? $n : $dim + 1 + $n; }, $rule['bymonthday']);
+    if ($rule['byday']) {
+        $fwd = gm_iso_wd($first);
+        $byday = [];
+        foreach ($rule['byday'] as $b) {
+            $all = [];
+            for ($day = 1 + ($b['wd'] - $fwd + 7) % 7; $day <= $dim; $day += 7) $all[] = $day;
+            if (!$b['n']) { $byday = array_merge($byday, $all); continue; }
+            $i = $b['n'] > 0 ? $b['n'] - 1 : count($all) + $b['n'];
+            if (isset($all[$i])) $byday[] = $all[$i];
+        }
+        $picked = $rule['bymonthday'] ? array_values(array_intersect($picked, $byday)) : $byday;
+    } elseif (!$rule['bymonthday']) {
+        $picked = [$dtDay];
+    }
+    $picked = array_filter(array_unique($picked), function ($day) use ($dim) { return $day >= 1 && $day <= $dim; });
+    sort($picked);
+    return array_map(function ($day) use ($y, $m) { return gm_iso_ymd($y, $m, $day); }, $picked);
+}
+
+// The busy days of a feed from $today on: ['dates' => sorted Y-m-d list, 'notExpanded' => the
+// recurring events whose rule could not be read (each keeps its first occurrence only)].
+function gm_ical_busy_days($text, $today, $zone = null) {
+    if ($zone === null) $zone = function_exists('hp_site_config') ? hp_site_config()['timezone'] : '';
+    $tz = new DateTimeZone(is_string($zone) && in_array($zone, timezone_identifiers_list(), true) ? $zone : date_default_timezone_get());
+    $horizon = gm_iso_add($today, GM_BUSY_MAX_EVENT_DAYS);
+    $text = preg_replace('/\n[ \t]/', '', str_replace(["\r\n", "\r"], "\n", (string)$text));
+    $dates = [];
+    $notExpanded = 0;
+    foreach (array_slice(explode('BEGIN:VEVENT', $text), 1) as $block) {
+        $endAt = strpos($block, 'END:VEVENT');
+        if ($endAt !== false) $block = substr($block, 0, $endAt);
+        if (preg_match('/^TRANSP[^\n:]*:\s*TRANSPARENT\s*$/mi', $block)) continue;   // "show as free"
+        if (preg_match('/^STATUS[^\n:]*:\s*CANCELLED\s*$/mi', $block)) continue;
+        if (!preg_match('/^DTSTART[^\n:]*:([\dTZ ]+)/m', $block, $s)) continue;
+        $startDT = gm_ical_dt(trim($s[1]), $tz);
+        if (!$startDT) continue;
+        $start = $startDT['iso'];
+        $endDT = preg_match('/^DTEND[^\n:]*:([\dTZ ]+)/m', $block, $e) ? gm_ical_dt(trim($e[1]), $tz) : null;
+        $days  = gm_ical_event_days($start, $endDT);
+        $rule  = null;
+        if (preg_match('/^RRULE[^\n:]*:(.*)$/m', $block, $r)) {
+            $rule = gm_rrule_parse(trim($r[1]), $tz);
+            if (!$rule) $notExpanded++;
+        }
+        if ($rule) {
+            $from = gm_iso_add($today, 1 - $days);   // an occurrence that began earlier but still runs today
+            foreach (gm_rrule_expand($start, $rule, gm_ical_exdates($block, $tz), $from, $horizon) as $day) gm_ical_add_span($dates, $day, $days, $today);
+        } else {
+            gm_ical_add_span($dates, $start, $days, $today);
+        }
+    }
+    $out = array_values(array_filter(array_map('strval', array_keys($dates)), function ($d) use ($today) { return $d >= $today; }));
+    sort($out);
+    return ['dates' => $out, 'notExpanded' => $notExpanded];
+}
+

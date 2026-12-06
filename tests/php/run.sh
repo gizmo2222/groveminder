@@ -619,9 +619,9 @@ check 'calpush-4: the 61st push in a day is 429' 'HTTP429' "$(post -d '{"method"
 check 'calpush-4: ...and says why' 'Too many calendar pushes' "$(post -d '{"method":"none"}' $A/cal-push.php)"
 rm -f "$CPB"
 
-# ical-proxy.php, the part after the fetch: a copy whose network call is a stub
+# ical-proxy.php and busy_feed, the part after the fetch: a copy whose network call (in hp-lib.php) is a stub
 mkdir -p "$WORK/ip"; cp "$WORK/admin"/* "$WORK/ip/"
-python -I - "$WORK/ip/ical-proxy.php" <<'EOF'
+python -I - "$WORK/ip/hp-lib.php" <<'EOF'
 import sys
 p = sys.argv[1]
 s = open(p, encoding='utf-8', newline='').read()
@@ -633,6 +633,7 @@ stub = '''function gm_curl_fetch($url, $check) {
     if ($m === "err") { $r["code"] = 0; $r["body"] = ""; $r["error"] = "Connection timed out"; }
     if ($m === "big") $r["toobig"] = true;
     if ($m === "redir") { $r["code"] = 302; $r["body"] = ""; $r["location"] = "https://127.0.0.1/secret"; }
+    if ($m === "busy") $r["body"] = "BEGIN:VCALENDAR\\nBEGIN:VEVENT\\nDTSTART;VALUE=DATE:20300610\\nEND:VEVENT\\nBEGIN:VEVENT\\nDTSTART;VALUE=DATE:20300611\\nTRANSP:TRANSPARENT\\nEND:VEVENT\\nEND:VCALENDAR";
     return $r;
 }
 function gm_curl_fetch_real('''
@@ -657,6 +658,18 @@ check 'ical-proxy: a URL with a login is 400' 'HTTP400' "$(post -d '{"url":"http
 check 'ical-proxy: a URL with a space in the host is 400' 'HTTP400' "$(post -d '{"url":"https://bad%20host/a.ics"}' "$I/ical-proxy.php?mode=ok")"
 check 'ical-proxy: an explicit port is accepted' 'HTTP200' "$(post -d '{"url":"https://93.184.216.34:8443/a.ics"}' "$I/ical-proxy.php?mode=ok")"
 check 'ical-proxy: an IPv6 literal is accepted' 'HTTP200' "$(post -g -d '{"url":"https://[2606:4700:4700::1111]/a.ics"}' "$I/ical-proxy.php?mode=ok")"
+# B30: busy_feed saves and imports at once (admin check skipped in this copy)
+BU='https://93.184.216.34/private/zz-secret-token.ics'
+r=$(post -d "{\"form\":\"busy_feed\",\"url\":\"$BU\"}" "$I/mailer.php?mode=busy")
+check 'B30 busy_feed: a good feed is saved and imported at once' '"ok":true,"host":"93.184.216.34","count":1' "$r"
+refute '  ...the reply never has the address' 'zz-secret-token' "$r"
+check '  ...and the busy file keeps it' 'zz-secret-token' "$(cat "$(RL "$WORK/ip" busy)")"
+r=$(post -d '{"form":"busy_dates"}' "$I/mailer.php")
+check 'B30 busy_dates: the busy day is public, the "show as free" one is not' '{"ok":true,"dates":["2030-06-10"]}' "$r"
+refute '  ...and never the address' 'zz-secret-token' "$r"
+refute '  ...nor its host' '93.184' "$r"
+r=$(post -d "{\"form\":\"busy_feed\",\"url\":\"$BU\"}" "$I/mailer.php?mode=html")
+check 'B30 busy_feed: a page that is not a calendar is saved with its error' 'did not return a calendar feed' "$r"
 kill $PHPI 2>/dev/null
 
 # B13c: {bookingLink} in the operator's booking mail only
@@ -838,6 +851,46 @@ rm -f "$CB"; rm -rf "$WORK/groveminder-secrets"
 mv "$WORK/admin/settings.bak" "$WORK/admin/settings.json"
 UNIT=$(php "$ROOT/tests/php/reminders_unit.php" "$ROOT" 2>&1); echo "$UNIT" | grep -v '^ok'
 check 'B14b reminder unit checks (queue, 09:00, tries, cap, purge, key file)' 'fail 0' "$UNIT"
+
+# ── B30: busy calendar ────────────────────────────────────────────────────────
+# busy_feed and busy_dates on $U and $A; the CLI timer with GM_BUSY_FEED_FILE for the feed.
+BF=$(RL "$WORK/admin" busy); rm -f "$BF"
+check 'B30 busy_feed admin only: no token is refused' 'HTTP401' "$(post -d '{"form":"busy_feed","url":"https://93.184.216.34/a.ics"}' $U/mailer.php)"
+check 'B30 busy_feed admin only: a token Firestore does not accept is refused' 'HTTP403' "$(post -H "X-Firebase-Token: $(jwt '{"user_id":"abc123"}')" -d '{"form":"busy_feed","url":""}' $U/mailer.php)"
+check 'B30 busy_feed refuses http://' 'HTTP400' "$(post -d '{"form":"busy_feed","url":"http://93.184.216.34/a.ics"}' $A/mailer.php)"
+check 'B30 busy_feed refuses a loopback address' 'private or internal' "$(post -d '{"form":"busy_feed","url":"https://127.0.0.1:9/a.ics"}' $A/mailer.php)"
+check 'B30 busy_feed refuses a name that resolves to loopback' 'HTTP400' "$(post -d '{"form":"busy_feed","url":"https://localhost/a.ics"}' $A/mailer.php)"
+check 'B30 busy_feed refuses the metadata address' 'HTTP400' "$(post -d '{"form":"busy_feed","url":"https://169.254.169.254/latest/"}' $A/mailer.php)"
+check 'B30 busy_feed refuses a missing url' 'HTTP400' "$(post -d '{"form":"busy_feed"}' $A/mailer.php)"
+check '  ...and none of them saved a feed' 'none' "$([ -f "$BF" ] && echo saved || echo none)"
+check 'B30 busy_dates with no feed is an empty list' '{"ok":true,"dates":[]} HTTP200' "$(post -d '{"form":"busy_dates"}' $U/mailer.php)"
+check 'B30 busy_dates needs no bot fields' 'HTTP200' "$(post -d '{"form":"busy_dates","website":"x"}' $U/mailer.php)"
+printf '{"url":"https://93.184.216.34/zz-secret-token.ics","dates":["2020-01-01"]}' > "$BF"
+printf 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20300612\r\nDTEND;VALUE=DATE:20300614\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20300620\r\nSTATUS:CANCELLED\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' > "$WORK/busy.ics"
+r=$(GM_BUSY_FEED_FILE="$WORK/busy.ics" cron '2030-06-09 08:00')
+check 'B30 CLI timer: the same run imports the busy calendar' '"busy":{"set":true,"host":"93.184.216.34","count":2' "$r"
+refute '  ...without printing the address' 'zz-secret-token' "$r"
+check '  ...and the file holds the busy days, the cancelled one left out' '"dates":["2030-06-12","2030-06-13"]' "$(cat "$BF")"
+r=$(post -d '{"form":"busy_dates"}' $A/mailer.php)
+check 'B30 busy_dates: the public list' '{"ok":true,"dates":["2030-06-12","2030-06-13"]}' "$r"
+refute '  ...never the address' 'zz-secret-token' "$r"
+r=$(post -d '{"form":"cron_status"}' $A/mailer.php)
+check 'B30 cron_status: busy, with host and count' '"busy":{"set":true,"host":"93.184.216.34","count":2' "$r"
+refute '  ...but not the address' 'zz-secret-token' "$r"
+r=$(GM_BUSY_FEED_FILE="$WORK/missing.ics" cron '2030-06-13 08:00')
+check 'B30 CLI timer: a failed import keeps the last good dates, past ones dropped' '"count":1,' "$r"
+check '  ...and records the error' 'Could not read' "$r"
+check '  ...in the file' '"dates":["2030-06-13"]' "$(cat "$BF")"
+r=$(GM_BUSY_FEED_FILE="$WORK/busy.ics" post -d '{"form":"busy_feed","url":"https://127.0.0.1/a.ics"}' $A/mailer.php)
+check 'B30 busy_feed on the web still checks the address' 'private or internal' "$r"
+r=$(post -d '{"form":"busy_feed","url":""}' $A/mailer.php)
+check 'B30 busy_feed: an empty url removes the feed' '"ok":true,"host":"","count":0' "$r"
+check '  ...the file is gone' 'gone' "$([ -f "$BF" ] && echo still || echo gone)"
+check '  ...so nothing is busy any more' '"dates":[]' "$(post -d '{"form":"busy_dates"}' $A/mailer.php)"
+check '  ...and the status says not set' '"busy":{"set":false' "$(post -d '{"form":"cron_status"}' $A/mailer.php)"
+check 'B30 CLI timer: with no feed the busy job is skipped' '"busy":null' "$(cron '2030-06-13 09:00')"
+UNIT=$(php "$ROOT/tests/php/busy_unit.php" "$ROOT" 2>&1); echo "$UNIT" | grep -v '^ok'
+check 'B30 busy unit checks (parser, TRANSP, CANCELLED, RRULE, caps, import, save)' 'fail 0' "$UNIT"
 
 # Rate limit: 5 per hour per IP
 fresh

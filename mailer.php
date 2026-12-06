@@ -12,7 +12,8 @@
 //   • confirm/decline and review-request messages require a signed-in admin
 //
 // It is also the timer's entry (B14): the day-before reminders queued on Confirm
-// go out from here, run by a host cron line or a keyed POST (see gm_cron_run()).
+// go out from here, run by a host cron line or a keyed POST (see gm_cron_run()), and
+// the same run refreshes the busy calendar (B30, busy_feed and busy_dates below).
 // ─────────────────────────────────────────────────────────────────────────────
 
 require __DIR__ . '/hp-lib.php';
@@ -56,6 +57,21 @@ if ($form === 'cron') {
 if ($form === 'cron_status') {
     hp_require_admin();
     hp_json(gm_cron_status());
+}
+// B30, the busy calendar. busy_feed (admin): save {url} and import it at once, or remove it
+// with an empty url. busy_dates (anyone): the busy days from today on, and nothing else.
+// It sends no mail and reads one small file, so it comes before the bot checks and limits.
+if ($form === 'busy_feed') {
+    hp_require_admin();
+    $url = is_string($in['url'] ?? null) ? trim($in['url']) : null;
+    if ($url === null) hp_json(['ok' => false, 'error' => 'Missing url'], 400);
+    [$code, $reply] = gm_busy_save($url, gm_now());
+    hp_json($reply, $code);
+}
+if ($form === 'busy_dates') {
+    $paths = gm_reminder_paths();
+    $state = !empty($paths['busy']) ? gm_read_json($paths['busy']) : [];
+    hp_json(['ok' => true, 'dates' => gm_busy_upcoming($state['dates'] ?? [], gm_now()->format('Y-m-d'))]);
 }
 
 if (!isset(FORMS[$form])) hp_json(['ok' => false, 'error' => 'Unknown form'], 400);
@@ -263,13 +279,14 @@ function gm_valid_date($d) {
     return is_string($d) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $d, $m) === 1 && checkdate((int)$m[2], (int)$m[3], (int)$m[1]);
 }
 
-// The queue, its lock and the heartbeat. Named per site, like the rate-limit files, since
+// The queue, its lock, the heartbeat and the busy calendar (B30). Named per site, like the rate-limit files, since
 // two sites in one parent folder share groveminder-data. null when there is no data folder.
 function gm_reminder_paths() {
     $dir = hp_data_dir();
     if ($dir === '') return null;
     $site = substr(md5(__DIR__), 0, 12);
-    return ['queue' => "{$dir}/reminders-{$site}.json", 'lock' => "{$dir}/reminders-{$site}.lock", 'beat' => "{$dir}/cron-last-{$site}.json"];
+    return ['queue' => "{$dir}/reminders-{$site}.json", 'lock' => "{$dir}/reminders-{$site}.lock", 'beat' => "{$dir}/cron-last-{$site}.json",
+            'busy' => "{$dir}/busy-{$site}.json"];
 }
 
 function gm_read_json($file) {
@@ -315,8 +332,9 @@ function gm_drop_reminder($id, $paths = null) {
 //   • from 09:00 local time (gm_now()'s zone), send each unsent entry dated tomorrow; never a
 //     past or same-day booking. sentAt marks a send mail() accepted; a refusal is tried again on
 //     the next run, three tries at most. At most 50 tries a run.
-// Then it writes the heartbeat that cron_status reads. $send is the mail function (tests stub it).
-function gm_cron_run($now, $paths = null, $send = 'gm_send_mail') {
+// Then it refreshes the busy calendar (B30) and writes the heartbeat that cron_status reads.
+// $send is the mail function and $fetch the one-request fetch (tests stub both).
+function gm_cron_run($now, $paths = null, $send = 'gm_send_mail', $fetch = 'gm_curl_fetch') {
     $paths = $paths ?? gm_reminder_paths();
     if (!$paths) return ['ok' => false, 'error' => 'No writable data folder'];
     $today    = $now->format('Y-m-d');
@@ -342,19 +360,114 @@ function gm_cron_run($now, $paths = null, $send = 'gm_send_mail') {
             if ($tries < 3) $counts['waiting']++;
         }
     }, $paths);
-    $beat = ['ranAt' => $now->getTimestamp(), 'ok' => $saved, 'reminders' => $counts];
+    $busy = gm_busy_import($now, $paths, $fetch);
+    $beat = ['ranAt' => $now->getTimestamp(), 'ok' => $saved, 'reminders' => $counts, 'busy' => $busy];
     gm_write_json($paths['beat'], $beat);
-    return $saved ? ['ok' => true, 'reminders' => $counts] : ['ok' => false, 'error' => 'The reminder queue could not be saved', 'reminders' => $counts];
+    return $saved ? ['ok' => true, 'reminders' => $counts, 'busy' => $busy]
+                  : ['ok' => false, 'error' => 'The reminder queue could not be saved', 'reminders' => $counts, 'busy' => $busy];
 }
 
 // For the admin's status line. ranAt is a Unix time and ago the seconds since, both null
-// when the timer has never run (no cron line yet).
+// when the timer has never run (no cron line yet). busy is read from the busy file itself,
+// so a feed saved a minute ago shows before the timer next runs.
 function gm_cron_status($paths = null) {
     $paths = $paths ?? gm_reminder_paths();
     $beat  = $paths ? gm_read_json($paths['beat']) : [];
     $ranAt = is_int($beat['ranAt'] ?? null) ? $beat['ranAt'] : null;
     return ['ok' => true, 'ranAt' => $ranAt, 'ago' => $ranAt === null ? null : max(0, time() - $ranAt),
-            'reminders' => is_array($beat['reminders'] ?? null) ? $beat['reminders'] : null];
+            'reminders' => is_array($beat['reminders'] ?? null) ? $beat['reminders'] : null,
+            'busy' => gm_busy_summary(!empty($paths['busy']) ? gm_read_json($paths['busy']) : [], gm_now()->format('Y-m-d'))];
+}
+
+// ── Busy calendar (B30) ───────────────────────────────────────────────────────
+// The operator's own busy calendar, fetched by the timer; the public page hides its days.
+// Nothing goes to Firestore (the timer cannot write it): one file per site in the data
+// folder, {url, savedAt, dates, importedAt, error, notExpanded}. The address never leaves
+// the server; the admin sees only its host, visitors only the dates.
+
+// The saved dates from $today on, valid dates only.
+function gm_busy_upcoming($dates, $today) {
+    $out = array_values(array_filter(is_array($dates) ? $dates : [], function ($d) use ($today) { return gm_valid_date($d) && $d >= $today; }));
+    sort($out);
+    return $out;
+}
+
+function gm_busy_host($url) {
+    $h = is_string($url) ? parse_url($url, PHP_URL_HOST) : null;
+    return is_string($h) ? trim($h, '[]') : '';
+}
+
+// What the admin may see: never the address itself.
+function gm_busy_summary($state, $today) {
+    $set = is_string($state['url'] ?? null) && $state['url'] !== '';
+    return ['set' => $set, 'host' => $set ? gm_busy_host($state['url']) : '',
+            'count' => $set ? count(gm_busy_upcoming($state['dates'] ?? [], $today)) : 0,
+            'importedAt' => is_int($state['importedAt'] ?? null) ? $state['importedAt'] : null,
+            'error' => $set && is_string($state['error'] ?? null) ? $state['error'] : ''];
+}
+
+// The feed's body or an error. GM_BUSY_FEED_FILE (a local file) stands in for the fetch in
+// the tests, and is honoured only on the command line, never in a web request.
+function gm_busy_fetch($url, $fetch = 'gm_curl_fetch') {
+    $file = PHP_SAPI === 'cli' ? getenv('GM_BUSY_FEED_FILE') : false;
+    if ($file) {
+        $r = @file_get_contents($file);
+        $r = $r === false ? ['error' => 'Could not read GM_BUSY_FEED_FILE'] : ['body' => $r];
+    } else {
+        $r = gm_fetch_following($url, $fetch);
+    }
+    if (!isset($r['body'])) return ['error' => (string)($r['error'] ?? 'Could not fetch the calendar.')];
+    if (strpos($r['body'], 'BEGIN:VCALENDAR') === false) return ['error' => 'That address did not return a calendar feed.'];
+    return ['body' => $r['body']];
+}
+
+// One import: a good feed replaces the dates; a failure keeps the last good ones (past days
+// dropped) and records the error.
+function gm_busy_refresh($state, $now, $fetch = 'gm_curl_fetch') {
+    $today = $now->format('Y-m-d');
+    $r = gm_busy_fetch((string)($state['url'] ?? ''), $fetch);
+    if (isset($r['body'])) {
+        $busy = gm_ical_busy_days($r['body'], $today);
+        $state['dates'] = $busy['dates'];
+        $state['notExpanded'] = $busy['notExpanded'];
+        $state['importedAt'] = $now->getTimestamp();
+        $state['error'] = '';
+    } else {
+        $state['dates'] = gm_busy_upcoming($state['dates'] ?? [], $today);
+        $state['error'] = $r['error'];
+    }
+    return $state;
+}
+
+// The timer's job: refresh the saved feed. null when no feed is saved.
+function gm_busy_import($now, $paths = null, $fetch = 'gm_curl_fetch') {
+    $paths = $paths ?? gm_reminder_paths();
+    if (empty($paths['busy']) || !is_file($paths['busy'])) return null;
+    $state = gm_read_json($paths['busy']);
+    if (!is_string($state['url'] ?? null) || $state['url'] === '') return null;
+    $state = gm_busy_refresh($state, $now, $fetch);
+    if (!gm_write_json($paths['busy'], $state)) $state['error'] = 'The busy dates could not be saved';
+    return gm_busy_summary($state, $now->format('Y-m-d'));
+}
+
+// The admin's Save (an https address, checked like ical-proxy.php, then imported at once)
+// and Remove (an empty address deletes the file, so nothing is blocked any more).
+// Returns [HTTP status, reply].
+function gm_busy_save($url, $now, $paths = null, $fetch = 'gm_curl_fetch') {
+    $paths = $paths ?? gm_reminder_paths();
+    if (empty($paths['busy'])) return [500, ['ok' => false, 'error' => 'No writable data folder']];
+    if ($url === '') {
+        if (is_file($paths['busy']) && !@unlink($paths['busy'])) return [500, ['ok' => false, 'error' => 'The busy calendar could not be removed']];
+        return [200, ['ok' => true, 'host' => '', 'count' => 0, 'importedAt' => null, 'error' => '']];
+    }
+    if (strlen($url) > 2000) return [400, ['ok' => false, 'error' => 'That calendar link is too long.']];
+    $check = gm_check_url($url);
+    if (!$check['ok']) return [$check['status'], ['ok' => false, 'error' => $check['error']]];
+    $state = gm_busy_refresh(['url' => $url, 'savedAt' => $now->getTimestamp(), 'dates' => [], 'importedAt' => null, 'error' => '', 'notExpanded' => 0], $now, $fetch);
+    if (!gm_write_json($paths['busy'], $state)) return [500, ['ok' => false, 'error' => 'The busy calendar could not be saved']];
+    $sum = gm_busy_summary($state, $now->format('Y-m-d'));
+    unset($sum['set']);
+    return [200, ['ok' => true] + $sum];
 }
 
 // ../groveminder-secrets/cron.php, next to calendar.php: return ['key' => '...'];

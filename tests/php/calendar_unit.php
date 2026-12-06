@@ -1,7 +1,7 @@
 <?php
 // Unit checks for the calendar security fixes. Nothing here touches the network:
-// it loads the helper functions out of ical-proxy.php and cal-push.php (neither can
-// be included, since both run a request when loaded) and calls them directly.
+// it loads the helper functions out of hp-lib.php and cal-push.php (cal-push.php cannot
+// be included, since it runs a request when loaded) and calls them directly.
 // Usage: php calendar_unit.php <repo root>
 $root = $argv[1] ?? dirname(__DIR__, 2);
 $pass = 0; $fail = 0;
@@ -21,7 +21,7 @@ function load($file, $names, $rename = []) {
     }
 }
 
-load("$root/ical-proxy.php", ['GM_ICAL_MAX_BYTES', 'GM_ICAL_MAX_REDIRECTS', 'gm_check_url',
+load("$root/hp-lib.php", ['GM_ICAL_MAX_BYTES', 'GM_ICAL_MAX_REDIRECTS', 'gm_check_url',
     'gm_redirect_target', 'gm_make_writer', 'gm_fetch_following']);
 load("$root/cal-push.php", ['CALDAV_MAX_BYTES', 'CALDAV_MAX_REDIRECTS', 'caldavRegistrableDomain', 'caldavHostAllowed', 'absoluteUrl', 'loadCalendarSecrets', 'applyCalendarSecrets',
     'icalText', 'icalFold', 'bookingEnd', 'makeIcal', 'withSiteZone', 'googleEventBody', 'b64url', 'getGoogleToken', 'xpathFor', 'xpathQuery', 'caldavStepError', 'discoverCaldav', 'discoverCaldavSteps',

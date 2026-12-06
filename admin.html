@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-Q2sVATSnYakIIli6mLguvreaKn1A3n9LjudTf1DtlHM=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-jqMlz8x+FMWlxJXXQvRs2xg+DinWOIw14+foX9rdfUA=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -342,6 +342,12 @@
         }
 
         .cal-day.available:hover { background: var(--accent-light); }
+        /* B30: offered here, but blocked by the busy calendar, so visitors don't see it */
+        .cal-day.available.busy {
+            background: repeating-linear-gradient(135deg, var(--accent-light) 0 4px, var(--bg) 4px 8px);
+            color: var(--text-light);
+            text-decoration: line-through;
+        }
 
         .cal-footer {
             display: flex;
@@ -965,6 +971,17 @@
                 <button type="button" class="btn-primary" id="syncBtn">Sync from Calendar</button>
                 <div id="syncResult" style="display:none"></div>
 
+                <div class="field-group heading-gap">
+                    <label for="cfg-busy">Block busy dates automatically</label>
+                    <input type="url" id="cfg-busy" autocomplete="off" placeholder="https://calendar.google.com/calendar/ical/...">
+                    <p class="field-hint">The iCal link of your own busy calendar. Every hour the server checks it and hides those days from visitors, so you don't have to untick them here. The link stays on the server. Visitors can see which days are busy, never what is on them: use a calendar that holds only what should block bookings, or mark private events as free. It needs the server timer: see the README, Busy calendar.</p>
+                </div>
+                <div class="row-center">
+                    <button type="button" class="btn-sm" id="busySaveBtn">Save busy calendar</button>
+                    <button type="button" class="btn-sm btn-danger-outline" id="busyRemoveBtn">Remove</button>
+                </div>
+                <p id="busy-status" class="note mb-15" aria-live="polite"></p>
+
                 <h2 class="section-heading">Auto-add to Calendar</h2>
                 <p class="note mb-125">When you confirm a booking in the Calendar tab, it can be added to your calendar automatically. Credentials are stored privately.</p>
                 <div class="field-group">
@@ -1221,6 +1238,7 @@ appCheckReady.then(() => auth.onAuthStateChanged(async user => {
         // Settings first: an older version kept the iCal address there.
         loadConfig().then(loadCalConfig).then(openBookingLink);
         loadCronStatus();
+        loadBusyDates();
     } else {
         document.getElementById('screen-login').style.display = 'flex';
         document.getElementById('screen-admin').classList.remove('visible');
@@ -1465,6 +1483,7 @@ function renderAdminCalendar() {
         el.textContent = d;
         if (dateStr === todayStr) el.classList.add('today');
         if (config.availableDates.includes(dateStr)) el.classList.add('available');
+        markBusy(el, dateStr);
         el.addEventListener('click', () => toggleDate(dateStr, el));
         grid.appendChild(el);
     }
@@ -1482,7 +1501,18 @@ function toggleDate(dateStr, el) {
         config.availableDates.sort();
         el.classList.add('available');
     }
+    markBusy(el, dateStr);
     updateCalCount();
+}
+
+// B30: an offered day that the busy calendar blocks, so visitors don't see it
+let busyDates = new Set();
+const BUSY_TITLE = 'Busy in your calendar, hidden from visitors';
+function markBusy(el, dateStr) {
+    const busy = busyDates.has(dateStr) && el.classList.contains('available');
+    el.classList.toggle('busy', busy);
+    if (busy) el.title = BUSY_TITLE;
+    else el.removeAttribute('title');
 }
 
 function updateCalCount() {
@@ -2627,11 +2657,92 @@ async function loadCronStatus() {
         } else {
             throw new Error('bad reply');
         }
+        renderBusyStatus(data);
     } catch {
         el.classList.add('error');
         el.textContent = "Couldn't check the reminder timer. Reload to try again.";
+        renderBusyStatus(null);
     }
 }
+
+// ── Busy calendar (B30) ───────────────────────────────────────────
+// The feed's address stays on the server; cron_status gives only its host, the day count,
+// when it was last imported and the last error.
+function renderBusyStatus(data) {
+    const el = document.getElementById('busy-status');
+    const input = document.getElementById('cfg-busy');
+    el.classList.remove('error');
+    const busy = data && data.busy;
+    if (!data) {
+        el.classList.add('error');
+        el.textContent = "Couldn't check the busy calendar. Reload to try again.";
+        return;
+    }
+    if (!busy || !busy.set) {
+        el.textContent = busy ? 'No busy calendar saved.' : '';
+        input.placeholder = 'https://calendar.google.com/calendar/ical/...';
+        return;
+    }
+    input.placeholder = `Saved: ${busy.host} (paste a new link to replace it)`;
+    const n = Number(busy.count) || 0;
+    const days = `${n} busy day${n === 1 ? '' : 's'} from ${busy.host}`;
+    const ago = typeof busy.importedAt === 'number' ? fmtAgo(Math.max(0, Math.floor(Date.now() / 1000) - busy.importedAt)) : '';
+    const parts = [ago ? `${days}, checked ${ago}.` : `${days}.`];
+    if (busy.error) { el.classList.add('error'); parts.push(`Last check failed: ${busy.error}`); }
+    if (data.ranAt === null) parts.push('Needs the timer: see the README.');
+    el.textContent = parts.join(' ');
+}
+
+// The busy days (the same list visitors get), fetched once after sign-in and after a save
+async function loadBusyDates() {
+    try {
+        const resp = await fetch('mailer.php', {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body:    JSON.stringify({ form: 'busy_dates' }),
+        });
+        const data = await resp.json();
+        if (!data || !Array.isArray(data.dates)) return;
+        busyDates = new Set(data.dates);
+        renderAdminCalendar();
+    } catch { /* no busy marks */ }
+}
+
+async function saveBusyFeed(url) {
+    const el = document.getElementById('busy-status');
+    const btns = [document.getElementById('busySaveBtn'), document.getElementById('busyRemoveBtn')];
+    btns.forEach(b => { b.disabled = true; });
+    el.classList.remove('error');
+    try {
+        const resp = await fetch('mailer.php', {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+            body:    JSON.stringify({ form: 'busy_feed', url }),
+        });
+        const data = await resp.json();
+        if (!data.ok) throw new Error(data.error || 'Could not save the busy calendar.');
+        document.getElementById('cfg-busy').value = '';
+        showToast(url ? 'Busy calendar saved.' : 'Busy calendar removed.', 'success');
+        await loadCronStatus();
+        await loadBusyDates();
+    } catch (e) {
+        el.classList.add('error');
+        el.textContent = e.message || 'Could not save the busy calendar.';
+    }
+    btns.forEach(b => { b.disabled = false; });
+}
+
+document.getElementById('busySaveBtn').addEventListener('click', () => {
+    const url = document.getElementById('cfg-busy').value.trim();
+    const el = document.getElementById('busy-status');
+    if (!/^https:\/\//i.test(url)) {
+        el.classList.add('error');
+        el.textContent = url ? 'Please use an https:// calendar link.' : "Paste your busy calendar's iCal link first.";
+        return;
+    }
+    saveBusyFeed(url);
+});
+document.getElementById('busyRemoveBtn').addEventListener('click', () => saveBusyFeed(''));
 
 function buildVars(booking) {
     return {
