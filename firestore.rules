@@ -22,6 +22,26 @@ service cloud.firestore {
       return isText(v, maxLen) && v.size() > 0;
     }
 
+    // One answer to an intake question on a booking (B29): the question's label
+    // as the visitor saw it, and the answer. Slots are q1..q5; "required" is a
+    // form check only, since the rules cannot see which questions a service has.
+    function isAnswer(m) {
+      return m is map
+        && m.keys().hasOnly(['q', 'a']) && m.keys().hasAll(['q', 'a'])
+        && hasText(m.q, 100)
+        && isText(m.a, 300);
+    }
+
+    function isAnswers(m) {
+      return m is map
+        && m.keys().hasOnly(['q1', 'q2', 'q3', 'q4', 'q5'])
+        && (!('q1' in m) || isAnswer(m.q1))
+        && (!('q2' in m) || isAnswer(m.q2))
+        && (!('q3' in m) || isAnswer(m.q3))
+        && (!('q4' in m) || isAnswer(m.q4))
+        && (!('q5' in m) || isAnswer(m.q5));
+    }
+
     // ── Admin list ── created by hand in the Firebase console only.
     // A user may read their own entry (the PHP endpoints use this to verify admins).
     match /admins/{uid} {
@@ -60,7 +80,7 @@ service cloud.firestore {
 
     // ── Booking requests from the public form ──
     match /bookings/{doc} {
-      allow create: if request.resource.data.keys().hasOnly(['name', 'email', 'phone', 'service', 'date', 'time', 'notes', 'status', 'createdAt'])
+      allow create: if request.resource.data.keys().hasOnly(['name', 'email', 'phone', 'service', 'date', 'time', 'notes', 'answers', 'status', 'createdAt'])
         && request.resource.data.keys().hasAll(['name', 'email', 'service', 'date', 'status', 'createdAt'])
         && hasText(request.resource.data.name, 100)
         && isText(request.resource.data.email, 200)
@@ -70,6 +90,7 @@ service cloud.firestore {
         && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && (!('time' in request.resource.data) || isText(request.resource.data.time, 20))
         && (!('notes' in request.resource.data) || isText(request.resource.data.notes, 2000))
+        && (!('answers' in request.resource.data) || isAnswers(request.resource.data.answers))
         && request.resource.data.status == 'pending'
         && request.resource.data.createdAt == request.time;
       allow read, update, delete: if isAdmin();

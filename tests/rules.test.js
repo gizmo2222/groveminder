@@ -257,6 +257,37 @@ test('bookings: email shapes', async () => {
   await assertFails(addBooking(booking({ email: 'a@bc' })));
   await assertSucceeds(addBooking(booking({ email: 'a.b+c@d.e.f' })));
 });
+// B29: intake answers, slots q1..q5, each { q, a }
+const ans = (q, a) => ({ q, a });
+test('bookings: intake answers are accepted', async () => {
+  await assertSucceeds(addBooking(booking({ answers: { q1: ans('Garden size?', 'About 20 m') } })));
+  await assertSucceeds(addBooking(booking({ answers: { q1: ans('A', ''), q3: ans('C', 'x'.repeat(300)), q5: ans('x'.repeat(100), 'y') } })));
+  await assertSucceeds(addBooking(booking({ answers: { q1: ans('A', '1'), q2: ans('B', '2'), q3: ans('C', '3'), q4: ans('D', '4'), q5: ans('E', '5') } })));
+});
+test('bookings: an unknown or sixth answer slot is rejected', async () => {
+  await assertFails(addBooking(booking({ answers: { q6: ans('F', '6') } })));
+  await assertFails(addBooking(booking({ answers: { q1: ans('A', '1'), x: ans('X', 'x') } })));
+  await assertFails(addBooking(booking({ answers: { q0: ans('A', '1') } })));
+});
+test('bookings: an answer over 300 or a label over 100 or empty is rejected', async () => {
+  await assertFails(addBooking(booking({ answers: { q1: ans('A', 'x'.repeat(301)) } })));
+  await assertFails(addBooking(booking({ answers: { q2: ans('x'.repeat(101), 'a') } })));
+  await assertFails(addBooking(booking({ answers: { q3: ans('', 'a') } })));
+});
+test('bookings: an answer slot must be exactly { q, a } of text', async () => {
+  await assertFails(addBooking(booking({ answers: { q1: { q: 'A', a: 'b', extra: 'c' } } })));
+  await assertFails(addBooking(booking({ answers: { q1: { q: 'A' } } })));
+  await assertFails(addBooking(booking({ answers: { q1: { a: 'b' } } })));
+  await assertFails(addBooking(booking({ answers: { q1: ans('A', 5) } })));
+  await assertFails(addBooking(booking({ answers: { q1: ans(5, 'a') } })));
+  await assertFails(addBooking(booking({ answers: { q1: 'A: b' } })));
+  await assertFails(addBooking(booking({ answers: { q4: ['A', 'b'] } })));
+});
+test('bookings: answers must be a map', async () => {
+  await assertFails(addBooking(booking({ answers: 'A: b' })));
+  await assertFails(addBooking(booking({ answers: [ans('A', 'b')] })));
+  await assertFails(addBooking(booking({ answers: null })));
+});
 test('testimonials: required fields wrong type or empty', async () => {
   await assertFails(addTestimonial(testimonial({ name: 7 })));
   await assertFails(addTestimonial(testimonial({ name: null })));

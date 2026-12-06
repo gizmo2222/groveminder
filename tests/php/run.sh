@@ -699,7 +699,40 @@ sed -i 's#siteUrl: "[^"]*"#siteUrl: ""#' "$WORK/admin/site-config.js"
 fresh
 curl -s -X POST -H 'Content-Type: application/json' -H 'Host: evil.example' -d "{\"form\":\"booking\",\"website\":\"\",\"elapsed\":5000,\"id\":\"$GOODID\",\"vars\":{\"name\":\"Ada\",\"email\":\"bl@example.test\"}}" $A/mailer.php >/dev/null; sleep 1
 refute 'B13c: no siteUrl gives no link (the Host header is never used)' 'admin.html' "$(cat "$MAIL")"
-check 'B13c: index.html sends the new booking id to the mailer' "notify('booking', { name, email, phone, service, date, time, notes }, bookingId)" "$(cat "$ROOT/index.html")"
+check 'B13c: index.html sends the new booking id to the mailer' "notify('booking', { name, email, phone, service, date, time, notes, ...(list.length ? { answers: list } : {}) }, bookingId)" "$(cat "$ROOT/index.html")"
+
+# ── B29: intake answers in the operator's booking mail only ───────────────────
+cp "$WORK/admin/settings.json" "$WORK/admin/settings.b29"
+cat > "$WORK/admin/settings.json" <<'EOF'
+{"email":"admin@example.test","emailTemplates":{"booking_visitor":{"subject":"Got it","body":"Thanks. answers=[{answers}]"}}}
+EOF
+LONG=$(printf 'y%.0s' {1..310}); Y300=$(printf 'y%.0s' {1..300})
+ANS='[{"q":"Garden size?","a":"About 20 m"},{"q":"Dog?","a":""},{"q":"","a":"orphan"},{"q":"Gate code\nBcc: x@evil.test","a":"12\r\nSubject: hi"},{"q":"Q5","a":"'$LONG'"},{"q":"Q6","a":"six"}]'
+fresh
+curl -s -X POST -H 'Content-Type: application/json' -d "{\"form\":\"booking\",\"website\":\"\",\"elapsed\":5000,\"vars\":{\"name\":\"Ada\",\"email\":\"in@example.test\",\"notes\":\"n\",\"answers\":$ANS}}" $A/mailer.php >/dev/null; sleep 1
+adm=$(mail_to admin@example.test); vis=$(mail_to in@example.test)
+check 'B29: an answer reaches the admin mail as "label: answer"' 'Garden size?: About 20 m' "$adm"
+check '  …after the notes, on its own line after a blank one' $'Notes:   n\n\nGarden size?: About 20 m\n' "$adm"
+refute '  …an empty answer is left out' 'Dog?' "$adm"
+refute '  …an answer without a label is left out' 'orphan' "$adm"
+check '  …a newline in a label or answer stays on one line' 'Gate code Bcc: x@evil.test: 12 Subject: hi' "$adm"
+refute '  …so it cannot start a header line' $'\nBcc:' "$adm"
+refute '  …or a new "label: answer" line' $'\nSubject: hi' "$adm"
+check '  …an answer is cut at 300 characters (the mail wraps the long line after "Q5:")' "$Y300" "$adm"
+refute '  …(not 301)' "${Y300}y" "$adm"
+refute '  …at most five are kept' 'Q6' "$adm"
+check 'B29: the visitor copy was sent' 'answers=[' "$vis"
+check '  …with {answers} empty, even from a saved template' 'answers=[]' "$vis"
+refute '  …and none of the answers' 'Garden size?' "$vis"
+fresh
+curl -s -X POST -H 'Content-Type: application/json' -d '{"form":"booking","website":"","elapsed":5000,"vars":{"name":"Ada","email":"in@example.test","answers":"Garden size?: big"}}' $A/mailer.php >/dev/null; sleep 1
+adm=$(mail_to admin@example.test)
+check 'B29: answers that are not a list still send the admin mail' 'New booking request' "$adm"
+refute '  …without them' 'Garden size?' "$adm"
+fresh
+curl -s -X POST -H 'Content-Type: application/json' -d '{"form":"question","website":"","elapsed":5000,"vars":{"name":"Ada","email":"in@example.test","question":"hi","answers":[{"q":"Garden size?","a":"big"}]}}' $A/mailer.php >/dev/null; sleep 1
+refute 'B29: answers mean nothing for other forms' 'Garden size?' "$(cat "$MAIL")"
+mv "$WORK/admin/settings.b29" "$WORK/admin/settings.json"
 
 # ── B14b: day-before reminders ────────────────────────────────────────────────
 # Confirm on $A (settings.json stands in for config/settings) queues the reminder; the

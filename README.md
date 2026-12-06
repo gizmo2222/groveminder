@@ -329,6 +329,7 @@ Each run sends the reminders for tomorrow's bookings once it is past 09:00 in th
 - **Booking link in the new-booking email** — set `siteUrl` in `site-config.js` (for example `"https://example.com/"`, `https://` only, never read from the request) and the "New booking request" email to you ends with "Review it: <siteUrl>admin.html#booking=<id>". The server adds the line only when `siteUrl` is valid and the page sent a real booking id; it is never put in the visitor's copy. A saved "New booking request" template needs `{bookingLink}` added to its body by hand; the default template has it.
 - **Delete as spam** — pending and declined booking cards have a quiet "Delete as spam" button; it asks "Delete this request for good?" in the card (Escape cancels) and removes the request, with no email. Confirmed bookings are declined first.
 - **Paging** — the booking lists and the pending testimonials load the newest 100 and show "Show older bookings" / "Show more submissions" when there may be more; each click adds 100 and a reload after Confirm keeps them. The CSV backup is not paged.
+- **Intake questions** — each service can have up to five one-line questions ("Intake questions (optional)" under its payment link), each with a "Required" box. Picking that service on the booking form shows them; answers (up to 300 characters each) are saved with the booking, shown on its card under the notes, added to the "New booking request" email to you as "question: answer" lines, and exported in the bookings CSV's `answers` column. The visitor's own copy never includes them. The questions are saved in the public `config/settings`. A saved "New booking request" template needs `{answers}` added to its body by hand (after `{notes}`); the default template has it. Bookings with answers need the current `firestore.rules` published (see the v1.3.0 notes).
 - **Rates** — private reference rates (shown publicly only if you choose)
 - **Testimonials** — approve or dismiss submitted ones, edit or remove approved ones
 - **FAQ** — add, edit, delete questions and answers
@@ -594,7 +595,10 @@ v1.2.0 also makes `ical-proxy.php` refuse private and internal addresses and fee
 
 v1.3.0 is the overhaul release: about 40 bug fixes across both pages and the PHP endpoints, 16 security fixes in `mailer.php`, `hp-lib.php`, `cal-push.php` and `ical-proxy.php`, a keyboard star picker on the reference form, contrast, focus and mobile layout fixes, and the test suites.
 
-Nothing to change in the theme: the Firestore rules, the `site-config.js` keys and the default email templates are the same as in v1.2.0. Only the pin moves.
+Nothing to change in the theme: no new `site-config.js` key is required. Two things outside the pin:
+
+- The Firestore rules accept an optional `answers` field on a booking (the intake questions, B29). Publish the new rules (step 3), or a booking whose service has questions that the visitor answered is refused. Bookings without answers work either way.
+- A saved "New booking request" template needs `{answers}` added to its body by hand, after `{notes}`; the default template has it. Without it the intake answers are not in the email to you (they still show on the booking card).
 
 1. In this repo, note the release's commit SHA, then go to the theme repo (for example `F:\dev\holly-poppins`):
 
@@ -620,8 +624,14 @@ Nothing to change in the theme: the Firestore rules, the `site-config.js` keys a
    git commit -am "Use GroveMinder v1.3.0"; if ($?) { git push }
    ```
 
-3. Once the deploy has finished, do a hard refresh of the public site and the admin panel, then send a test booking and confirm it from the admin panel, so you see both emails arrive (and the calendar push, if you use one).
-4. If the site has not done them yet, do the two console steps in [setup step 8](#8-lock-down-the-live-project-console-only): restrict the API key and enforce App Check.
+3. Publish the new [`firestore.rules`](firestore.rules): paste them into Firestore → Rules and click **Publish**, or run this from this repo (after `firebase login`), with the site's project id:
+
+   ```powershell
+   firebase deploy --only firestore:rules --project holly-poppins
+   ```
+
+4. Once the deploy has finished, do a hard refresh of the public site and the admin panel, then send a test booking and confirm it from the admin panel, so you see both emails arrive (and the calendar push, if you use one).
+5. If the site has not done them yet, do the two console steps in [setup step 8](#8-lock-down-the-live-project-console-only): restrict the API key and enforce App Check.
 
 ## Tests
 
