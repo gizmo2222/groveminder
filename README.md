@@ -334,6 +334,12 @@ Each run sends the reminders for tomorrow's bookings once it is past 09:00 in th
 - **Backup** — at the bottom of Settings, download bookings (every one, not just the newest 100), testimonials (approved and pending) and settings (hidden rates included) as CSV files for Excel, Numbers or Google Sheets. Calendar passwords and keys are never in them. Cells that start with `=`, `+`, `-` or `@` get a leading `'` so a spreadsheet never runs visitor text as a formula.
 - **Appearance** — pick a colour theme (Grove, Coastal, Lavender, Slate, Terracotta); hidden when the site sets `themePicker: false`
 
+## Language
+
+`locale` in `site-config.js` is an optional BCP 47 tag such as `de-DE` or `fr-CA`. It sets the month and weekday names in both calendars (the public booking calendar and the admin's availability grid) and the short dates in the admin. Empty, missing or a tag the browser does not know means English, as before. Dates stored in Firestore and sent in emails stay in ISO form (`2026-03-05`).
+
+Every visitor-facing sentence the scripts write is a key in the `copy` block (see `COPY_DEFAULTS` in `site-core.js` and the commented list in `site-config.js`): form checks, the send error, the "Sending..." button text, the service dropdown's first and last options, the calendar tooltip and the Zelle button. Text written directly in `index.html` is not a key; edit the page for that. The admin panel is English. Email wording is set by the templates in the admin.
+
 ## Privacy
 
 A site that takes names and email addresses should say what it does with them. [`theme-template/privacy.html`](theme-template/privacy.html) is a privacy notice to fill in: a plain page with no scripts that loads nothing from elsewhere.

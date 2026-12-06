@@ -159,9 +159,59 @@ const COPY_DEFAULTS = {
     depositNote:            "",
     privacyLink:            "Privacy",
     accessibilityLink:      "Accessibility",
+    // Wording the public page's scripts write (B25). {name} marks a value filled in.
+    fieldRequired:          "This field is required.",
+    datePick:               "Please pick a date from the calendar.",
+    emailInvalid:           "Please enter a valid email address.",
+    sendFailed:             "Sorry, that did not go through.",
+    sendFailedEmail:        "Please email {email} directly.",
+    sendFailedLater:        "Please try again later.",
+    sending:                "Sending…",
+    submitting:             "Submitting…",
+    selectOption:           "Select...",
+    otherOption:            "Other",
+    dayAvailable:           "Available — click to book",
+    ratePerHour:            "/hr",
+    rateMinHours:           "hr min",
+    zelleCopied:            "✓ Copied!",
+    zelleShow:              "Zelle: {handle}",
 };
 
 function siteCopy(key) {
     const own = (SITE_CONFIG.copy || {})[key];
     return (typeof own === 'string' && own) ? own : COPY_DEFAULTS[key];
+}
+
+// ── Locale (B25) ───────────────────────────────────────────────────────────
+// SITE_CONFIG.locale is an optional BCP 47 tag (de-DE, fr-CA) for month and day
+// names. Missing, empty or not a tag Intl knows = English, as before.
+function siteLocale() {
+    const want = SITE_CONFIG.locale;
+    if (typeof want !== 'string' || !want) return 'en-US';
+    try {
+        if (Intl.DateTimeFormat.supportedLocalesOf([want]).length) return want;
+    } catch { /* not a valid tag */ }
+    return 'en-US';
+}
+
+// "March 2026". month is 0-11.
+function monthLabel(year, month) {
+    return new Intl.DateTimeFormat(siteLocale(), { month: 'long', year: 'numeric' }).format(new Date(year, month, 1, 12));
+}
+
+// Seven short names, Sunday first (the grids start on Sunday). Cut to two letters
+// to fit the cells: en-US gives Su Mo Tu We Th Fr Sa.
+function weekdayLabels() {
+    const f = new Intl.DateTimeFormat(siteLocale(), { weekday: 'short' });
+    const out = [];
+    for (let i = 0; i < 7; i++) {
+        // 2023-01-01 was a Sunday
+        out.push(Array.from(f.format(new Date(2023, 0, 1 + i, 12)).replace(/\.$/, '')).slice(0, 2).join(''));
+    }
+    return out;
+}
+
+// "Mar 5" from "2026-03-05".
+function shortDate(iso) {
+    return new Intl.DateTimeFormat(siteLocale(), { month: 'short', day: 'numeric' }).format(new Date(iso + 'T12:00:00'));
 }
