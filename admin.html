@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-2yUNWxU763aKHuUIbe2HnMJOvPLl9gIKqHYWp4EAM1c=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-gDw8KcCOZaNV6ISFMuh1tb5QwXESuhLS9VnOI5x7xSA=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1651,48 +1651,200 @@ async function syncCalendar() {
 }
 
 const MAX_EVENT_DAYS = 366;
+// A recurring event stops after this many occurrences in the window (B28).
+const MAX_RRULE_OCCURRENCES = 500;
 
 // Local calendar date as YYYY-MM-DD (toISOString would give the UTC date)
 function localIso(d) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+// Local noon of a YYYY-MM-DD date, n days on (noon keeps DST shifts off the date)
+function noonDate(iso, n = 0) {
+    const d = new Date(iso + 'T12:00:00');
+    d.setDate(d.getDate() + n);
+    return d;
+}
+
 function parseIcal(text) {
     const today = localIso(new Date());
+    // Recurring events are expanded from today to MAX_EVENT_DAYS ahead (exclusive).
+    const horizon = localIso(noonDate(today, MAX_EVENT_DAYS));
     text = text.replace(/\r\n[ \t]/g, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
     const dates = new Set();
-    let recurring = 0;
+    let recurring = 0; // recurring events that could not be expanded
     text.split(/BEGIN:VEVENT/).slice(1).forEach(block => {
-        if (/^RRULE[:;]/m.test(block)) recurring++;
         const s = block.match(/^DTSTART[^\n:]*:([\dTZ ]+)/m);
         const e = block.match(/^DTEND[^\n:]*:([\dTZ ]+)/m);
         if (!s) return;
         const startDT = icalDT(s[1].trim());
         if (!startDT) return;
         const start = startDT.iso;
-        if (e) {
-            const endDT = icalDT(e[1].trim());
-            const end = endDT && endDT.iso;
-            if (end && end > start) {
-                // A bad feed can put DTEND centuries after DTSTART. Cap the span,
-                // and start at today: the sync shows only upcoming dates.
-                let cur = new Date((start < today ? today : start) + 'T12:00:00');
-                let fin = new Date(end + 'T12:00:00');
-                // DTEND is exclusive for all-day events, but a timed event that ends
-                // after midnight occupies its last day too.
-                if (endDT.timed && endDT.hms !== '000000') fin.setDate(fin.getDate() + 1);
-                const cap = new Date(cur);
-                cap.setDate(cap.getDate() + MAX_EVENT_DAYS);
-                if (fin > cap) fin = cap;
-                while (cur < fin) { dates.add(localIso(cur)); cur.setDate(cur.getDate() + 1); }
-                return;
-            }
+        const days = eventDays(start, e && icalDT(e[1].trim()));
+        // A RECURRENCE-ID event (one moved instance) is read as a plain event; the
+        // instance it replaces is not removed from the series.
+        const r = block.match(/^RRULE[^\n:]*:(.*)$/m);
+        const rule = r && parseRrule(r[1].trim());
+        if (r && !rule) recurring++;
+        if (rule) {
+            // An occurrence that began earlier but still runs today counts too.
+            const from = localIso(noonDate(today, 1 - days));
+            expandRrule(start, rule, icalExdates(block), from, horizon)
+                .forEach(day => addSpan(dates, day, days, today));
+        } else {
+            addSpan(dates, start, days, today);
         }
-        dates.add(start);
     });
     const out = Array.from(dates).sort();
     out.recurring = recurring;
     return out;
+}
+
+// Days an event covers from its start date. DTEND is exclusive for all-day events,
+// but a timed event that ends after midnight occupies its last day too.
+function eventDays(start, endDT) {
+    const end = endDT && endDT.iso;
+    if (!end || end <= start) return 1;
+    const fin = noonDate(end);
+    if (endDT.timed && endDT.hms !== '000000') fin.setDate(fin.getDate() + 1);
+    return Math.round((fin - noonDate(start)) / 86400000);
+}
+
+// Adds an event's days. A bad feed can put DTEND centuries after DTSTART, so the span
+// is capped, and it starts at today: the sync shows only upcoming dates.
+function addSpan(dates, start, days, today) {
+    if (days <= 1) { dates.add(start); return; }
+    let cur = new Date((start < today ? today : start) + 'T12:00:00');
+    let fin = noonDate(start, days);
+    const cap = new Date(cur);
+    cap.setDate(cap.getDate() + MAX_EVENT_DAYS);
+    if (fin > cap) fin = cap;
+    while (cur < fin) { dates.add(localIso(cur)); cur.setDate(cur.getDate() + 1); }
+}
+
+// EXDATE values (any number of lines, comma lists, dates or date-times) as local dates
+function icalExdates(block) {
+    const out = new Set();
+    for (const m of block.matchAll(/^EXDATE[^\n:]*:(.*)$/gm)) {
+        m[1].split(',').forEach(v => { const dt = icalDT(v.trim()); if (dt) out.add(dt.iso); });
+    }
+    return out;
+}
+
+const RRULE_FREQS = ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'];
+const RRULE_DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']; // Date.getDay() order
+
+// Reads the RRULE parts the import can expand (B28). Anything else (HOURLY, BYSETPOS,
+// BYWEEKNO, ...) gives null: the event keeps its first date and counts as not expanded.
+// WKST is accepted and ignored (weeks start on Monday).
+function parseRrule(str) {
+    const rule = { interval: 1, byday: [], bymonthday: [], bymonth: [] };
+    const num = (v, lo, hi) => /^[+-]?\d+$/.test(v) && +v >= lo && +v <= hi && +v !== 0;
+    for (const part of str.split(';')) {
+        const [k, v = ''] = part.split('=');
+        const list = v.split(',');
+        if (k === 'FREQ' && RRULE_FREQS.includes(v)) rule.freq = v;
+        else if (k === 'INTERVAL' && num(v, 1, 9999)) rule.interval = +v;
+        else if (k === 'COUNT' && num(v, 1, 99999)) rule.count = +v;
+        else if (k === 'UNTIL' && icalDT(v)) rule.until = icalDT(v).iso;
+        else if (k === 'BYDAY' && list.every(x => /^([+-]?[1-5])?(SU|MO|TU|WE|TH|FR|SA)$/.test(x))) {
+            rule.byday = list.map(x => ({ n: parseInt(x, 10) || 0, wd: RRULE_DAYS.indexOf(x.slice(-2)) }));
+        }
+        else if (k === 'BYMONTHDAY' && list.every(x => num(x, -31, 31))) rule.bymonthday = list.map(Number);
+        else if (k === 'BYMONTH' && list.every(x => num(x, 1, 12))) rule.bymonth = list.map(Number);
+        else if (k !== 'WKST') return null;
+    }
+    const f = rule.freq;
+    if (!f) return null;
+    if (rule.byday.length && f !== 'WEEKLY' && f !== 'MONTHLY') return null;
+    if (f === 'WEEKLY' && rule.byday.some(b => b.n)) return null;
+    if (rule.bymonthday.length && f !== 'MONTHLY') return null;
+    if (rule.bymonth.length && f !== 'YEARLY') return null;
+    return rule;
+}
+
+// Start dates of a recurring event's occurrences in [from, horizon), EXDATEs removed.
+// COUNT counts from DTSTART, past occurrences included (RFC 5545); UNTIL is inclusive.
+function expandRrule(start, rule, exdates, from, horizon) {
+    const out = [];
+    let seen = 0;
+    let k = rule.count ? 0 : rrulePeriodsBefore(start, rule, from);
+    for (;; k += rule.interval) {
+        const period = rrulePeriod(start, rule, k);
+        if (period.first >= horizon || (rule.until && period.first > rule.until)) return out;
+        for (const day of period.days) {
+            if (day < start) continue;
+            if (rule.until && day > rule.until) return out;
+            if (rule.count && ++seen > rule.count) return out;
+            if (day >= horizon) return out;
+            if (day >= from && !exdates.has(day)) {
+                out.push(day);
+                if (out.length >= MAX_RRULE_OCCURRENCES) return out;
+            }
+        }
+    }
+}
+
+// Whole periods (days, weeks, months, years) that can be skipped before `from`; only
+// used without COUNT, which has to count from DTSTART.
+function rrulePeriodsBefore(start, rule, from) {
+    const s = noonDate(start), f = noonDate(from);
+    if (f <= s) return 0;
+    const dayGap = Math.round((f - s) / 86400000);
+    const units = rule.freq === 'DAILY' ? dayGap
+        : rule.freq === 'WEEKLY' ? Math.floor(dayGap / 7)
+        : rule.freq === 'MONTHLY' ? (f.getFullYear() - s.getFullYear()) * 12 + f.getMonth() - s.getMonth()
+        : f.getFullYear() - s.getFullYear();
+    return Math.max(0, Math.floor(units / rule.interval) - 1) * rule.interval;
+}
+
+// Period k (counted in FREQ units from DTSTART's period): its first day and the
+// candidate dates in it, sorted.
+function rrulePeriod(start, rule, k) {
+    const s = noonDate(start);
+    const y = s.getFullYear(), m = s.getMonth(), d = s.getDate();
+    if (rule.freq === 'DAILY') {
+        const day = localIso(noonDate(start, k));
+        return { first: day, days: [day] };
+    }
+    if (rule.freq === 'WEEKLY') {
+        const monday = localIso(noonDate(start, k * 7 - (s.getDay() + 6) % 7));
+        const days = rule.byday.length
+            ? rule.byday.map(b => (b.wd + 6) % 7).sort((a, b) => a - b).map(off => localIso(noonDate(monday, off)))
+            : [localIso(noonDate(start, k * 7))];
+        return { first: monday, days };
+    }
+    if (rule.freq === 'MONTHLY') {
+        const first = new Date(y, m + k, 1, 12);
+        return { first: localIso(first), days: monthDays(first, rule, d) };
+    }
+    // YEARLY: DTSTART's day in DTSTART's month or each BYMONTH; skipped where the month lacks it
+    const yr = y + k;
+    const months = rule.bymonth.length ? [...rule.bymonth].sort((a, b) => a - b) : [m + 1];
+    const days = months.filter(mo => d <= new Date(yr, mo, 0, 12).getDate())
+        .map(mo => localIso(new Date(yr, mo - 1, d, 12)));
+    return { first: localIso(new Date(yr, 0, 1, 12)), days };
+}
+
+// The days of one month a MONTHLY rule picks: BYMONTHDAY (negative counts from the end),
+// BYDAY (2TU, -1FR, or TU for every Tuesday), both given = days in both, neither =
+// DTSTART's day. Days the month does not have are skipped.
+function monthDays(first, rule, dtDay) {
+    const y = first.getFullYear(), m = first.getMonth();
+    const dim = new Date(y, m + 1, 0, 12).getDate();
+    let picked = rule.bymonthday.map(n => n > 0 ? n : dim + 1 + n);
+    if (rule.byday.length) {
+        const byday = rule.byday.flatMap(b => {
+            const all = [];
+            for (let day = 1 + (b.wd - first.getDay() + 7) % 7; day <= dim; day += 7) all.push(day);
+            return b.n ? [all[b.n > 0 ? b.n - 1 : all.length + b.n]] : all;
+        });
+        picked = rule.bymonthday.length ? picked.filter(day => byday.includes(day)) : byday;
+    } else if (!rule.bymonthday.length) {
+        picked = [dtDay];
+    }
+    return [...new Set(picked)].filter(day => day >= 1 && day <= dim).sort((a, b) => a - b)
+        .map(day => localIso(new Date(y, m, day, 12)));
 }
 
 // Reads an iCal date or date-time. A UTC time (trailing Z) is converted to the local date.

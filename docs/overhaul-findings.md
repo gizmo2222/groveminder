@@ -22,7 +22,7 @@ These are fixed, but only in the smallest safe form. The fuller version is left 
 | Id | File | What was done | What is left |
 |---|---|---|---|
 | c5 | `admin.html` (`confirmBooking`) | Confirm now waits for the calendar push and the mail, records `calPushed: true/false` on the booking and shows an accurate toast for each failure. | No retry button for a failed push. The UI phase can add one that reads `calPushed`. |
-| c9 | `admin.html` (`parseIcal`) | Events with an `RRULE` are counted and the sync result says how many were not expanded. | Recurring events are still not expanded into dates. |
+| c9 | `admin.html` (`parseIcal`) | Events with an `RRULE` are counted and the sync result says how many were not expanded. | Fixed by backlog B28: `RRULE` events (daily, weekly, monthly, yearly with INTERVAL, COUNT, UNTIL, BYDAY, BYMONTHDAY, BYMONTH and EXDATE) are expanded for today to +366 days; only rules outside that set are counted as not expanded. |
 | e1 | `cal-push.php`, `admin.html` (`calPush`) | The page sends its own IANA time zone; the server accepts it only if PHP knows it, else falls back to `America/New_York`. | The calendar's own time zone is not read from Google. A `timezone` setting in `SITE_CONFIG` would be cleaner. |
 
 ### Fixed without a regression test
