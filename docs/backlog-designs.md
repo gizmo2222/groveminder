@@ -398,3 +398,50 @@ checkbox round-trips through save and `publicService()`, the card badge, the CSV
 `repeat`. PHP: `makeIcal()` RRULE for each value and none for a missing or bad one, `googleEventBody()`
 recurrence, `{repeat}` in the admin and visitor copies only from the allowed values, a crafted value gives `''`.
 Mutation entries for the rules value check, the cal-push value check and the mailer value check.
+
+## B32: part-of-day availability (morning / afternoon / all day)
+
+Written 2026-12-06 (step B32a). Status: approved under the standing decision (recommendations taken); B32b-d build it.
+
+**Shape: keep `availableDates`, add a side map.** `config/settings.availableDates` stays what it is today, a sorted
+list of `YYYY-MM-DD` strings, each a day with at least some time open. A new optional map
+`config/settings.availableParts` holds only the days that are open for part of the day: `{"2027-01-05": "am",
+"2027-01-06": "pm"}`. A day in the list and not in the map is all day. So:
+- an old list with no map reads as all day everywhere (holly-poppins and every site saved before B32);
+- an older page that reads only `availableDates` still shows a part-day as open, which over-offers by half a day
+  but never hides an open day or breaks;
+- nothing that reads `availableDates` today changes meaning (the B30 busy filter, the iCal import, the demo seed).
+Values are `"am"` or `"pm"`; anything else, or a key not in the list, is ignored on read and dropped on the next
+admin save. The `config` rules already allow any admin write, so the rules do not change for this.
+
+**Rejected shapes.** Turning the list into objects (`[{date, part}]`) or a map of every day: an old page would
+read objects as dates and break, and the B14/B30 code would all need changing. Two more lists (`amDates`,
+`pmDates`): a day could be in both or neither, so the meaning would rest on three lists agreeing.
+
+**Default hours.** Morning is 09:00-12:00 and afternoon 13:00-17:00. An optional `SITE_CONFIG.dayParts`
+(`{am: ['08:00', '12:00'], pm: ['12:30', '17:30']}`) overrides them; a missing or malformed value falls back to
+the defaults. Labels come from `siteCopy()` keys `partAm`, `partPm`, `partDay`, `partAny`.
+
+**B32b, admin calendar.** A click cycles a day: closed, all day, morning, afternoon, closed. A part-day shows half
+filled (top half for morning, bottom for afternoon) with the part in its title and a legend under the grid; the
+count line counts days. "Add weekdays", "Clear month" and the iCal "Replace/Merge" work on whole days (they clear
+the part of a day they touch). `saveConfig()` writes `availableParts` only for days still in the list, and leaves
+the key out when it is empty.
+
+**B32c, public page and bookings.** The public calendar draws a part-day half filled with the same title. Picking a
+day shows "Morning / Afternoon / Any time" under the date: for an all-day day all three (default "Any time"),
+for a part-day only that part, preselected. The booking gains an optional `part`, `"am"` or `"pm"` (left out for
+"Any time"); the booking rules add it to `hasOnly` with that value check. `{part}` reaches `booking_admin` (and the
+visitor copies, being fixed wording) the same way B31's `{repeat}` does, and the admin card and CSV show it.
+Rules must be redeployed by a site that uses part-days (README upgrade note). A B30 busy day still blocks the
+whole day.
+
+**B32d, calendar push.** A booking with a `part` and no preferred time becomes an event over that part's hours
+(timezone handling as for a timed booking today); a booking with a preferred time keeps today's two-hour event;
+neither stays an all-day event. `cal-push.php` reads the part against `am`/`pm` only and the hours from
+`hp_site_config()` (a new `dayParts` read, same fallback).
+
+**Proof (across the steps).** b: the click cycle, half-filled cells, save drops stale parts and leaves the key out
+when empty, bulk helpers clear parts. c: the old list with no map reads all day, part-days drawn and limited in
+the form, `part` saved only when chosen, rules pass/fail cases, `{part}` from the allowed values only. d: event
+hours for am/pm, override from `dayParts`, a bad override falls back, a booking with a time unchanged.
