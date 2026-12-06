@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-B9u1wZeKS4rE9fkmr2aT/hkc8b1vUY1hKZFHr6OXGUU=' 'sha256-oJzzqHUZNRkJ42nWs7d5bnCLSl/gdFfz1+roribznIc=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-B9u1wZeKS4rE9fkmr2aT/hkc8b1vUY1hKZFHr6OXGUU=' 'sha256-k6WNE3dfkce5YeSnFXjdV1TI6mcEtJEYOviHVkwVZlA=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1292,7 +1292,7 @@ function applyConfig(cfg) {
     document.getElementById('servicesGrid').innerHTML = active.map(s => {
         const r = s.rate;
         const rateHtml = (r && r.public && r.base)
-            ? `<p class="service-rate">$${esc(r.base)}/hr${r.min ? ' · ' + esc(r.min) + ' hr min' : ''}${r.notes ? '<span class="service-rate-note">' + esc(r.notes) + '</span>' : ''}</p>`
+            ? `<p class="service-rate">$${esc(r.base)}${esc(siteCopy('ratePerHour'))}${r.min ? ' · ' + esc(r.min) + ' ' + esc(siteCopy('rateMinHours')) : ''}${r.notes ? '<span class="service-rate-note">' + esc(r.notes) + '</span>' : ''}</p>`
             : '';
         return `
         <div class="service-card">
@@ -1304,9 +1304,9 @@ function applyConfig(cfg) {
     }).join('');
 
     // Service dropdowns
-    const opts = ['<option value="">Select...</option>',
+    const opts = ['<option value="">' + esc(siteCopy('selectOption')) + '</option>',
         ...active.map(s => `<option>${esc(s.name)}</option>`),
-        '<option>Other</option>'
+        '<option>' + esc(siteCopy('otherOption')) + '</option>'
     ].join('');
     document.getElementById('b-service').innerHTML  = opts;
     document.getElementById('ra-service').innerHTML = opts;
@@ -1408,8 +1408,8 @@ function showSendError(form, successId) {
         el.setAttribute('role', 'alert');
         form.appendChild(el);
     }
-    el.textContent = 'Sorry, that did not go through.' +
-        (CONTACT_EMAIL ? ' Please email ' + CONTACT_EMAIL + ' directly.' : ' Please try again later.');
+    el.textContent = siteCopy('sendFailed') + ' ' +
+        (CONTACT_EMAIL ? siteCopy('sendFailedEmail').replace('{email}', CONTACT_EMAIL) : siteCopy('sendFailedLater'));
 }
 function clearSendError(form) {
     form.querySelector('.send-error')?.remove();
@@ -1436,11 +1436,11 @@ function validateForm(form) {
         if (!group) return;
         let msg = '';
         if (!field.value.trim()) {
-            msg = 'This field is required.';
+            msg = siteCopy('fieldRequired');
         } else if ((field.type === 'date' || field.hasAttribute('data-date')) && !/^\d{4}-\d{2}-\d{2}$/.test(field.value.trim())) {
-            msg = 'Please pick a date from the calendar.';
+            msg = siteCopy('datePick');
         } else if (field.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(field.value.trim())) {
-            msg = 'Please enter a valid email address.';
+            msg = siteCopy('emailInvalid');
         }
         if (msg) {
             group.classList.add('is-invalid');
@@ -1456,8 +1456,6 @@ function validateForm(form) {
 }
 
 // ── Calendar ───────────────────────────────────────────────────
-const MONTHS = ['January','February','March','April','May','June',
-                'July','August','September','October','November','December'];
 let calDate = new Date();
 calDate.setDate(1); // day 1 so stepping months never overflows (31st -> next month)
 
@@ -1470,12 +1468,12 @@ calDate.setDate(1); // day 1 so stepping months never overflows (31st -> next mo
 function renderCalendar() {
     const year  = calDate.getFullYear();
     const month = calDate.getMonth();
-    document.getElementById('calMonth').textContent = `${MONTHS[month]} ${year}`;
+    document.getElementById('calMonth').textContent = monthLabel(year, month);
 
     const grid = document.getElementById('calGrid');
     grid.innerHTML = '';
 
-    ['Su','Mo','Tu','We','Th','Fr','Sa'].forEach(d => {
+    weekdayLabels().forEach(d => {
         const el = document.createElement('div');
         el.className = 'cal-day-name';
         el.textContent = d;
@@ -1502,7 +1500,7 @@ function renderCalendar() {
 
         if (AVAILABLE_DATES.includes(dateStr) && !isPast) {
             el.classList.add('available');
-            el.title = 'Available — click to book';
+            el.title = siteCopy('dayAvailable');
             el.addEventListener('click', () => {
                 document.querySelectorAll('.cal-day.selected').forEach(x => x.classList.remove('selected'));
                 el.classList.add('selected');
@@ -1546,7 +1544,7 @@ document.getElementById('bookingForm').addEventListener('submit', async e => {
     if (looksLikeBot(form)) { form.reset(); renderCalendar(); document.getElementById('bookSuccess').style.display = 'block'; return; }
     const label = btn.textContent;
     btn.disabled = true;
-    btn.textContent = 'Sending…';
+    btn.textContent = siteCopy('sending');
     clearSendError(form);
     let saved = false, bookingId = '';
     try {
@@ -1572,7 +1570,7 @@ document.getElementById('qaForm').addEventListener('submit', async e => {
     const bot = looksLikeBot(form);
     const btn = form.querySelector('button[type=submit]');
     const label = btn.textContent;
-    btn.disabled = true; btn.textContent = 'Sending…';
+    btn.disabled = true; btn.textContent = siteCopy('sending');
     clearSendError(form);
     let sent = true;
     if (!bot) { try { await notify('question', { name, email, question }); } catch { sent = false; } }
@@ -1593,7 +1591,7 @@ document.getElementById('ratesForm').addEventListener('submit', async e => {
     const bot = looksLikeBot(form);
     const btn = form.querySelector('button[type=submit]');
     const label = btn.textContent;
-    btn.disabled = true; btn.textContent = 'Sending…';
+    btn.disabled = true; btn.textContent = siteCopy('sending');
     clearSendError(form);
     let sent = true;
     if (!bot) { try { await notify('rates', { name, email, service, details }); } catch { sent = false; } }
@@ -1615,9 +1613,9 @@ document.getElementById('ratesForm').addEventListener('submit', async e => {
     }
     btn.addEventListener('click', function() {
         const handle = this.dataset.handle;
-        const failed = () => flash('Zelle: ' + handle);
+        const failed = () => flash(siteCopy('zelleShow').replace('{handle}', handle));
         try {
-            navigator.clipboard.writeText(handle).then(() => flash('✓ Copied!'), failed);
+            navigator.clipboard.writeText(handle).then(() => flash(siteCopy('zelleCopied')), failed);
         } catch { failed(); }
     });
 })();
@@ -1648,7 +1646,7 @@ document.getElementById('refForm').addEventListener('submit', async e => {
     if (looksLikeBot(form)) { form.reset(); document.getElementById('refSuccess').style.display = 'block'; return; }
     const label = btn.textContent;
     btn.disabled = true;
-    btn.textContent = 'Submitting…';
+    btn.textContent = siteCopy('submitting');
     clearSendError(form);
     let saved = false;
     try {
