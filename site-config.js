@@ -65,6 +65,11 @@ const SITE_CONFIG = {
     // listed in THEME_FILES) or an https address. Empty = no link. See README → Privacy.
     privacyUrl: "",
 
+    // Optional: where the accessibility statement is, shown as an "Accessibility" link in
+    // the footer. Same rules as privacyUrl; the template is theme-template/accessibility.html.
+    // Empty = no link. See README → Accessibility.
+    accessibilityUrl: "",
+
     // Optional: your time zone, as an IANA name such as "America/Chicago" or
     // "Europe/London". Bookings added to your calendar are placed in it, and the
     // reminder timer's 09:00 is read in it. Empty = the admin browser's zone for
@@ -108,6 +113,7 @@ const SITE_CONFIG = {
         // cancellationPolicy:     "Free to cancel or move up to 48 hours before; later than that, half the fee is due.",  // booking form and confirmation email; empty = not shown
         // depositNote:            "A deposit of $20 holds your date.",  // booking form, and in the confirmation email with your payment handles; empty = not shown
         // privacyLink:            "Privacy",              // footer link text, shown when privacyUrl is set
+        // accessibilityLink:      "Accessibility",        // footer link text, shown when accessibilityUrl is set
     },
 
     // ── Default content ───────────────────────────────────────────────────────
