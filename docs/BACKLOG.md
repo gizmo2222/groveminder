@@ -62,7 +62,7 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B28 | iCal import: expand `RRULE` recurring events into dates (today they are only counted), with a cap per event | fi c9 | M | 2 | done 2026-12-06 |
 | B29 | Per-service intake questions defined in admin and shown on the booking form; rules accept a bounded `answers` map (design first) | re 10 | M | 2 | done 2026-12-06 |
 | B30 | Scheduled iCal import so busy dates block themselves, reusing the `ical-proxy.php` checks server side; same timer as B14 (design first) | re 13 | M | 2 | done 2026-12-06 |
-| B31 | Recurring request (weekly / fortnightly / monthly) on the booking form, shown on the admin card and sent as an `RRULE` in the calendar push (design first) | re 11 | M | 2 | todo |
+| B31 | Recurring request (weekly / fortnightly / monthly) on the booking form, shown on the admin card and sent as an `RRULE` in the calendar push (design first) | re 11 | M | 2 | done 2026-12-06 |
 | B32a | Part-of-day availability (morning / afternoon / all day), step 1: design the `availableDates` shape so an old list of plain dates still reads as "all day" (holly-poppins keeps working) | re 12 | S | 2 | todo |
 | B32b | Part-of-day, step 2: the admin calendar sets a part per date | re 12 | M | 2 | blocked: waits for B32a approval |
 | B32c | Part-of-day, step 3: public calendar and booking form choose a part; rules and booking fields | re 12 | M | 2 | blocked: waits for B32b |
@@ -218,7 +218,12 @@ building" list stays out.
   re-imports it each run (`gm_ical_busy_days()` in `hp-lib.php`, a port of `parseIcal()` plus TRANSP/CANCELLED) and the public page
   drops the days from `busy_dates`. Fetch helpers moved from `ical-proxy.php` to `hp-lib.php`. B32 must keep busy days whole-day.
 
-Next: B31 (recurring request, design first, M); B32a and B33a are the next design rows. Suites on `master` after B30:
-pages 411, PHP 408 (plus 259 calendar, 65 reminder and 58 busy unit checks), rules 66, CSP ok; setup/tools 12 pass, 1 skipped.
-`tests/mutations.json` has 230 entries; the 5 B30 ones were run and killed, the full set was not re-run. Still open from
+- **B31** (2026-12-06, design `9683db8`, `70d1978`, merge `02a770d`). Services take `repeatable: true` ("Offer repeat visits"); the
+  booking form then asks "How often?" and saves `repeat` (`weekly`/`fortnightly`/`monthly`, rules value check), the card shows a badge, the
+  CSV a column, mails get `{repeat}` (fixed wording, visitor copies too), and `cal-push.php` `repeatRule()` adds an open-ended RRULE
+  (ics, CalDAV, Google `recurrence`). Reminders cover the first visit only. Live sites redeploy rules before turning repeats on. B32c reuses the pattern.
+
+Next: B32a (part-of-day design, S) then B32b; B33a is the next design row. Suites on `master` after B31:
+pages 422, PHP 427 (plus 280 calendar, 65 reminder and 58 busy unit checks), rules 68, CSP ok; setup/tools 12 pass, 1 skipped.
+`tests/mutations.json` has 233 entries; the 8 B30-B31 ones were run and killed, the full set was not re-run. Still open from
 B14c: `ok:false` with `reminderQueued:true` when `mail()` fails on confirm.
