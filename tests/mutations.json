@@ -1496,5 +1496,26 @@
   "replace": "msg = 'This field is required.'",
   "run": "pages/locale.test.mjs",
   "why": "B25: a copy override of the required message is ignored"
+ },
+ {
+  "file": "admin.html",
+  "find": "limit(lim).get(),\n            db.collection('bookings').where",
+  "replace": "limit(ADMIN_PAGE).get(),\n            db.collection('bookings').where",
+  "run": "pages/admin-paging.test.mjs",
+  "why": "B27: the bookings limit does not grow with the pages opened"
+ },
+ {
+  "file": "admin.html",
+  "find": "wrap.style.display = full ? '' : 'none';",
+  "replace": "wrap.style.display = '';",
+  "run": "pages/admin-paging.test.mjs",
+  "why": "B27: the Show more button is never hidden"
+ },
+ {
+  "file": "admin.html",
+  "find": "    testimonialPages++;",
+  "replace": "    testimonialPages = 1;",
+  "run": "pages/admin-paging.test.mjs",
+  "why": "B27: Show more submissions does not load another page"
  }
 ]

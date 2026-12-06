@@ -58,7 +58,7 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B24 | WCAG 2.2 AA pass across all five themes (24 px targets 2.5.8, accessible login 3.3.8, contrast per preset), plus an optional accessibility statement template; folds in the FAQ arrow contrast (ui-13) | re 16, fi ui-13 | S | 2 | done 2026-12-06 |
 | B25 | Locale for dates and month names (`Intl.DateTimeFormat` with an optional `locale` key) in both calendars, and `COPY_DEFAULTS` ready for translation | re 15 | M | 2 | done 2026-12-06 |
 | B26 | "Delete as spam" on booking cards, with a confirm step (deletes data; design first) | fi ui-12, phase 4 residual | M | 2 | done 2026-12-06 |
-| B27 | `.limit()` with paging on the admin testimonials and bookings queries, so memory is capped without hiding records | fi admin-14, admin-15, su next | M | 2 | todo |
+| B27 | `.limit()` with paging on the admin testimonials and bookings queries, so memory is capped without hiding records | fi admin-14, admin-15, su next | M | 2 | done 2026-12-06 |
 | B28 | iCal import: expand `RRULE` recurring events into dates (today they are only counted), with a cap per event | fi c9 | M | 2 | todo |
 | B29 | Per-service intake questions defined in admin and shown on the booking form; rules accept a bounded `answers` map (design first) | re 10 | M | 2 | todo |
 | B30 | Scheduled iCal import so busy dates block themselves, reusing the `ical-proxy.php` checks server side; same timer as B14 (design first) | re 13 | M | 2 | todo |

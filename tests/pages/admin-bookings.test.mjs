@@ -109,7 +109,7 @@ test('loadBookings sorts rows whose createdAt is a Firestore timestamp', async (
         const snap = rows => ({ forEach: fn => rows.forEach(([id, d]) => fn({ id, data: () => d })) });
         db.collection = n => { const c = o(n);
             if (n === 'bookings') { c.orderBy = () => ({ limit: () => ({ get: async () => snap([['x', { name: 'Early', status: 'pending', createdAt: ts(5) }], ['y', { name: 'Late', status: 'pending', createdAt: ts(50) }]]) }) });
-                c.where = () => ({ get: async () => snap([]) }); }
+                c.where = () => ({ limit: () => ({ get: async () => snap([]) }) }); }
             return c; }; })()`);
     await page.window.loadBookings();
     assert.deepEqual(page.$$('#bookings-pending strong').map(e => e.textContent), ['Late', 'Early']);

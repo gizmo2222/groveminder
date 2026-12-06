@@ -154,7 +154,7 @@ area. 34 safe items applied (14 files, 81 lines fewer); the items below were not
 | index-12 | `index.html` qa and rates handlers | Near-identical submit handlers; merging them touches two forms' error paths. |
 | index-13 | `index.html` bot check | The 3-second bot check reads two different clocks; unify it together with the PHP `elapsed` check. |
 | index-14, admin-13 | both pages | Inline `style=` attributes (about 13 in the admin repeat one style). Move to classes in phase 6. |
-| admin-14, admin-15 | `admin.html` testimonials and bookings queries | `.limit()` would cap memory but could hide records without paging. Needs a UI decision. |
+| admin-14, admin-15 | `admin.html` testimonials and bookings queries | Fixed by B27: both lists load `ADMIN_PAGE * pages` newest documents with a "Show more" button. |
 | shared-1, 2, 4 | both pages | `esc()`/`escHtml()`, `localIso()` and the `DEFAULTS` objects are duplicated. Sharing them needs a new deployed file (or `site-core.js`) and CSP review. |
 | shared-3 | `demo-firebase.js` seed | Duplicates the admin's `publicService()`; same cross-file issue. |
 | shared-5 | `site-core.js` | Sets `document.title`, which the pages overwrite later; harmless, but theme repos may rely on it. |
