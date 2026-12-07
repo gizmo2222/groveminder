@@ -64,8 +64,8 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B30 | Scheduled iCal import so busy dates block themselves, reusing the `ical-proxy.php` checks server side; same timer as B14 (design first) | re 13 | M | 2 | done 2026-12-06 |
 | B31 | Recurring request (weekly / fortnightly / monthly) on the booking form, shown on the admin card and sent as an `RRULE` in the calendar push (design first) | re 11 | M | 2 | done 2026-12-06 |
 | B32a | Part-of-day availability (morning / afternoon / all day), step 1: design the `availableDates` shape so an old list of plain dates still reads as "all day" (holly-poppins keeps working) | re 12 | S | 2 | done 2026-12-06 |
-| B32b | Part-of-day, step 2: the admin calendar sets a part per date | re 12 | M | 2 | todo |
-| B32c | Part-of-day, step 3: public calendar and booking form choose a part; rules and booking fields | re 12 | M | 2 | blocked: waits for B32b |
+| B32b | Part-of-day, step 2: the admin calendar sets a part per date | re 12 | M | 2 | done |
+| B32c | Part-of-day, step 3: public calendar and booking form choose a part; rules and booking fields | re 12 | M | 2 | todo |
 | B32d | Part-of-day, step 4: the calendar push uses the part for event times | re 12 | S | 2 | blocked: waits for B32c |
 | B33a | Quote reply to a rate request, step 1: design the quote record, who may write it, and the visitor's accept step (likely a signed link sharing B13's token code) | re 14 | S | 2 | todo |
 | B33b | Quote reply, step 2: admin answers a rate request with a price | re 14 | M | 2 | blocked: waits for B33a approval |
@@ -226,6 +226,10 @@ building" list stays out.
 - **B32a** (2026-12-06, `5076556`, merge `afb5c53`). Design in `docs/backlog-designs.md` "B32": `availableDates` keeps its meaning
   (any open day); optional `config/settings.availableParts` maps part-days to `"am"`/`"pm"` (absent = all day, so old lists and old pages
   still work); optional `SITE_CONFIG.dayParts` hours (09-12, 13-17 default); bookings gain optional `part`. B32b is now todo. Docs only, no suite change.
+
+- **B32b** (2026-12-06, `81768f4`, merge `06803dc`). Admin calendar: a click cycles closed, all day, morning, afternoon; part-days are
+  half filled (`.part-am`/`.part-pm`) with the part in the title and a legend (`partAm`/`partPm`/`partDay`/`partAny` copy keys in
+  `site-core.js`). `keptParts()` cleans `availableParts` on load and save; the key is left out when empty; bulk helpers clear parts. B32c is now todo.
 
 Next: B32b (admin calendar sets a part per date, M), then B32c, B32d; B33a is the next design row. Suites on `master` after B31:
 pages 422, PHP 427 (plus 280 calendar, 65 reminder and 58 busy unit checks), rules 68, CSP ok; setup/tools 12 pass, 1 skipped.
