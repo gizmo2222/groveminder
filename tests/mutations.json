@@ -113,17 +113,17 @@
  },
  {
   "file": "index.html",
-  "find": "if (!sent) { showSendError(form, 'qaSuccess'); return; }",
-  "replace": "if (false) { showSendError(form, 'qaSuccess'); return; }",
+  "find": "if (!sent) { showSendError(form, successId); return; }",
+  "replace": "if (false) { showSendError(form, successId); return; }",
   "run": "pages/index-forms.test.mjs",
-  "why": "a3: question form must show the send error when mail fails"
+  "why": "a3: question and rates forms (B38 mailForm) must show the send error when mail fails"
  },
  {
   "file": "index.html",
-  "find": "if (!sent) { showSendError(form, 'ratesSuccess'); return; }",
-  "replace": "if (false) { showSendError(form, 'ratesSuccess'); return; }",
+  "find": "addEventListener('submit', mailForm('ratesSuccess', async () => {",
+  "replace": "addEventListener('submit', mailForm('qaSuccess', async () => {",
   "run": "pages/index-forms.test.mjs",
-  "why": "a3: rates form must show the send error when mail fails"
+  "why": "B38: the rates form thanks and reports errors in its own note"
  },
  {
   "file": "admin.html",
