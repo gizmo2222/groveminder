@@ -1860,5 +1860,19 @@
   "replace": "",
   "run": "pages/admin-bookings.test.mjs",
   "why": "B41: the exact-host checkbox is never saved"
+ },
+ {
+  "file": "cal-push.php",
+  "find": "continue;   // the next hop sends the same method, headers and body again",
+  "replace": "$body = null; continue;",
+  "run": "php",
+  "why": "B42: a redirected PUT goes on without its body"
+ },
+ {
+  "file": "cal-push.php",
+  "find": "continue;   // the next hop sends the same method, headers and body again",
+  "replace": "$method = 'GET'; continue;",
+  "run": "php",
+  "why": "B42: a redirected PUT turns into a GET"
  }
 ]

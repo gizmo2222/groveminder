@@ -433,6 +433,42 @@ t('caldavRequest refuses an IPv6 loopback literal', $r['code'] === 0 && strpos($
 $r = caldavRequestReal('PROPFIND', 'http://93.184.216.34/', 'u', 'p');
 t('caldavRequest still refuses http://', strpos($r['error'], 'https://') !== false);
 
+// B42: caldavRequest follows a redirect itself and sends the same method, headers, login
+// and body again (caldavHop() stands in for the one curl request; libcurl never follows)
+$hops = []; $hopReplies = [];
+function caldavHop($method, $url, $p, $ip, $headers, $user, $pass, $body) {
+    global $hops, $hopReplies;
+    $hops[] = compact('method', 'url', 'ip', 'headers', 'user', 'pass', 'body');
+    return array_shift($hopReplies);
+}
+$hopR = function ($code, $loc = '', $over = []) { return array_merge(['code' => $code, 'body' => '', 'location' => $loc, 'toobig' => false, 'error' => ''], $over); };
+$put = function () { return caldavRequestReal('PUT', 'https://93.184.216.34/cal/hp-1.ics', 'u', 'p', 'BEGIN:VCALENDAR', ['Content-Type: text/calendar; charset=utf-8']); };
+foreach ([301, 302, 303, 307, 308] as $c) {
+    $hops = []; $hopReplies = [$hopR($c, '/cal2/hp-1.ics'), $hopR(201)];
+    $r = $put();
+    t("B42: a $c on a PUT is followed to a 201", $r['code'] === 201 && $r['error'] === '' && count($hops) === 2);
+    t("B42: $c: the second hop is a PUT to the new address", $hops[1]['method'] === 'PUT' && $hops[1]['url'] === 'https://93.184.216.34/cal2/hp-1.ics');
+    t("B42: $c: ...with the same body, headers and login", $hops[1]['body'] === 'BEGIN:VCALENDAR' && $hops[1]['headers'] === $hops[0]['headers']
+        && in_array('Content-Length: 15', $hops[1]['headers'], true) && $hops[1]['user'] === 'u' && $hops[1]['pass'] === 'p');
+}
+t('B42: each hop is pinned to the checked address', $hops[0]['ip'] === '93.184.216.34' && $hops[1]['ip'] === '93.184.216.34');
+$hops = []; $hopReplies = [$hopR(307, 'https://8.8.8.8/x')];
+$r = $put();
+t('B42: a redirect to another host is refused before a second hop', strpos($r['error'], 'different host') !== false && count($hops) === 1);
+$hops = []; $hopReplies = [$hopR(307, '/a'), $hopR(307, '/b'), $hopR(307, '/c'), $hopR(307, '/d'), $hopR(201)];
+$r = $put();
+t('B42: a fourth redirect is refused', strpos($r['error'], 'too many') !== false && count($hops) === 4);
+$hops = []; $hopReplies = [$hopR(304)];
+$r = $put();
+t('B42: a 3xx without a Location is the answer', $r['code'] === 304 && count($hops) === 1);
+$hops = []; $hopReplies = [$hopR(200, '', ['toobig' => true])];
+t('B42: an oversize reply is an error', strpos($put()['error'], 'larger than 1 MB') !== false);
+$hops = []; $hopReplies = [$hopR(0, '', ['error' => 'timed out'])];
+t('B42: a transport error comes back', $put()['error'] === 'timed out');
+$hops = []; $hopReplies = [$hopR(207, '', ['body' => '<x/>'])];
+$r = caldavRequestReal('PROPFIND', 'https://93.184.216.34/', 'u', 'p', '<q/>', ['Depth: 0']);
+t('B42: a PROPFIND gets the XML content type and its body back', $r['body'] === '<x/>' && in_array('Content-Type: application/xml; charset=utf-8', $hops[0]['headers'], true) && in_array('Depth: 0', $hops[0]['headers'], true));
+
 // B20: the email push recipient never comes from the request
 load("$root/cal-push.php", ['calPushRecipient']);
 $GLOBALS['fsGet'] = [200, []]; $GLOBALS['fsSettings'] = []; $GLOBALS['fsSeen'] = [];
