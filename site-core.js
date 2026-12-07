@@ -226,3 +226,22 @@ function weekdayLabels() {
 function shortDate(iso) {
     return new Intl.DateTimeFormat(siteLocale(), { month: 'short', day: 'numeric' }).format(new Date(iso + 'T12:00:00'));
 }
+
+// ── Tokens (B33) ───────────────────────────────────────────────────────────
+// A random 20-character id from [A-Za-z0-9], used as a quote's document id, so
+// the id in the visitor's link is the secret (about 119 bits). Rejection
+// sampling keeps every character equally likely: bytes from 248 up are dropped,
+// since 248 = 4 * 62 is the largest multiple of 62 a byte can hold.
+const TOKEN_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+const TOKEN_LENGTH = 20;
+
+function newToken() {
+    let out = '';
+    while (out.length < TOKEN_LENGTH) {
+        const bytes = crypto.getRandomValues(new Uint8Array(32));
+        for (const b of bytes) {
+            if (b < 248 && out.length < TOKEN_LENGTH) out += TOKEN_CHARS[b % 62];
+        }
+    }
+    return out;
+}

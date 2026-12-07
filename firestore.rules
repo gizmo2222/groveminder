@@ -98,6 +98,26 @@ service cloud.firestore {
       allow read, update, delete: if isAdmin();
     }
 
+    // ── Quotes (B33) ── a rate request from the public form, answered by the admin.
+    // The document id is the token in the visitor's link: 20 random letters and
+    // digits (newToken() in site-core.js), so holding the id is the permission to
+    // read that one quote. Nobody but the admin may list them.
+    match /quotes/{id} {
+      allow create: if isAdmin()
+        || (id.matches('^[A-Za-z0-9]{20}$')
+          && request.resource.data.keys().hasOnly(['name', 'email', 'service', 'details', 'status', 'createdAt'])
+          && request.resource.data.keys().hasAll(['name', 'email', 'service', 'status', 'createdAt'])
+          && hasText(request.resource.data.name, 100)
+          && isText(request.resource.data.email, 200)
+          && request.resource.data.email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')
+          && hasText(request.resource.data['service'], 100)
+          && (!('details' in request.resource.data) || isText(request.resource.data.details, 2000))
+          && request.resource.data.status == 'requested'
+          && request.resource.data.createdAt == request.time);
+      allow get: if true;
+      allow list, update, delete: if isAdmin();
+    }
+
     // Anything else is closed
     match /{document=**} {
       allow read, write: if false;

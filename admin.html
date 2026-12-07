@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-q4hYrObZNO/Mgo0AxZ/24Q5WwCVmXWj9JmrHCNqPBzw=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-jT9gZHOMqXPmnjkO+J+8SjushyzvHFKgovIo2Snxvcg=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -673,12 +673,14 @@
         .rate-public-label input { cursor: pointer; }
 
         /* ── Booking cards ──────────────────────────────────── */
-        .booking-card.bk-flash {
+        .booking-card.bk-flash,
+        .quote-card.bk-flash {
             border-color: var(--accent);
             background: color-mix(in srgb, var(--accent) 12%, var(--white));
             box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
         }
-        .booking-card {
+        .booking-card,
+        .quote-card {
             background: var(--white);
             border: 1px solid var(--line);
             border-radius: 8px;
@@ -747,6 +749,12 @@
         .booking-badge.repeat,
         .booking-badge.part      { background: var(--bg); color: var(--primary); border: 1px solid var(--line-strong); }
 
+        /* Quote cards (B33b): the booking card's layout, plus the price fields of a request */
+        .quote-fields { display: flex; flex-wrap: wrap; gap: 0 0.75rem; margin-top: 0.75rem; }
+        .quote-fields .field-group { flex: 1 1 10rem; }
+        .quote-fields .field-group.wide { flex-basis: 100%; }
+        .quote-price { font-size: 0.9rem; font-weight: 700; color: var(--primary); margin-top: 0.3rem; }
+
         /* ── Theme Picker ───────────────────────────────────── */
         .theme-picker {
             display: grid;
@@ -803,7 +811,7 @@
             .admin-header .btn-primary { padding: 0.55rem 0.8rem; }
             .admin-header .btn-ghost { padding: 0.5rem 0.7rem; }
             .admin-user, .view-site-text { display: none; }
-            /* Five tabs wrap to two rows instead of scrolling sideways (backlog B15):
+            /* Six tabs (Quotes since B33b) wrap to two rows instead of scrolling sideways (backlog B15):
                each row fills the width, every tab stays one tap away. */
             .tab-btn { padding: 0.85rem 0.6rem; flex: 1 1 auto; margin-bottom: 0; }
             .admin-content { padding: 1.5rem 1rem; }
@@ -914,6 +922,7 @@
     <nav class="tab-nav">
         <button class="tab-btn active" data-tab="settings">Settings</button>
         <button class="tab-btn" data-tab="calendar">Calendar</button>
+        <button class="tab-btn" data-tab="quotes">Quotes</button>
         <button class="tab-btn" data-tab="services">Services</button>
         <button class="tab-btn" data-tab="testimonials">Testimonials</button>
         <button class="tab-btn" data-tab="faq">FAQ</button>
@@ -1127,6 +1136,19 @@
 
             </div>
 
+            <!-- Quotes Tab (B33b) -->
+            <div id="tab-quotes" class="tab-panel">
+                <h2 class="section-heading">Rate Requests</h2>
+                <p class="note mb-125">Answer a rate request with a price. The visitor gets it by email, with a link to see and accept it.</p>
+                <div id="quotes-requested"><p class="note">Loading…</p></div>
+
+                <h2 class="section-heading heading-gap">Open Quotes</h2>
+                <div id="quotes-open"><p class="note">Loading…</p></div>
+
+                <h2 class="section-heading heading-gap">Accepted</h2>
+                <div id="quotes-accepted"><p class="note">Loading…</p></div>
+            </div>
+
             <!-- Services Tab -->
             <div id="tab-services" class="tab-panel">
                 <h2 class="section-heading">Services</h2>
@@ -1255,7 +1277,7 @@ appCheckReady.then(() => auth.onAuthStateChanged(async user => {
         document.getElementById('screen-admin').classList.add('visible');
         document.getElementById('adminUserEmail').textContent = user.email;
         // Settings first: an older version kept the iCal address there.
-        loadConfig().then(loadCalConfig).then(openBookingLink);
+        loadConfig().then(loadCalConfig).then(openBookingLink).then(openQuoteLink);
         loadCronStatus();
         loadBusyDates();
     } else {
@@ -1760,6 +1782,7 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.classList.add('active');
         document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
         if (btn.dataset.tab === 'calendar')     { renderAdminCalendar(); loadBookings(); }
+        if (btn.dataset.tab === 'quotes')        loadQuotes();
         if (btn.dataset.tab === 'testimonials')  loadPendingSubmissions();
     });
 });
@@ -2589,6 +2612,202 @@ async function deleteBooking(booking, card, buttons) {
     return true;
 }
 
+// ── Quotes (B33b) ─────────────────────────────────────────────────
+// Rate requests the public form saved as quotes/<token>, answered here with a price. The
+// id is the token in the visitor's link. admin.html#quote=<id> (the link in the rates_admin
+// mail) opens this tab and highlights the card, as #booking= does for bookings.
+const QUOTE_LIMIT = 50;
+const QUOTE_DAYS = 14;
+const quoteMailFailed = new Set();   // quotes whose quote_offer mail failed on this visit
+let pendingQuoteId = null;
+function readQuoteHash() {
+    const m = /^#quote=([A-Za-z0-9]{20})$/.exec(location.hash);
+    pendingQuoteId = m ? m[1] : null;
+}
+function openQuoteLink() {
+    if (pendingQuoteId && panelIsOpen()) document.querySelector('[data-tab="quotes"]').click();
+}
+function handleQuoteLink(rows) {
+    const id = pendingQuoteId;
+    if (!id) return;
+    pendingQuoteId = null;
+    history.replaceState(null, '', location.pathname + location.search);
+    if (!rows.some(r => r.id === id)) { showToast('Quote not found', 'error'); return; }
+    const card = [...document.querySelectorAll('.quote-card')].find(c => c.dataset.id === id);
+    if (!card) return;
+    card.classList.add('bk-flash');
+    if (card.scrollIntoView) card.scrollIntoView({ block: 'center' });
+    (card.querySelector('.qt-price') || card.querySelector('button'))?.focus();
+}
+readQuoteHash();
+window.addEventListener('hashchange', () => { readQuoteHash(); openQuoteLink(); });
+
+// A Firestore timestamp, a Date, or milliseconds (the demo store) as milliseconds
+function quoteMillis(v) {
+    if (v && typeof v.toMillis === 'function') return v.toMillis();
+    if (v instanceof Date) return v.getTime();
+    return +v || 0;
+}
+
+async function loadQuotes() {
+    const els = ['requested', 'open', 'accepted'].map(s => document.getElementById('quotes-' + s));
+    els.forEach(el => { el.innerHTML = noteHtml('Loading…'); });
+    const rows = [];
+    try {
+        const snap = await db.collection('quotes').orderBy('createdAt', 'desc').limit(QUOTE_LIMIT).get();
+        snap.forEach(doc => rows.push({ id: doc.id, ...doc.data() }));
+        // A linked quote older than the newest QUOTE_LIMIT is read on its own
+        if (pendingQuoteId && !rows.some(r => r.id === pendingQuoteId)) {
+            const one = await db.collection('quotes').doc(pendingQuoteId).get();
+            if (one.exists) rows.push({ id: one.id, ...one.data() });
+        }
+    } catch {
+        // Most likely the rules predate quotes: the list is admin-only, and old rules close it
+        els[0].innerHTML = noteHtml("Couldn't read the quotes. If you have just updated GroveMinder, redeploy the Firestore rules (README → Firestore security rules), then reload.", true);
+        els[1].innerHTML = els[2].innerHTML = '';
+        return;
+    }
+    ['requested', 'open', 'accepted'].forEach((status, i) => {
+        const list = rows.filter(q => q.status === status);
+        els[i].innerHTML = list.length ? '' : noteHtml('None.');
+        list.forEach(q => els[i].appendChild(quoteCard(q)));
+    });
+    handleQuoteLink(rows);
+}
+
+function quoteCard(q) {
+    const card = document.createElement('div');
+    card.className = 'quote-card';
+    card.dataset.id = q.id;
+    const asked = quoteMillis(q.createdAt);
+    const head = `
+        ${asked ? `<div class="booking-when">Asked ${escHtml(fmtDate(localIso(new Date(asked))))}</div>` : ''}
+        <div class="booking-client"><strong>${escHtml(q.name)}</strong> — ${escHtml(q.service)}</div>
+        <div class="booking-details">${q.email ? `<span>✉ ${escHtml(q.email)}</span>` : ''}</div>
+        ${q.details ? `<div class="booking-notes">${escHtml(q.details)}</div>` : ''}`;
+    let body = '', actions = '';
+    if (q.status === 'requested') {
+        const f = 'qt-' + escHtml(q.id);
+        body = `<div class="quote-fields">
+            <div class="field-group tight"><label class="tiny" for="${f}-price">Price</label><input id="${f}-price" class="ctl qt-price" type="text" maxlength="40" placeholder="$120, or $45 an hour"></div>
+            <div class="field-group tight"><label class="tiny" for="${f}-days">Good for (days)</label><input id="${f}-days" class="ctl qt-days" type="number" min="1" max="90" value="${QUOTE_DAYS}"></div>
+            <div class="field-group tight wide"><label class="tiny" for="${f}-note">Note (optional)</label><textarea id="${f}-note" class="ctl qt-note fs-85" rows="2" maxlength="1000"></textarea></div>
+            <p class="note error qt-error" style="display:none"></p>
+        </div>`;
+        actions = `<button class="btn-primary qt-send">Send quote</button>
+            <button class="btn-text-danger qt-delete">Delete</button>`;
+    } else if (q.status === 'open') {
+        const until = quoteMillis(q.expiresAt);
+        const expired = until > 0 && until < Date.now();
+        const day = until ? fmtDate(localIso(new Date(until))) : '';
+        body = `<div class="quote-price">${escHtml(q.price)}${day ? ` · ${expired ? 'expired' : 'good until'} ${escHtml(day)}` : ''}</div>
+            ${q.note ? `<div class="booking-notes">${escHtml(q.note)}</div>` : ''}
+            ${quoteMailFailed.has(q.id) ? noteHtml('Mail not sent, try again.', true) : ''}`;
+        actions = `${expired ? '<span class="booking-badge declined">Expired</span>' : ''}
+            <button class="btn-sm qt-resend">Resend</button>
+            <button class="btn-text-danger qt-delete">Delete</button>`;
+    } else {
+        const bookingId = typeof q.bookingId === 'string' && /^[A-Za-z0-9]{1,40}$/.test(q.bookingId) ? q.bookingId : '';
+        body = `<div class="quote-price">${escHtml(q.price)}${q.acceptedDate ? ` · accepted for ${escHtml(q.acceptedDate)}` : ''}</div>
+            ${bookingId ? `<a class="link-primary qt-booking" href="#booking=${bookingId}">Open the booking</a>` : ''}`;
+        actions = '<span class="booking-badge confirmed">Accepted</span>';
+    }
+    card.innerHTML = `<div class="booking-info">${head}${body}</div><div class="booking-actions">${actions}</div>`;
+    card.querySelector('.qt-send')?.addEventListener('click', () => sendQuote(q, card));
+    card.querySelector('.qt-resend')?.addEventListener('click', () => resendQuote(q, card));
+    card.querySelector('.qt-delete')?.addEventListener('click', () => askDeleteQuote(q, card));
+    return card;
+}
+
+function quoteVars(q) {
+    const until = quoteMillis(q.expiresAt);
+    return {
+        name:       q.name    || '',
+        email:      q.email   || '',
+        service:    q.service || '',
+        price:      q.price   || '',
+        quoteNote:  q.note    || '',
+        validUntil: until ? localIso(new Date(until)) : '',
+    };
+}
+
+// Sends quote_offer to the quote's address; a failure leaves the quote open with a note
+async function mailQuote(q) {
+    const reply = q.email ? await sendMail('quote_offer', quoteVars(q), { id: q.id }) : false;
+    if (reply) quoteMailFailed.delete(q.id); else quoteMailFailed.add(q.id);
+    return !!reply;
+}
+
+async function sendQuote(q, card) {
+    const err = card.querySelector('.qt-error');
+    const price = card.querySelector('.qt-price').value.trim();
+    const note = card.querySelector('.qt-note').value.trim();
+    const days = Number(card.querySelector('.qt-days').value);
+    const fail = (text, field) => { err.textContent = text; err.style.display = 'block'; card.querySelector(field).focus(); };
+    if (!price || price.length > 40) return fail('Enter a price of up to 40 characters.', '.qt-price');
+    if (!Number.isInteger(days) || days < 1 || days > 90) return fail('Good for: a whole number of days, 1 to 90.', '.qt-days');
+    if (note.length > 1000) return fail('Keep the note to 1000 characters.', '.qt-note');
+    err.style.display = 'none';
+    const buttons = card.querySelectorAll('button');
+    buttons.forEach(b => { b.disabled = true; });
+    const expiresAt = new Date(Date.now() + days * 86400e3);
+    try {
+        await db.collection('quotes').doc(q.id).update({
+            price, note, expiresAt, status: 'open',
+            quotedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        });
+    } catch {
+        buttons.forEach(b => { b.disabled = false; });
+        showToast("Couldn't save this quote — try again.", 'error');
+        return;
+    }
+    if (await mailQuote({ ...q, price, note, expiresAt })) showToast('✓ Quote sent.', 'success');
+    loadQuotes();
+}
+
+async function resendQuote(q, card) {
+    const buttons = card.querySelectorAll('button');
+    buttons.forEach(b => { b.disabled = true; });
+    if (await mailQuote(q)) showToast('✓ Quote sent again.', 'success');
+    loadQuotes();
+}
+
+// Delete, with the same confirm row as "Delete as spam" (B26)
+function askDeleteQuote(q, card) {
+    const actions = card.querySelector('.booking-actions');
+    const saved = [...actions.childNodes];
+    const row = document.createElement('div');
+    row.className = 'bk-confirm-row';
+    row.innerHTML = `<span>Delete this ${q.status === 'requested' ? 'request' : 'quote'} for good? It cannot be undone.</span>
+        <button class="btn-sm btn-danger-outline qt-delete-yes">Yes, delete</button>
+        <button class="btn-sm qt-delete-cancel">Cancel</button>`;
+    const yes = row.querySelector('.qt-delete-yes'), cancel = row.querySelector('.qt-delete-cancel');
+    const restore = () => {
+        row.remove();
+        saved.forEach(n => actions.appendChild(n));
+        actions.querySelector('.qt-delete')?.focus();
+    };
+    cancel.addEventListener('click', restore);
+    row.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); restore(); } });
+    yes.addEventListener('click', async () => {
+        [yes, cancel].forEach(b => { b.disabled = true; });
+        try {
+            await db.collection('quotes').doc(q.id).delete();
+        } catch {
+            [yes, cancel].forEach(b => { b.disabled = false; });
+            showToast("Couldn't delete this — try again.", 'error');
+            return;
+        }
+        const list = card.parentElement;
+        card.remove();
+        if (list && !list.querySelector('.quote-card')) list.innerHTML = noteHtml('None.');
+        showToast('Deleted.', 'success');
+    });
+    saved.forEach(n => actions.removeChild(n));
+    actions.appendChild(row);
+    cancel.focus();
+}
+
 // B14: "Reminder queued" on a confirmed card. The set keeps the note for this visit even if
 // the flag fails to save, or the list reload started by the confirm lands after this.
 const REMINDER_BADGE = '<span class="booking-badge reminder">Reminder queued</span>';
@@ -2706,9 +2925,10 @@ const EMAIL_TEMPLATE_TYPES = [
     { key: 'question_visitor',  label: 'Question received',          hint: 'Sent to visitor after asking a question. Available: {name} {siteName} {replyWindow}' },
     { key: 'question_admin',    label: 'New question',               hint: 'Sent to you when someone asks a question. Available: {name} {email} {question}' },
     { key: 'rates_visitor',     label: 'Rate info request received', hint: 'Sent to visitor after requesting rate info. Available: {name} {service} {siteName} {replyWindow}' },
-    { key: 'rates_admin',       label: 'Rate info request',          hint: 'Sent to you when someone requests rate info. Available: {name} {email} {service} {details}' },
+    { key: 'rates_admin',       label: 'Rate info request',          hint: 'Sent to you when someone requests rate info. Available: {name} {email} {service} {details} {requestLink} (a link to answer it with a quote in this panel, when siteUrl is set)' },
     { key: 'review_request',    label: 'Review request',             hint: 'Sent to the client when you press "Job done — ask for a review". Available: {name} {service} {date} {time} {siteName} {reviewUrl}' },
     { key: 'booking_reminder',  label: 'Day-before reminder',        hint: 'Sent to the visitor the day before a confirmed booking, when Reminders is on. Available: {name} {service} {date} {time} {siteName} {policy} {deposit} {payLink}' },
+    { key: 'quote_offer',       label: 'Quote',                      hint: 'Sent to the visitor when you press "Send quote" or "Resend" on the Quotes tab. Available: {name} {service} {price} {quoteNote} (your note, if any) {validUntil} {quoteLink} (the link to see and accept it, when siteUrl is set) {siteName}' },
 ];
 
 // Defaults live in email-templates.json so the server and this editor share one copy

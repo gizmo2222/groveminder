@@ -356,9 +356,9 @@ test('config built from saved settings does not alias the DEFAULTS arrays', asyn
 const subj = (page, k) => page.$('#tmpl-subj-' + k);
 const body = (page, k) => page.$('#tmpl-body-' + k);
 
-test('the template editor lists the eleven mail types with the shipped defaults', async () => {
+test('the template editor lists the twelve mail types with the shipped defaults', async () => {
     const page = await open();
-    assert.equal(page.$$('#email-templates-list details').length, 11);
+    assert.equal(page.$$('#email-templates-list details').length, 12);
     const def = JSON.parse(TEMPLATES);
     assert.equal(subj(page, 'booking_visitor').value, def.booking_visitor.subject);
     assert.equal(body(page, 'booking_confirmed').value, def.booking_confirmed.body);
@@ -375,6 +375,9 @@ test('the template editor lists the eleven mail types with the shipped defaults'
     assert.doesNotMatch(page.$$('#email-templates-list .tmpl-hint')[10].textContent, /\{email\}|\{notes\}|\{phone\}/);
     assert.equal(subj(page, 'booking_reminder').value, def.booking_reminder.subject);
     assert.equal(body(page, 'booking_reminder').value, def.booking_reminder.body);
+    // B33b: the quote, last, with its default
+    assert.match(page.$$('#email-templates-list summary')[11].textContent, /Quote/);
+    assert.equal(body(page, 'quote_offer').value, def.quote_offer.body);
     page.close();
 });
 
@@ -384,7 +387,7 @@ test('edited templates are saved trimmed and come back in the editor', async () 
     body(page, 'booking_declined').value = '\n</textarea><b>"x" & y</b>\nline2  \n';
     await save(page);
     const t = settings(page).emailTemplates;
-    assert.equal(Object.keys(t).length, 11);
+    assert.equal(Object.keys(t).length, 12);
     assert.deepEqual(t.booking_declined, { subject: 'Sorry {name}', body: '</textarea><b>"x" & y</b>\nline2' });
     assert.equal(t.booking_visitor.subject, JSON.parse(TEMPLATES).booking_visitor.subject);
 
@@ -413,7 +416,7 @@ test('readTemplatesFromUI skips a type whose fields are missing', async () => {
     subj(page, 'rates_visitor').remove();
     const t = page.eval('readTemplatesFromUI()');
     assert.equal('rates_visitor' in t, false);
-    assert.equal(Object.keys(t).length, 10);
+    assert.equal(Object.keys(t).length, 11);
     page.close();
 });
 

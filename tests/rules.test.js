@@ -6,7 +6,7 @@ import {
   initializeTestEnvironment, assertSucceeds, assertFails,
 } from '@firebase/rules-unit-testing';
 import {
-  doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection,
+  doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, collection,
   serverTimestamp, Timestamp,
 } from 'firebase/firestore';
 
@@ -368,3 +368,63 @@ test('bookings and testimonials: a signed-in non-admin can create but not read b
 });
 test('bookings: a visitor cannot overwrite an existing booking', () =>
   assertFails(setDoc(doc(anon(), 'bookings/b1'), booking({ status: 'confirmed' }))));
+
+// ── quotes (B33b) ──
+const QID = 'Ab3dEf6hIj9lMn2pQr5t';
+const quoteReq = (over = {}) => ({
+  name: 'Ada', email: 'ada@example.test', service: 'Garden visit',
+  details: 'Two beds', status: 'requested', createdAt: serverTimestamp(), ...over,
+});
+const putQuote = (db, data, id = QID) => setDoc(doc(db, 'quotes', id), data);
+const seedQuote = () => env.withSecurityRulesDisabled((ctx) =>
+  setDoc(doc(ctx.firestore(), 'quotes', QID), { name: 'Ada', status: 'requested' }));
+
+test('quotes: a visitor creates a well-formed request, details optional', async () => {
+  await assertSucceeds(putQuote(anon(), quoteReq()));
+  await assertSucceeds(putQuote(anon(), without(quoteReq(), 'details'), 'Zz3dEf6hIj9lMn2pQr5t'));
+});
+test('quotes: an extra key or a missing key fails', async () => {
+  await assertFails(putQuote(anon(), quoteReq({ phone: '0123' })));
+  for (const k of ['name', 'email', 'service', 'status', 'createdAt'])
+    await assertFails(putQuote(anon(), without(quoteReq(), k)));
+});
+test('quotes: a bad email or a too-long field fails', async () => {
+  await assertFails(putQuote(anon(), quoteReq({ email: 'not-an-email' })));
+  await assertFails(putQuote(anon(), quoteReq({ email: 'a@b.' + 'x'.repeat(200) })));
+  await assertFails(putQuote(anon(), quoteReq({ name: 'x'.repeat(101) })));
+  await assertFails(putQuote(anon(), quoteReq({ name: '' })));
+  await assertFails(putQuote(anon(), quoteReq({ service: 'x'.repeat(101) })));
+  await assertFails(putQuote(anon(), quoteReq({ details: 'x'.repeat(2001) })));
+  await assertFails(putQuote(anon(), quoteReq({ details: 5 })));
+});
+test('quotes: a status other than requested, or a createdAt not the request time, fails', async () => {
+  for (const status of ['open', 'accepted', 'pending', ''])
+    await assertFails(putQuote(anon(), quoteReq({ status })));
+  await assertFails(putQuote(anon(), quoteReq({ createdAt: Timestamp.fromDate(new Date('2026-01-01')) })));
+});
+test('quotes: an id not matching the pattern fails', async () => {
+  for (const id of ['short', QID + 'x', 'Ab3dEf6hIj9lMn2pQr5_', 'Ab3dEf6hIj9lMn2pQr5-'])
+    await assertFails(putQuote(anon(), quoteReq(), id));
+});
+test('quotes: a visitor cannot set a price', () =>
+  assertFails(putQuote(anon(), quoteReq({ price: '$1' }))));
+test('quotes: anyone gets one quote, only the admin lists', async () => {
+  await seedQuote();
+  await assertSucceeds(getDoc(doc(anon(), 'quotes', QID)));
+  await assertFails(getDocs(collection(anon(), 'quotes')));
+  await assertFails(getDocs(collection(user(), 'quotes')));
+  await assertSucceeds(getDocs(collection(admin(), 'quotes')));
+});
+test('quotes: a visitor cannot update, overwrite or delete', async () => {
+  await seedQuote();
+  await assertFails(updateDoc(doc(anon(), 'quotes', QID), { status: 'open', price: '$1' }));
+  await assertFails(putQuote(anon(), quoteReq()));
+  await assertFails(deleteDoc(doc(anon(), 'quotes', QID)));
+  await assertFails(deleteDoc(doc(user(), 'quotes', QID)));
+});
+test('quotes: the admin creates, updates and deletes', async () => {
+  await assertSucceeds(putQuote(admin(), { name: 'Ada', price: '$120', status: 'open' }, 'anyId'));
+  await seedQuote();
+  await assertSucceeds(updateDoc(doc(admin(), 'quotes', QID), { status: 'open', price: '$120', note: 'x' }));
+  await assertSucceeds(deleteDoc(doc(admin(), 'quotes', QID)));
+});

@@ -1734,5 +1734,33 @@
   "replace": "        if ($sh > 23 || $sm > 59 || $eh > 23 || $em > 59) continue;",
   "run": "php",
   "why": "B32d: a dayParts part that ends before it starts is used"
+ },
+ {
+  "file": "firestore.rules",
+  "find": "          && request.resource.data.status == 'requested'",
+  "replace": "          && request.resource.data.status is string",
+  "run": "rules",
+  "why": "B33b: a visitor's rate request may arrive already open, with any status"
+ },
+ {
+  "file": "firestore.rules",
+  "find": "        || (id.matches('^[A-Za-z0-9]{20}$')",
+  "replace": "        || (id.size() > 0",
+  "run": "rules",
+  "why": "B33b: a visitor may pick a short, guessable quote id"
+ },
+ {
+  "file": "mailer.php",
+  "find": "    $out['requestLink'] = '';   // likewise (B33)",
+  "replace": "    $out['requestLink'] = $vars['requestLink'];",
+  "run": "php",
+  "why": "B33b: the operator's quote link leaks into the visitor copy"
+ },
+ {
+  "file": "site-core.js",
+  "find": "            if (b < 248 && out.length < TOKEN_LENGTH) out += TOKEN_CHARS[b % 62];",
+  "replace": "            if (b < 248 && out.length < TOKEN_LENGTH) out += TOKEN_CHARS[b % 52];",
+  "run": "pages/quotes.test.mjs",
+  "why": "B33b: newToken() draws from a smaller alphabet (no digits)"
  }
 ]
