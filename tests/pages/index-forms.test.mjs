@@ -374,6 +374,24 @@ test('looksLikeBot: exactly 3 s is allowed', async () => {
     page.close();
 });
 
+test('B37: the elapsed sent to mailer.php is the clock looksLikeBot reads', async () => {
+    const page = await load();
+    const loadedAt = page.eval('PAGE_LOADED_AT');
+    assert.equal(page.eval('BOT_MIN_MS'), 3000, 'same threshold as mailer.php');
+    const calls = spyMail(page);
+    page.window.Date.now = () => loadedAt + 2999;
+    await page.window.notify('question', {});
+    assert.equal(calls[0].body.elapsed, 2999, 'a too-soon send carries the same too-soon number');
+    assert.equal(page.window.looksLikeBot(page.$('#qaForm')), true);
+    page.window.Date.now = () => loadedAt + 4321.6;
+    await page.window.notify('question', {});
+    assert.equal(calls[1].body.elapsed, 4322, 'whole ms');
+    assert.equal(page.window.looksLikeBot(page.$('#qaForm')), false);
+    page.window.Date.now = () => loadedAt - 60000;
+    assert.equal(page.window.sinceLoad(), 0, 'a clock moved back counts as just loaded');
+    page.close();
+});
+
 // ── validateForm ────────────────────────────────────────────────
 
 test('validateForm flags empty required fields and adds one error each', async () => {
