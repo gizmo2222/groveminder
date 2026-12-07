@@ -188,14 +188,14 @@ function hp_require_admin() {
 function hp_data_dir() {
     static $dir = null;
     if ($dir !== null) return $dir;
-    $try = function ($path, $lock) {
+    $try = function ($path) {
         if (!is_dir($path)) @mkdir($path, 0700, true);
         if (!is_dir($path) || !is_writable($path)) return false;
-        if ($lock && !is_file($path . '/.htaccess')) @file_put_contents($path . '/.htaccess', "Require all denied\n");
-        return !$lock || is_file($path . '/.htaccess');
+        if (!is_file($path . '/.htaccess')) @file_put_contents($path . '/.htaccess', "Require all denied\n");
+        return is_file($path . '/.htaccess');
     };
-    foreach ([[dirname(__DIR__) . '/groveminder-data', true], [__DIR__ . '/data', true]] as [$path, $lock]) {
-        if ($try($path, $lock)) return $dir = $path;
+    foreach ([dirname(__DIR__) . '/groveminder-data', __DIR__ . '/data'] as $path) {
+        if ($try($path)) return $dir = $path;
     }
     error_log('GroveMinder: no writable data folder (tried ' . dirname(__DIR__) . '/groveminder-data and ' . __DIR__ . '/data); shared rate limits will refuse requests');
     return $dir = '';

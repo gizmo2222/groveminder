@@ -883,8 +883,8 @@
  },
  {
   "file": "hp-lib.php",
-  "find": "'/groveminder-data', true]",
-  "replace": "'/groveminder-data', false]",
+  "find": "\"Require all denied\\n\"",
+  "replace": "\"Require all granted\\n\"",
   "run": "php",
   "why": "repo-2: groveminder-data gets a deny .htaccess"
  },
