@@ -69,6 +69,11 @@
         save('private', { rates: { services: rates } });
         // B30: a busy calendar that blocks two of the offered days (the server's busy file stands in here)
         save('busy', { feed: { host: 'calendar.example.com', dates: [day(9), day(16)], importedAt: Math.floor(now / 1000) - 1200 } });
+        // B33: one rate request waiting for a price, and one quote sent and still open
+        save('quotes', {
+            DemoReq0000000000001: { name: 'Sam K.', email: 'sam@example.com', service: 'Garden Tidy-Up', details: 'Small back garden, overgrown hedge, about two hours?', status: 'requested', createdAt: now - 1800e3 },
+            DemoQuote00000000002: { name: 'Lee M.', email: 'lee@example.com', service: 'Seasonal Planting', details: 'Spring bulbs along the front path.', status: 'open', price: '$140', note: 'Bulbs included.', createdAt: now - 3 * 86400e3, quotedAt: now - 2 * 86400e3, expiresAt: now + 12 * 86400e3 },
+        });
         localStorage.setItem(SEEDED, '1');
     }
     try {
@@ -99,7 +104,8 @@
     const SERVER_TS = { __serverTimestamp: true };
     function resolve(data) {
         const out = {};
-        for (const [k, v] of Object.entries(data)) out[k] = v === SERVER_TS ? Date.now() : v;
+        // A Date (such as a quote's expiresAt, B33) is kept as milliseconds, like the timestamps
+        for (const [k, v] of Object.entries(data)) out[k] = v === SERVER_TS ? Date.now() : v instanceof Date ? v.getTime() : v;
         return out;
     }
 
@@ -220,6 +226,10 @@
                 save('busy', { feed: { host, dates: feed.dates || [], importedAt: Math.floor(Date.now() / 1000) } });
                 const s = busySummary();
                 return json({ ok: true, host: s.host, count: s.count, importedAt: s.importedAt, error: '' });
+            }
+            if (form === 'quote_offer') {
+                note('Demo: a real site would now email this quote, with its link, to the visitor.');
+                return json({ ok: true });
             }
             note(`Demo: a real site would now send the "${form.replace(/_/g, ' ')}" email.`);
             return json({ ok: true });

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5pw5ArVbHNvcNcV6Ug1cF2ypwP5Ayep1tJtrUzaq+70=' 'sha256-uOUurAWPpF0tEs79PbjCPUVG1fJA/vvwL4q/xq/2P/Y=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5pw5ArVbHNvcNcV6Ug1cF2ypwP5Ayep1tJtrUzaq+70=' 'sha256-0BoMC9+QT7+hG248rpO1x9XrMgS8KWd4T2SQpuvYCdU=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1750,7 +1750,18 @@ document.getElementById('ratesForm').addEventListener('submit', async e => {
     btn.disabled = true; btn.textContent = siteCopy('sending');
     clearSendError(form);
     let sent = true;
-    if (!bot) { try { await notify('rates', { name, email, service, details }); } catch { sent = false; } }
+    if (!bot) {
+        // B33: save the request so the operator can answer it with a quote. The id is
+        // the token in the quote link. A failed write (rules not redeployed, offline)
+        // is ignored, and the mail goes without an id as before.
+        let quoteId = '';
+        try {
+            const id = newToken();
+            await db.collection('quotes').doc(id).set({ name, email, service, ...(details ? { details } : {}), status: 'requested', createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+            quoteId = id;
+        } catch { /* mail anyway */ }
+        try { await notify('rates', { name, email, service, details }, quoteId); } catch { sent = false; }
+    }
     btn.disabled = false; btn.textContent = label;
     if (!sent) { showSendError(form, 'ratesSuccess'); return; }
     form.reset();

@@ -37,6 +37,7 @@ const FORMS = [
     'booking_confirmed' => ['visitor' => 'booking_confirmed', 'adminOnly' => true],
     'booking_declined'  => ['visitor' => 'booking_declined',  'adminOnly' => true],
     'review_request'    => ['visitor' => 'review_request',    'adminOnly' => true],
+    'quote_offer'       => ['visitor' => 'quote_offer',       'adminOnly' => true],
 ];
 
 $form = is_string($in['form'] ?? null) ? $in['form'] : '';
@@ -180,6 +181,24 @@ $bookingId = is_string($in['id'] ?? null) ? $in['id'] : '';
 $siteUrl   = hp_site_config()['siteUrl'];
 $vars['bookingLink'] = ($form === 'booking' && $siteUrl !== '' && preg_match('/^[A-Za-z0-9]{20}$/D', $bookingId))
     ? "\n\nReview it: " . $siteUrl . 'admin.html#booking=' . $bookingId : '';
+// B33: the same for a rate request, whose id is the quote's (a 20-character token). The
+// operator's copy only; visitor_copy_vars() clears it.
+$vars['requestLink'] = ($form === 'rates' && $siteUrl !== '' && preg_match('/^[A-Za-z0-9]{20}$/D', $bookingId))
+    ? "\n\nAnswer it with a quote: " . $siteUrl . 'admin.html#quote=' . $bookingId : '';
+// B33: the quote the admin sends (quote_offer). The admin typed the price and the note, so
+// admin_copy_vars() passes them on; every other copy gets ''. The link is the quote's id on
+// the public page; without siteUrl or a valid id there is none, and the text says to reply.
+$quote = ['price' => '', 'quoteNote' => '', 'validUntil' => '', 'quoteLink' => ''];
+if ($form === 'quote_offer') {
+    $quote['price'] = hp_one_line($raw['price'] ?? '', 40);
+    $note = hp_multi_line($raw['quoteNote'] ?? '', 1000);
+    $quote['quoteNote'] = $note !== '' ? "\n\n" . $note : '';
+    $until = is_string($raw['validUntil'] ?? null) ? $raw['validUntil'] : '';
+    $quote['validUntil'] = gm_valid_date($until) ? $until : '';
+    $quote['quoteLink'] = ($siteUrl !== '' && preg_match('/^[A-Za-z0-9]{20}$/D', $bookingId))
+        ? "\n\nSee and accept it here: " . $siteUrl . '#quote=' . $bookingId : '';
+}
+$vars += $quote;
 
 // What a visitor copy may say. Anyone can enter any address as "their" email, so
 // nothing the visitor typed goes into the message, except a service name that is
@@ -191,6 +210,7 @@ function visitor_copy_vars($vars, $settings) {
     $out['policy']      = $vars['policy'];
     $out['deposit']     = $vars['deposit'];
     $out['bookingLink'] = '';   // the operator's copy only, whatever a saved template says
+    $out['requestLink'] = '';   // likewise (B33)
     $out['answers']     = '';   // likewise: the visitor typed them
     $out['repeat']      = $vars['repeat'];   // fixed wording from three values (B31)
     $out['part']        = $vars['part'];     // fixed wording from two values (B32c)
@@ -211,6 +231,8 @@ function admin_copy_vars($vars, $settings, $time) {
     $out['name'] = preg_match("/^\\p{L}[\\p{L} '\\-]{0,49}$/u", $vars['name']) ? $vars['name'] : 'there';
     if (preg_match('/^([01]?\d|2[0-3]):[0-5]\d$/', $time)) $out['time'] = " at {$time}";
     $out['reviewUrl'] = $vars['reviewUrl'];   // from site-config.js, checked above
+    // The quote's price, note and date come from the admin, the link from siteUrl (B33)
+    foreach (['price', 'quoteNote', 'validUntil', 'quoteLink'] as $k) $out[$k] = $vars[$k] ?? '';
     return $out;
 }
 
