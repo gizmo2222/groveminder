@@ -586,8 +586,30 @@ m=$(mail_to admin@example.test)
 check 'B19: an unknown timezone keeps the floating time' 'DTSTART:20261201T090500' "$m"
 refute '  ...not a UTC one' 'DTSTART:20261201T090500Z' "$m"
 tz ''
+# B32d: a part-day booking pushes an event over the part's hours (site-config.js dayParts, else 13:00-17:00)
+P32='{"method":"email","cal":{"email":"admin@example.test"},"booking":{"name":"Jo","service":"Garden Tidy","date":"2026-12-01","part":"pm","partHours":["01:00","23:00"]}}'
+: > "$MAIL"
+check 'B32d: a part-day email push is ok' '"ok":true' "$(cpush "$P32")"; sleep 1
+m=$(mail_to admin@example.test)
+check '  ...the .ics starts at the default 13:00' 'DTSTART:20261201T130000' "$m"
+check '  ...and ends at 17:00 (posted hours are ignored)' 'DTEND:20261201T170000' "$m"
+check '  ...the subject names the part' '2026-12-01 (afternoon)' "$m"
+sed -i 's#^\(\s*\)timezone: .*#&\n\1dayParts: { pm: ["12:30", "17:30"] },#' "$WORK/admin/site-config.js"
+: > "$MAIL"; cpush "$P32" >/dev/null; sleep 1
+m=$(mail_to admin@example.test)
+check 'B32d: dayParts in site-config.js moves the afternoon start' 'DTSTART:20261201T123000' "$m"
+check '  ...and its end' 'DTEND:20261201T173000' "$m"
+: > "$MAIL"; cpush "${P32/\"pm\"/\"evening\"}" >/dev/null; sleep 1
+m=$(mail_to admin@example.test)
+check 'B32d: a part other than am/pm stays an all-day event' 'DTSTART;VALUE=DATE:20261201' "$m"
+refute '  ...with no part in the subject' '(evening)' "$m"
+: > "$MAIL"
+check 'B32d: a part that is not a string is ignored, not an error' '"ok":true' "$(cpush "${P32/\"pm\"/[\"am\"]}")"; sleep 1
+check '  ...and the event is all day' 'DTSTART;VALUE=DATE:20261201' "$(mail_to admin@example.test)"
+sed -i '/dayParts: /d' "$WORK/admin/site-config.js"
 rm -rf "$WORK/groveminder-secrets"
 check 'B19: hp_site_config reads timezone' '"timezone":"Europe\/London"' "$(printf 'const SITE_CONFIG = { timezone: "Europe/London" };' > "$WORK/nc/site-config.js"; phpnc 'echo json_encode(hp_site_config());')"
+check 'B32d: hp_site_config reads dayParts, not a commented-out one' '"dayParts":{"am":["08:00","12:00"],"pm":["13:00","17:00"]}' "$(printf 'const SITE_CONFIG = {\n  // dayParts: { am: ["07:00", "08:00"] },\n  dayParts: { am: ["08:00", "12:00"] },\n};' > "$WORK/nc/site-config.js"; phpnc 'echo json_encode(hp_site_config());')"
 check 'B19: hp_site_config drops a timezone PHP does not know' '"timezone":""' "$(printf 'const SITE_CONFIG = { timezone: "Europe/Nowhere" };' > "$WORK/nc/site-config.js"; phpnc 'echo json_encode(hp_site_config());')"
 check 'cal-push caldav: no address and no login' 'No CalDAV username or password' "$(cpush '{"method":"caldav","cal":{}}')"
 check 'cal-push caldav: a login but no address' 'must start with https' "$(cpush '{"method":"caldav","cal":{"caldavUser":"u","caldavPass":"p"}}')"

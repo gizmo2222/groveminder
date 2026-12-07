@@ -43,8 +43,8 @@
  },
  {
   "file": "index.html",
-  "find": "form.reset(); renderCalendar(); document.getElementById('bookSuccess')",
-  "replace": "form.reset(); document.getElementById('bookSuccess')",
+  "find": "renderQuestions(); renderCalendar(); renderPart(); document.getElementById('bookSuccess')",
+  "replace": "renderQuestions(); renderPart(); document.getElementById('bookSuccess')",
   "run": "pages/index-calendar.test.mjs",
   "why": "a5: bot path leaves highlight"
  },
@@ -1706,5 +1706,33 @@
   "replace": "...(repeat ? { repeat } : {}), part, status: 'pending',",
   "run": "pages/parts.test.mjs",
   "why": "B32c: \"Any time\" saves an empty part instead of leaving it out"
+ },
+ {
+  "file": "cal-push.php",
+  "find": "$booking['part'] = in_array($booking['part'] ?? '', ['am', 'pm'], true) ? $booking['part'] : '';",
+  "replace": "$booking['part'] = $booking['part'] ?? '';",
+  "run": "php",
+  "why": "B32d: cal-push takes a part that is not one of am/pm (an array is a fatal error)"
+ },
+ {
+  "file": "cal-push.php",
+  "find": "$booking['partHours'] = $booking['part'] !== '' ? hp_site_config()['dayParts'][$booking['part']] : null;",
+  "replace": "$booking['partHours'] = $booking['partHours'] ?? null;",
+  "run": "php",
+  "why": "B32d: the part's hours are taken from the request"
+ },
+ {
+  "file": "cal-push.php",
+  "find": "                $dtend = \"DTEND:{$date}T\" . sprintf('%02d%02d00', $eh, $emi);",
+  "replace": "                $dtend = \"DTEND:{$date}T\" . sprintf('%02d%02d00', $h + 2, $mi);",
+  "run": "php",
+  "why": "B32d: a floating part-day event lasts two hours, not the part"
+ },
+ {
+  "file": "hp-lib.php",
+  "find": "        if ($sh > 23 || $sm > 59 || $eh > 23 || $em > 59 || $sh * 60 + $sm >= $eh * 60 + $em) continue;",
+  "replace": "        if ($sh > 23 || $sm > 59 || $eh > 23 || $em > 59) continue;",
+  "run": "php",
+  "why": "B32d: a dayParts part that ends before it starts is used"
  }
 ]

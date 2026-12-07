@@ -80,6 +80,11 @@ const SITE_CONFIG = {
     // the calendar, the server's zone for the timer.
     timezone: "",
 
+    // Optional: the hours of a morning and an afternoon visit, for days you offer
+    // for part of the day (admin calendar). A confirmed part-day booking goes into
+    // your calendar over these hours. Leave it out for 09:00-12:00 and 13:00-17:00.
+    // dayParts: { am: ["09:00", "12:00"], pm: ["13:00", "17:00"] },
+
     // ── Theme ─────────────────────────────────────────────────────────────────
     // Pick one of the named presets (THEMES in site-core.js), or override individual
     // colors with the `colors` block. The admin panel can switch themes at

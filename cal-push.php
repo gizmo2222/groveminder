@@ -17,6 +17,9 @@ $booking = is_array($input['booking'] ?? null) ? $input['booking'] : [];
 foreach (['name', 'email', 'phone', 'service', 'date', 'time'] as $k) $booking[$k] = hp_one_line($booking[$k] ?? '', 100);
 $booking['notes'] = hp_multi_line($booking['notes'] ?? '', 2000);
 $booking['repeat'] = repeatRule($booking['repeat'] ?? '') !== '' ? $booking['repeat'] : '';   // B31: one of three values, else a one-off
+// B32: "am" or "pm", else none; the part's hours come from SITE_CONFIG.dayParts, never from the request
+$booking['part'] = in_array($booking['part'] ?? '', ['am', 'pm'], true) ? $booking['part'] : '';
+$booking['partHours'] = $booking['part'] !== '' ? hp_site_config()['dayParts'][$booking['part']] : null;
 $cal     = $input['cal']     ?? [];
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -59,26 +62,47 @@ function repeatRule($repeat) {
     return is_string($repeat) && isset($rules[$repeat]) ? 'RRULE:' . $rules[$repeat] : '';
 }
 
+// When a booking takes place, as [start hour, start minute, end hour, end minute], or null for an
+// all-day event. A valid 'time' wins (the end is null: two hours later); else a part-day booking
+// (B32) runs over its 'partHours' (['HH:MM', 'HH:MM'], set from the site config, start before end).
+function bookingSpan($booking) {
+    $time = trim((string)($booking['time'] ?? ''));
+    if ($time && preg_match('/^(\d{1,2}):(\d{2})$/', $time, $m)) return [(int)$m[1], (int)$m[2], null, null];
+    $ph = $booking['partHours'] ?? null;
+    if (is_array($ph) && count($ph) === 2 && is_string($ph[0] ?? null) && is_string($ph[1] ?? null)
+        && preg_match('/^(\d{2}):(\d{2})$/', $ph[0], $a) && preg_match('/^(\d{2}):(\d{2})$/', $ph[1], $b)
+        && (int)$a[1] * 60 + (int)$a[2] < (int)$b[1] * 60 + (int)$b[2] && (int)$b[1] < 24) {
+        return [(int)$a[1], (int)$a[2], (int)$b[1], (int)$b[2]];
+    }
+    return null;
+}
+
 function makeIcal($booking, $zone = '') {
     $uid  = uniqid('hp-', true) . '@' . substr(hp_mail_from(), strlen('noreply@'));
     $now  = gmdate('Ymd\THis\Z');
     $date = preg_replace('/[^0-9]/', '', $booking['date'] ?: date('Y-m-d'));
-    $time = trim($booking['time'] ?? '');
     $name = icalText($booking['name']    ?: 'Client');
     $svc  = icalText($booking['service'] ?: 'Booking');
 
-    if ($time && preg_match('/^(\d{1,2}):(\d{2})$/', $time, $m)) {
-        $h = (int)$m[1]; $mi = (int)$m[2];
-        $local = is_string($zone) && in_array($zone, timezone_identifiers_list(), true)
-            ? DateTimeImmutable::createFromFormat('!YmdHi', $date . sprintf('%02d%02d', $h, $mi), new DateTimeZone($zone)) : false;
+    $span = bookingSpan($booking);
+    if ($span) {
+        [$h, $mi, $eh, $emi] = $span;
+        $known = is_string($zone) && in_array($zone, timezone_identifiers_list(), true);
+        $local = $known ? DateTimeImmutable::createFromFormat('!YmdHi', $date . sprintf('%02d%02d', $h, $mi), new DateTimeZone($zone)) : false;
         if ($local) {
             $utc     = $local->setTimezone(new DateTimeZone('UTC'));
             $dtstart = 'DTSTART:' . $utc->format('Ymd\THis\Z');
-            $dtend   = 'DTEND:' . $utc->modify('+2 hours')->format('Ymd\THis\Z');
+            $end     = $eh === null ? $utc->modify('+2 hours')
+                : DateTimeImmutable::createFromFormat('!YmdHi', $date . sprintf('%02d%02d', $eh, $emi), new DateTimeZone($zone))->setTimezone(new DateTimeZone('UTC'));
+            $dtend   = 'DTEND:' . $end->format('Ymd\THis\Z');
         } else {
             $dtstart = "DTSTART:{$date}T" . sprintf('%02d%02d00', $h, $mi);
-            [$endDate, $endTime] = bookingEnd($date, $h, $mi);
-            $dtend   = "DTEND:{$endDate}T" . str_replace(':', '', $endTime);
+            if ($eh === null) {
+                [$endDate, $endTime] = bookingEnd($date, $h, $mi);
+                $dtend = "DTEND:{$endDate}T" . str_replace(':', '', $endTime);
+            } else {
+                $dtend = "DTEND:{$date}T" . sprintf('%02d%02d00', $eh, $emi);
+            }
         }
     } else {
         $nextDay = date('Ymd', strtotime(($booking['date'] ?: 'today') . ' +1 day'));
@@ -104,7 +128,8 @@ function makeIcal($booking, $zone = '') {
 function pushEmail($to, $booking, $ical) {
     $to = filter_var($to, FILTER_VALIDATE_EMAIL) ?: '';
     if (!$to) return ['ok'=>false,'error'=>'No email address configured'];
-    $when    = $booking['date'] . ($booking['time'] ? ' at ' . $booking['time'] : '');
+    $when    = $booking['date'] . ($booking['time'] ? ' at ' . $booking['time']
+        : (($booking['part'] ?? '') === 'am' ? ' (morning)' : (($booking['part'] ?? '') === 'pm' ? ' (afternoon)' : '')));
     $subject = '=?UTF-8?B?' . base64_encode(hp_one_line("Booking confirmed: {$booking['service']} — {$booking['name']} on {$when}")) . '?=';
     $boundary = md5(uniqid());
     $from    = hp_mail_from();
@@ -392,15 +417,19 @@ function withSiteZone($booking, $zone) {
 // is a real zone name (SITE_CONFIG.timezone when set, else the admin browser's), else America/New_York.
 function googleEventBody($booking) {
     $date = $booking['date'] ?: date('Y-m-d');
-    $time = trim($booking['time'] ?? '');
 
-    if ($time && preg_match('/^(\d{1,2}):(\d{2})$/', $time, $m)) {
-        $h = (int)$m[1]; $mi = (int)$m[2];
+    $span = bookingSpan($booking);
+    if ($span) {
+        [$h, $mi, $eh, $emi] = $span;
         $tz = $booking['timezone'] ?? '';
         if (!is_string($tz) || !in_array($tz, timezone_identifiers_list(), true)) $tz = 'America/New_York';
-        [$ed, $et] = bookingEnd($date, $h, $mi);
         $start = ['dateTime' => "{$date}T" . sprintf('%02d:%02d:00', $h, $mi), 'timeZone' => $tz];
-        $end   = ['dateTime' => substr($ed, 0, 4) . '-' . substr($ed, 4, 2) . '-' . substr($ed, 6, 2) . "T{$et}", 'timeZone' => $tz];
+        if ($eh === null) {
+            [$ed, $et] = bookingEnd($date, $h, $mi);
+            $end = ['dateTime' => substr($ed, 0, 4) . '-' . substr($ed, 4, 2) . '-' . substr($ed, 6, 2) . "T{$et}", 'timeZone' => $tz];
+        } else {
+            $end = ['dateTime' => "{$date}T" . sprintf('%02d:%02d:00', $eh, $emi), 'timeZone' => $tz];   // B32 part-day
+        }
     } else {
         $start = ['date' => $date];
         $end   = ['date' => date('Y-m-d', strtotime("$date +1 day"))];
