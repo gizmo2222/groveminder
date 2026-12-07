@@ -200,50 +200,59 @@ function caldavRequest($method, $url, $user, $pass, $body = null, $extraHeaders 
         foreach ($ips as $ip) {
             if (!gm_ip_is_public($ip)) return ['body'=>'', 'code'=>0, 'error'=>'That calendar address points to a private or internal network, so it cannot be used.'];
         }
-        $host = trim($p['host'], '[]');
-        $port = $p['port'] ?? 443;
-        $location = '';
-        $limit = CALDAV_MAX_BYTES; $got = 0; $toobig = false; $buf = '';
-        $ch = curl_init($url);
-        $opts = [
-            CURLOPT_CUSTOMREQUEST  => $method,
-            CURLOPT_HTTPHEADER     => $headers,
-            CURLOPT_USERPWD        => "{$user}:{$pass}",
-            CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_PROXY          => '',
-            CURLOPT_PROTOCOLS      => CURLPROTO_HTTPS,
-            CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_TIMEOUT        => 15,
-            CURLOPT_WRITEFUNCTION  => function ($c, $chunk) use (&$got, &$toobig, &$buf, $limit) {
-                $got += strlen($chunk);
-                if ($got > $limit) { $toobig = true; $buf = ''; return 0; }
-                $buf .= $chunk;
-                return strlen($chunk);
-            },
-            CURLOPT_HEADERFUNCTION => function ($c, $line) use (&$location) {
-                if (stripos($line, 'location:') === 0) $location = trim(substr($line, 9));
-                return strlen($line);
-            },
-        ];
-        if (!filter_var($host, FILTER_VALIDATE_IP)) {
-            $ip = $ips[0];
-            $opts[CURLOPT_RESOLVE] = ["{$host}:{$port}:" . (strpos($ip, ':') !== false ? "[{$ip}]" : $ip)];
-        }
-        curl_setopt_array($ch, $opts);
-        if ($body !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
-        curl_exec($ch);
-        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $err  = curl_error($ch);
-        curl_close($ch);
-        if ($toobig) return ['body'=>'', 'code'=>$code, 'error'=>'The CalDAV reply was larger than 1 MB, so it was not read.'];
-        if ($code >= 300 && $code < 400 && $location !== '') {
-            try { $url = absoluteUrl($location, $url); }
+        $r = caldavHop($method, $url, $p, $ips[0], $headers, $user, $pass, $body);
+        if ($r['toobig']) return ['body'=>'', 'code'=>$r['code'], 'error'=>'The CalDAV reply was larger than 1 MB, so it was not read.'];
+        if ($r['code'] >= 300 && $r['code'] < 400 && $r['location'] !== '') {
+            try { $url = absoluteUrl($r['location'], $url); }
             catch (RuntimeException $e) { return ['body'=>'', 'code'=>0, 'error'=>'The CalDAV server redirected to a different host, so your password was not sent there.']; }
-            continue;
+            continue;   // the next hop sends the same method, headers and body again
         }
-        return ['body'=>$buf, 'code'=>$code, 'error'=>$err];
+        return ['body'=>$r['body'], 'code'=>$r['code'], 'error'=>$r['error']];
     }
     return ['body'=>'', 'code'=>0, 'error'=>'The CalDAV server redirected too many times.'];
+}
+
+// One hop of caldavRequest(): HTTPS only, pinned to $ip (already checked), no proxy,
+// reply capped at 1 MB, redirects never followed by libcurl. B42: libcurl's own
+// follow drops a PUT body on a redirect but keeps our Content-Length header, so the
+// server waits for a body that never comes. caldavRequest() follows by hand and sends
+// the body again on every hop instead. Split out so a test can stand in for it.
+function caldavHop($method, $url, $p, $ip, $headers, $user, $pass, $body) {
+    $host = trim($p['host'], '[]');
+    $port = $p['port'] ?? 443;
+    $location = '';
+    $limit = CALDAV_MAX_BYTES; $got = 0; $toobig = false; $buf = '';
+    $ch = curl_init($url);
+    $opts = [
+        CURLOPT_CUSTOMREQUEST  => $method,
+        CURLOPT_HTTPHEADER     => $headers,
+        CURLOPT_USERPWD        => "{$user}:{$pass}",
+        CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_PROXY          => '',
+        CURLOPT_PROTOCOLS      => CURLPROTO_HTTPS,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_TIMEOUT        => 15,
+        CURLOPT_WRITEFUNCTION  => function ($c, $chunk) use (&$got, &$toobig, &$buf, $limit) {
+            $got += strlen($chunk);
+            if ($got > $limit) { $toobig = true; $buf = ''; return 0; }
+            $buf .= $chunk;
+            return strlen($chunk);
+        },
+        CURLOPT_HEADERFUNCTION => function ($c, $line) use (&$location) {
+            if (stripos($line, 'location:') === 0) $location = trim(substr($line, 9));
+            return strlen($line);
+        },
+    ];
+    if (!filter_var($host, FILTER_VALIDATE_IP)) {
+        $opts[CURLOPT_RESOLVE] = ["{$host}:{$port}:" . (strpos($ip, ':') !== false ? "[{$ip}]" : $ip)];
+    }
+    curl_setopt_array($ch, $opts);
+    if ($body !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
+    curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err  = curl_error($ch);
+    curl_close($ch);
+    return ['code'=>$code, 'body'=>$buf, 'location'=>$location, 'toobig'=>$toobig, 'error'=>$err];
 }
 
 function xpathFor($xml, $ns) {
