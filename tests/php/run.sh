@@ -962,6 +962,8 @@ check 'B30 busy unit checks (parser, TRANSP, CANCELLED, RRULE, caps, import, sav
 
 # ── B33b: {requestLink} in the operator's rate-request mail, and the quote_offer form ──
 QID=Qt12Cd34Ef56Gh78Ij90
+# gm_send_mail() wraps body lines at 76 characters; flat() joins them again for the checks
+flat() { printf '%s' "$1" | tr -d '\r' | tr '\n' ' '; }
 cat > "$WORK/admin/settings.json" <<'EOF'
 {"email":"admin@example.test","services":[{"name":"Garden Tidy"}],"emailTemplates":{"rates_visitor":{"subject":"Got it","body":"Thanks. link=[{requestLink}]"}}}
 EOF
@@ -969,7 +971,7 @@ sed -i 's#siteUrl: "[^"]*"#siteUrl: "https://example.test/sub"#' "$WORK/admin/si
 rq() { curl -s -X POST -H 'Content-Type: application/json' -d "{\"form\":\"rates\",\"website\":\"\",\"elapsed\":5000$1,\"vars\":{\"name\":\"Ada\",\"email\":\"$2\",\"service\":\"Garden Tidy\",\"details\":\"Two beds\"}}" $A/mailer.php >/dev/null; sleep 1; }
 fresh; rq ",\"id\":\"$QID\"" rq1@example.test
 adm=$(mail_to admin@example.test); vis=$(mail_to rq1@example.test)
-check 'B33b: a good id and siteUrl put the quote link in the rate-request mail' "Answer it with a quote: https://example.test/sub/admin.html#quote=$QID" "$adm"
+check 'B33b: a good id and siteUrl put the quote link in the rate-request mail' "Answer it with a quote: https://example.test/sub/admin.html#quote=$QID" "$(flat "$adm")"
 check '  …the visitor copy was sent' 'link=[' "$vis"
 refute '  …but has no link, even from a saved template with {requestLink}' 'admin.html' "$vis"
 for bad in Qt12Cd34Ef56Gh78Ij9 Qt12Cd34Ef56Gh78Ij901 'Qt12Cd34Ef56Gh78Ij9-'; do
@@ -1002,7 +1004,7 @@ post -d "{\"form\":\"quote_offer\",\"id\":\"bad-id\",\"vars\":{\"name\":\"Ada ht
 m=$(mail_to qo2@example.test)
 check 'B33b quote_offer: a crafted name becomes "there"' 'Hi there,' "$m"
 refute '  …an unknown service is dropped' 'Unlisted Thing' "$m"
-check '  …the price is one line of 40' "My price is \$1 Bcc: x@evil.test $(printf 'p%.0s' {1..20})." "$m"
+check '  …the price is one line of 40' "My price is \$1 Bcc: x@evil.test $(printf 'p%.0s' {1..20})." "$(flat "$m")"
 refute '  …(not 41)' "$(printf 'p%.0s' {1..21})" "$m"
 check '  …a date that does not exist is dropped' 'good until .' "$m"
 refute '  …a bad id gives no link' '#quote=' "$m"
@@ -1011,7 +1013,7 @@ fresh
 post -d "{\"form\":\"quote_offer\",\"id\":\"$QID\",\"vars\":{\"name\":\"Ada\",\"email\":\"qo3@example.test\",\"service\":\"Garden Tidy\",\"price\":\"\$120\",\"validUntil\":\"2026-12-21\"}}" $A/mailer.php >/dev/null; sleep 1
 m=$(mail_to qo3@example.test)
 refute 'B33b quote_offer: no siteUrl gives no link' '#quote=' "$m"
-check '  …and the text says to reply' 'just reply to this email' "$m"
+check '  …and the text says to reply' 'just reply to this email' "$(flat "$m")"
 check 'B33b: index.html sends the quote id to the mailer' "notify('rates', { name, email, service, details }, quoteId)" "$(cat "$ROOT/index.html")"
 
 # Rate limit: 5 per hour per IP
