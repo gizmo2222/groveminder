@@ -1,4 +1,4 @@
-| done || done || done |# Backlog
+# Backlog
 
 The shared ledger for `/backlog`: every session reads it first and writes to it last. Built on
 2026-12-04 from the "Deferred" list in `docs/overhaul-state.md`, the logged and deferred rows of
@@ -73,9 +73,9 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B34 | Delete the unused `known()` in `tests/php/calendar_unit.php:200` | st | S | 1 | done |
 | B35 | `resetLoginBtn()` helper in the admin login handler; retarget mutation entry b2 | fi admin-12, st | S | 1 | done |
 | B36 | Drop the always-true `$lock` flag in `hp_data_dir()`; retarget its mutation entry | fi php-11, st | S | 1 | done |
-| B37 | Bot check: unify the two clocks the 3-second check reads in `index.html`, in step with the PHP `elapsed` check | fi index-13, st | S | 1 | todo |
-| B38 | Merge the near-identical qa and rates submit handlers in `index.html` (both error paths covered by tests first) | fi index-12, st | S | 1 | todo |
-| B39 | Tooling dedupe: one `groveminder-demo:` storage prefix constant, one inline-script regex shared by `csp-hashes.mjs` and `coverage.mjs` | fi tooling-8, tooling-10, st | S | 1 | todo |
+| B37 | Bot check: unify the two clocks the 3-second check reads in `index.html`, in step with the PHP `elapsed` check | fi index-13, st | S | 1 | done |
+| B38 | Merge the near-identical qa and rates submit handlers in `index.html` (both error paths covered by tests first) | fi index-12, st | S | 1 | done |
+| B39 | Tooling dedupe: one `groveminder-demo:` storage prefix constant, one inline-script regex shared by `csp-hashes.mjs` and `coverage.mjs` | fi tooling-8, tooling-10, st | S | 1 | done |
 | B40 | Demo dead code: the placeholder that does nothing and the `addBanner` `DOMContentLoaded` fallback that never runs | fi shared-9, shared-13 | S | 1 | todo |
 | B41 | CalDAV host check: an option to require the exact host rather than any host under one registrable domain (shared-hosting subdomains) | fi phase 4 residual, st | S | 1 | todo |
 | B42 | Check libcurl's PUT-body behaviour when a CalDAV server redirects; fix and test if the body is lost | fi phase 2 hunters' note | S | 1 | todo |
