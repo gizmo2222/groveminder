@@ -259,6 +259,22 @@ test('auth: signOut notifies listeners with null, signIn signs back in', async (
     page.close();
 });
 
+test('auth: the function onAuthStateChanged returns removes the listener (B40)', async () => {
+    const page = await loadPage('index.html', { now: NOW });
+    const auth = page.window.firebase.auth();
+    const seen = [];
+    const kept = [];
+    const unsub = auth.onAuthStateChanged(u => seen.push(u && u.uid));
+    auth.onAuthStateChanged(u => kept.push(u && u.uid));
+    await page.settle(5);
+    unsub();
+    unsub();   // a second call is harmless
+    await auth.signOut();
+    assert.deepEqual(seen, ['demo']);
+    assert.deepEqual(kept, ['demo', null]);
+    page.close();
+});
+
 test('demo mode off: no firebase stand-in, no banner, nothing seeded', async () => {
     let fb = 'unset';
     const page = await loadPage('index.html', { now: NOW, config: { demo: false }, beforeApp: w => { fb = w.firebase; } });
