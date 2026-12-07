@@ -24,4 +24,9 @@ return [
     // The password is only ever sent to this host, or to a host under its domain (iCloud
     // moves between caldav.icloud.com and pNN-caldav.icloud.com).
     'caldavUrl' => 'https://caldav.icloud.com/',
+
+    // Optional: true sends the password only to the exact host of caldavUrl, never to
+    // another host under its domain. Turn it on when your CalDAV server is on a subdomain
+    // your host gives each customer (you.provider.example); leave it off for iCloud.
+    // 'caldavExactHost' => true,
 ];

@@ -574,6 +574,8 @@ Without this, the Google service-account key or the CalDAV password sits in Fire
 
 v1.2.0 also makes `ical-proxy.php` refuse private and internal addresses and feeds over 5 MB, and makes `cal-push.php` send the CalDAV password only to the CalDAV host you set (or a host under its domain, such as `p42-caldav.icloud.com`). These need no steps from you.
 
+If your CalDAV server is on a subdomain your web host gives each customer (`you.provider.example`), other customers' hosts share that domain. Tick **Send my password only to this exact host** under Settings → Auto-add to Calendar, or set `'caldavExactHost' => true` in the server calendar file, and the password goes to the exact host of the CalDAV address only. Either one turns it on; neither can turn the other off. Leave it off for iCloud, which moves between hosts under `icloud.com`.
+
 1. Copy [`groveminder-secrets/calendar.php.example`](groveminder-secrets/calendar.php.example) to `calendar.php` and fill in what your method needs (`googleJson`, or `caldavUser`, `caldavPass` and `caldavUrl`). `caldavUrl` is required whenever `caldavPass` is set: without it `cal-push.php` refuses CalDAV requests, so the password can never be sent to an address chosen in the browser:
 
    ```powershell

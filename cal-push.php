@@ -167,6 +167,11 @@ function calPushRecipient($secrets, $token) {
 
 $noCaldavLogin = 'No CalDAV username or password. Add them in Settings, or in the server calendar file.';
 
+// B41: true when the password may go only to the exact host of the CalDAV address, never
+// to a sibling under its domain (a provider that gives each customer a subdomain). Set
+// from caldavExactHost in the server calendar file or the saved settings; it only tightens.
+$caldavExactHost = false;
+
 const CALDAV_MAX_BYTES = 1048576;
 const CALDAV_MAX_REDIRECTS = 3;
 
@@ -272,12 +277,14 @@ function caldavRegistrableDomain($host) {
 }
 
 // Credentials may go to the configured CalDAV host, or to a host under its
-// registrable domain (iCloud moves from caldav.icloud.com to pNN-caldav.icloud.com).
+// registrable domain (iCloud moves from caldav.icloud.com to pNN-caldav.icloud.com),
+// unless $caldavExactHost asks for the exact host only (B41).
 function caldavHostAllowed($host, $configuredHost) {
     $host = strtolower(rtrim((string)$host, '.'));
     $conf = strtolower(rtrim((string)$configuredHost, '.'));
     if ($host === '' || $conf === '') return false;
     if ($host === $conf) return true;
+    if (($GLOBALS['caldavExactHost'] ?? false) === true) return false;
     if (filter_var($conf, FILTER_VALIDATE_IP) || filter_var(trim($conf, '[]'), FILTER_VALIDATE_IP)) return false;
     $suffix = '.' . caldavRegistrableDomain($conf);
     return strlen($host) > strlen($suffix) && substr($host, -strlen($suffix)) === $suffix;
@@ -511,10 +518,12 @@ function applyCalendarSecrets($cal, $secrets) {
 // ── Router ─────────────────────────────────────────────────────────────────────
 
 if (!is_array($cal)) $cal = [];
+$caldavExactHost = ($cal['caldavExactHost'] ?? false) === true;
 $secrets = loadCalendarSecrets(calendarSecretsFile());
 if ($secrets !== null) {
     if (isset($secrets['error'])) { echo json_encode(['ok'=>false,'error'=>$secrets['error']]); exit; }
     $cal = applyCalendarSecrets($cal, $secrets);
+    if (($secrets['caldavExactHost'] ?? false) === true) $caldavExactHost = true;   // B41: the file can turn it on, never off
     $noCaldavLogin = 'No CalDAV username or password in the server calendar file. While that file exists, logins typed in Settings are ignored.';
     // A CalDAV address set in the file pins where the password can go: the request
     // may only name a host under the same domain (or leave the address out).

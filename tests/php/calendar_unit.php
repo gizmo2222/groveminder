@@ -408,6 +408,19 @@ t('co.uk: x.evil.co.uk is refused for dav.example.co.uk', !caldavHostAllowed('x.
 t('co.uk: cal.example.co.uk is allowed for dav.example.co.uk', caldavHostAllowed('cal.example.co.uk', 'dav.example.co.uk'));
 t('icloud: p42-caldav.icloud.com is allowed for caldav.icloud.com', caldavHostAllowed('p42-caldav.icloud.com', 'caldav.icloud.com'));
 
+// B41: caldavExactHost allows the configured host only
+$caldavExactHost = true;
+t('B41: exact host: a sibling is refused', !caldavHostAllowed('you.provider.example', 'me.provider.example'));
+t('B41: exact host: the same host is allowed, case and trailing dot ignored', caldavHostAllowed('ME.Provider.example.', 'me.provider.example'));
+t('B41: exact host: a deeper host is refused', !caldavHostAllowed('a.me.provider.example', 'me.provider.example'));
+try { absoluteUrl('https://you.provider.example/dav/', 'https://me.provider.example/'); t('B41: exact host: absoluteUrl refuses a sibling href', false); }
+catch (RuntimeException $e) { t('B41: exact host: absoluteUrl refuses a sibling href', true); }
+t('B41: exact host: absoluteUrl keeps a path on the same host', absoluteUrl('/dav/cal/', 'https://me.provider.example/') === 'https://me.provider.example/dav/cal/');
+$caldavExactHost = 1;
+t('B41: only a real true turns it on', caldavHostAllowed('you.provider.example', 'me.provider.example'));
+$caldavExactHost = false;
+t('B41: off again: a sibling is allowed', caldavHostAllowed('you.provider.example', 'me.provider.example'));
+
 // calpush-3: CalDAV requests never go to a private address
 // the real caldavRequest, loaded under another name (the e2 checks above replace it with a stub)
 load("$root/cal-push.php", ['caldavRequest'], ['caldavRequest' => 'caldavRequestReal']);
