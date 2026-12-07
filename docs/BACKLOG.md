@@ -68,8 +68,8 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B32c | Part-of-day, step 3: public calendar and booking form choose a part; rules and booking fields | re 12 | M | 2 | done |
 | B32d | Part-of-day, step 4: the calendar push uses the part for event times | re 12 | S | 2 | done |
 | B33a | Quote reply to a rate request, step 1: design the quote record, who may write it, and the visitor's accept step (design: `docs/backlog-designs.md` B33; the quote id is the token, accept is a rules-checked batch) | re 14 | S | 2 | done 2026-12-07 |
-| B33b | Quote reply, step 2 (design B33): rates form saves a `quotes` request (`newToken()` id), `{requestLink}` in `rates_admin`, admin Quotes tab (price, note, expiry, Send quote, Delete, `#quote=` deep link), `quote_offer` mail, rules for request create and admin, demo support | re 14 | M | 2 | todo |
-| B33c | Quote reply, step 3 (design B33): `index.html#quote=<id>` accept panel and batch (booking with `quoteId`/`price`), accept rules, `quote_accepted` mails read from the stored quote once, booking badge and CSV columns, README; tests and mutation entries | re 14 | M | 2 | blocked: waits for B33b |
+| B33b | Quote reply, step 2 (design B33): rates form saves a `quotes` request (`newToken()` id), `{requestLink}` in `rates_admin`, admin Quotes tab (price, note, expiry, Send quote, Delete, `#quote=` deep link), `quote_offer` mail, rules for request create and admin, demo support | re 14 | M | 2 | done 2026-12-07 |
+| B33c | Quote reply, step 3 (design B33): `index.html#quote=<id>` accept panel and batch (booking with `quoteId`/`price`), accept rules, `quote_accepted` mails read from the stored quote once, booking badge and CSV columns, README; tests and mutation entries | re 14 | M | 2 | done 2026-12-07 |
 | B34 | Delete the unused `known()` in `tests/php/calendar_unit.php:200` | st | S | 1 | todo |
 | B35 | `resetLoginBtn()` helper in the admin login handler; retarget mutation entry b2 | fi admin-12, st | S | 1 | todo |
 | B36 | Drop the always-true `$lock` flag in `hp_data_dir()`; retarget its mutation entry | fi php-11, st | S | 1 | todo |
@@ -240,11 +240,20 @@ building" list stays out.
   event over the part's hours from `SITE_CONFIG.dayParts` (`gm_day_parts()` in `hp-lib.php`, per-part fallback to 09-12 / 13-17; hours are
   never taken from the request); a booking with a time keeps two hours. Mutation a5 (bot path) retargeted; 7 other stale entries are B47.
 
-Next: B33a (quote reply design, S), then B34-B43 (small cleanups), B44, B45, B46a, B47. Suites on `master` after B32d:
-pages 447, PHP 456 (plus 312 calendar, 65 reminder and 58 busy unit checks), rules 70, CSP ok; setup/tools 12 pass, 1 skipped.
-`tests/mutations.json` has 248 entries; the 15 B32 ones were run and killed (one B32d entry retargeted after it survived), the full set was not re-run.
-Run `run.sh` with distinct `PHP_TEST_PORT`/`SMTP_PORT` when two runs may overlap (a worker and the session clashed on 8099/2525). Still open from
-B14c: `ok:false` with `reminderQueued:true` when `mail()` fails on confirm.
 - **B33a** (2026-12-07). Design in `docs/backlog-designs.md` B33: a `quotes` collection whose 20-char random id
   (`newToken()`) is the token; public get but no list; accepting is one batch (booking with `quoteId`/`price` plus the
   quote's open-to-accepted update) that the rules tie together; the accept mails read the stored quote. B33b is now todo.
+
+- **B33b** (2026-12-07, `1c354e7`, `768b302`, merge `8a98be5`). The rates form saves a `requested` quote under a `newToken()`
+  id and sends it; `{requestLink}` in `rates_admin`; admin Quotes tab (price, note, 1-90 days, Send quote / Resend / Delete,
+  `#quote=` deep link); admin-only `quote_offer` mail. Mail bodies wrap at 76: `run.sh` compares through `flat()`.
+
+- **B33c** (2026-12-07, `315fa2d`, `53e3460`, merge `62d8a8b`). `index.html#quote=<id>` accept panel: one batch writes the
+  booking (`quoteId`, `price`, `part`) and the quote's accept update, tied together by `isQuoteBooking()` and the quote
+  update rule; `quote_accepted` mails read only the stored quote, once (`quote-<id>` bucket). Sites redeploy rules to use quotes.
+
+Next: B34-B43 (small cleanups), B44, B45, B46a, B47. Suites on `master` after B33c: pages 480, PHP 508 (plus 312
+calendar, 65 reminder and 58 busy unit checks), rules 87, CSP ok; setup/tools 12 pass, 1 skipped. `tests/mutations.json`
+has 256 entries; the 8 B33 ones were run and killed, the full set was not re-run. Run `run.sh` alone, with distinct
+`PHP_TEST_PORT`/`SMTP_PORT` when another run may overlap. Still open from B14c: `ok:false` with `reminderQueued:true` when
+`mail()` fails on confirm. Left open by the B33 design: a quote made from scratch, and reopening an accepted quote.
