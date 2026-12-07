@@ -1035,10 +1035,10 @@ fresh; r=$(qa $A Qa00000000000000none); sleep 1
 check 'B33c quote_accepted: a missing quote is refused' 'HTTP404' "$r"
 check '  …and nothing is sent' '0' "$(count "$(cat "$MAIL")")"
 check 'B33c quote_accepted: a bad id is refused' 'HTTP404' "$(fresh; qa $A 'Qa0000000000000000-x')"
-qdoc Qa000000000000000open open "$NOW" Ada qa1@example.test 'Garden Tidy'
-check 'B33c quote_accepted: an open (not accepted) quote is refused' 'HTTP404' "$(fresh; qa $A Qa000000000000000open)"
-qdoc Qa00000000000000stale accepted "$OLD" Ada qa1@example.test 'Garden Tidy'
-check 'B33c quote_accepted: one accepted over 30 minutes ago is refused' 'HTTP404' "$(fresh; qa $A Qa00000000000000stale)"
+qdoc Qa00000000000000open open "$NOW" Ada qa1@example.test 'Garden Tidy'
+check 'B33c quote_accepted: an open (not accepted) quote is refused' 'HTTP404' "$(fresh; qa $A Qa00000000000000open)"
+qdoc Qa0000000000000stale accepted "$OLD" Ada qa1@example.test 'Garden Tidy'
+check 'B33c quote_accepted: one accepted over 30 minutes ago is refused' 'HTTP404' "$(fresh; qa $A Qa0000000000000stale)"
 qdoc Qa0000000000000good1 accepted "$NOW" Ada qa1@example.test 'Garden Tidy'
 check 'B33c quote_accepted: the live site (Firestore unreachable) refuses' 'HTTP404' "$(fresh; qa $U Qa0000000000000good1)"
 check 'B33c quote_accepted: the honeypot answers ok and sends nothing' '"ok":true' "$(fresh; qa $A Qa0000000000000good1 x)"

@@ -128,7 +128,7 @@ test('B4: the reply promise on the forms comes from copy.replyWindow, default wi
     page.close();
     page = await loadPage('index.html', { now: NOW, config: { copy: { replyWindow: 'within two working days <b>' } } });
     assert.match(page.$('#bookSuccess').textContent, /in touch within two working days <b> to confirm/);
-    assert.match(page.$('.form-note').textContent, /get back to you within two working days <b>\./);
+    assert.match(page.$('#bookingForm .form-note').textContent, /get back to you within two working days <b>\./);
     assert.match(page.$('#qaSuccess').textContent, /reply to your email within two working days <b>\./);
     assert.equal(page.$('.form-note b'), null);
     page.close();
