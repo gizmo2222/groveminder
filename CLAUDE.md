@@ -36,11 +36,11 @@ Preview a theme repo laid over the product, or this folder's own `site-config.js
 
 PHP is never run in the preview, so emails and calendar sync do not work there.
 
-### Tests (all pass on branch `backlog/B32c` after the B32c build, 2026-12-06)
+### Tests (all pass on `master` after B32b-B32d, 2026-12-06)
 
 | Suite | Command (repo root) | Needs | Covers |
 |---|---|---|---|
-| PHP checks (445, plus 280 calendar, 65 reminder and 58 busy unit checks) | `bash tests/php/run.sh` | PHP, Python, curl, Git Bash | All four endpoints under `php -S`, Firestore pointed at a closed port, mail to a local SMTP sink |
+| PHP checks (456, plus 312 calendar, 65 reminder and 58 busy unit checks) | `bash tests/php/run.sh` | PHP, Python, curl, Git Bash | All four endpoints under `php -S`, Firestore pointed at a closed port, mail to a local SMTP sink |
 | CSP hashes | `Set-Location tests; npm run test:csp; Set-Location ..` | Node | The sha256 hash list in each page's CSP `<meta>` matches its inline `<script>` blocks |
 | Firestore rules (70) | `Set-Location tests; npm run test:rules; Set-Location ..` | Node, Firebase CLI, a JDK | Every rule in `firestore.rules` under the emulator, a pass and a fail case each, plus empty-string and wrong-type optional fields |
 | Pages (447) | `Set-Location tests; npm run test:pages; Set-Location ..` | Node | `index.html` and `admin.html` in jsdom, demo mode, no network; a `todo` test would mark a known bug not yet fixed (none left since phase 10) |
@@ -219,7 +219,7 @@ exists), `bookings` (optional `answers` map, B29; optional `repeat`, B31; option
 | `tests/pages/harness.mjs` | 1-168 | `loadPage(page, {now, config, storage, seed, beforeApp, fetch})` 47 in jsdom, fixed clock, CDN scripts stubbed; `fill` 142, `toastText` 151, `submit` 153, `click` 157, `demoData` 165; `GM_ROOT` (30) points it at another copy of the product |
 | `tests/pages/*.test.mjs` | | `smoke`, `index-calendar` (a1, a2, a5), `index-forms` (a3, a4, a6, g6), `admin-config` (b1-b7), `admin-bookings` (c2, c5, c8, g3, B18 retry), `admin-calendar` (c3, c4, c6, c7, c9, B28 recurring events), `admin-content`, `admin-export` (B16 CSV), `index-privacy` (B17 footer link and `theme-template/privacy.html`), `a11y` (B24: WCAG 2.2 AA colour pairs per preset, 24 px targets, login autocomplete, `accessibilityUrl` and `theme-template/accessibility.html`), `admin-paging` (B27 Show more on both lists), `locale` (B25 month/day names and moved copy keys), `admin-bookings` also covers B26 "Delete as spam", `intake` (B29 questions on the booking form, admin editor, booking card, CSV), `repeat` (B31 "How often?", admin checkbox, badge, CSV, cal-push payload), `busy` (B30 public calendar hides busy days, admin busy field, status and `.busy` mark), `parts` (B32 part-of-day: admin click cycle, half fill, save pruning, bulk helpers; B32c public half fill, "Time of day" choice, `part` saved only when chosen, busy part-day hidden, card badge, CSV, `{part}` hints), `demo-core` (f1, f4, `site-core.js`), `csp-tool` (`tools/csp-hashes.mjs` on scratch copies). |
 | `tests/pages/coverage.mjs` | 1-84 | V8 function coverage of the page scripts, inline blocks included |
-| `tests/mutate.mjs` | 1-151 | Mutation runner for `tests/mutations.json` (244 entries, `{file, find, replace, run, why}`); `cleanup()` restores the in-place file, removes `gm-mut-` copies and kills running checks on exit, SIGINT/TERM/HUP/BREAK and uncaught errors; `killTree()` (taskkill `/T`, or the process group) on a timeout; `MUT_ROOT` for its own tests (B22) |
+| `tests/mutate.mjs` | 1-151 | Mutation runner for `tests/mutations.json` (248 entries, `{file, find, replace, run, why}`); `cleanup()` restores the in-place file, removes `gm-mut-` copies and kills running checks on exit, SIGINT/TERM/HUP/BREAK and uncaught errors; `killTree()` (taskkill `/T`, or the process group) on a timeout; `MUT_ROOT` for its own tests (B22) |
 | `tests/package.json` | 1-21 | `test:rules`, `test:csp`, `test:pages`, `coverage:pages`, `test:mutations`; dev dependencies only |
 | `tools/csp-hashes.mjs` | 1-77 | Rewrites or checks the CSP hash lists (line endings normalised); `processPage()` 37 exits 1 naming the page when the `<meta>`, its `script-src 'self'` list or the inline scripts cannot be found, or an inline `<script>` has attributes; `--root` 58 points it at a copy |
 | `tools/preview.ps1` | 1-66 | Local preview builder and server |

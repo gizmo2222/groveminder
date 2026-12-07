@@ -65,8 +65,8 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B31 | Recurring request (weekly / fortnightly / monthly) on the booking form, shown on the admin card and sent as an `RRULE` in the calendar push (design first) | re 11 | M | 2 | done 2026-12-06 |
 | B32a | Part-of-day availability (morning / afternoon / all day), step 1: design the `availableDates` shape so an old list of plain dates still reads as "all day" (holly-poppins keeps working) | re 12 | S | 2 | done 2026-12-06 |
 | B32b | Part-of-day, step 2: the admin calendar sets a part per date | re 12 | M | 2 | done |
-| B32c | Part-of-day, step 3: public calendar and booking form choose a part; rules and booking fields | re 12 | M | 2 | todo |
-| B32d | Part-of-day, step 4: the calendar push uses the part for event times | re 12 | S | 2 | blocked: waits for B32c |
+| B32c | Part-of-day, step 3: public calendar and booking form choose a part; rules and booking fields | re 12 | M | 2 | done |
+| B32d | Part-of-day, step 4: the calendar push uses the part for event times | re 12 | S | 2 | done |
 | B33a | Quote reply to a rate request, step 1: design the quote record, who may write it, and the visitor's accept step (likely a signed link sharing B13's token code) | re 14 | S | 2 | todo |
 | B33b | Quote reply, step 2: admin answers a rate request with a price | re 14 | M | 2 | blocked: waits for B33a approval |
 | B33c | Quote reply, step 3: the quote email and the accept page that creates a booking, with tests and mutation entries | re 14 | M | 2 | blocked: waits for B33b |
@@ -85,6 +85,7 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B46a | SMS reminders through the operator's own Twilio (or similar) account, off by default, step 1: design the provider settings in the secrets file and the opt-in on the booking form | re 17 | S | 1 | todo |
 | B46b | SMS, step 2: send path in PHP behind B14's timer, with tests | re 17 | M | 1 | todo |
 | B46c | SMS, step 3: admin setting and README; off by default | re 17 | S | 1 | blocked: waits for B46b |
+| B47 | Retarget the 7 `tests/mutations.json` entries whose `find` no longer matches once (stale before 2026-12-06): a5 saved-booking (2 matches), a4, c8, the three B17 entries, B23 (2 matches); `mutate.mjs` reports them as not applied | batch B32 | S | 1 | todo |
 
 Not carried over, as decided in the findings: shared-5 (`document.title` in `site-core.js`, theme repos
 may rely on it), shared-6 (`applyTheme()` `overrides`, public API for themes), shared-10/11 (rules
@@ -231,7 +232,16 @@ building" list stays out.
   half filled (`.part-am`/`.part-pm`) with the part in the title and a legend (`partAm`/`partPm`/`partDay`/`partAny` copy keys in
   `site-core.js`). `keptParts()` cleans `availableParts` on load and save; the key is left out when empty; bulk helpers clear parts. B32c is now todo.
 
-Next: B32b (admin calendar sets a part per date, M), then B32c, B32d; B33a is the next design row. Suites on `master` after B31:
-pages 422, PHP 427 (plus 280 calendar, 65 reminder and 58 busy unit checks), rules 68, CSP ok; setup/tools 12 pass, 1 skipped.
-`tests/mutations.json` has 233 entries; the 8 B30-B31 ones were run and killed, the full set was not re-run. Still open from
+- **B32c** (2026-12-06, `feb7608`, merge `94c87fa`). Public calendar draws part-days half filled (title names the part); a "Time of day"
+  select under the date offers all three for an all-day day, only its part for a part-day. Bookings take optional `part` (`am`/`pm`, rules
+  value check); `{part}` ("Time of day: morning", visitor copies too), card badge, CSV column; demo seeds two part-days. Sites redeploy rules.
+
+- **B32d** (2026-12-06, `830eb2f`, `05c9b18`, merge `9d1ce49`). `cal-push.php` `bookingSpan()`: a part-day booking with no time becomes an
+  event over the part's hours from `SITE_CONFIG.dayParts` (`gm_day_parts()` in `hp-lib.php`, per-part fallback to 09-12 / 13-17; hours are
+  never taken from the request); a booking with a time keeps two hours. Mutation a5 (bot path) retargeted; 7 other stale entries are B47.
+
+Next: B33a (quote reply design, S), then B34-B43 (small cleanups), B44, B45, B46a, B47. Suites on `master` after B32d:
+pages 447, PHP 456 (plus 312 calendar, 65 reminder and 58 busy unit checks), rules 70, CSP ok; setup/tools 12 pass, 1 skipped.
+`tests/mutations.json` has 248 entries; the 15 B32 ones were run and killed (one B32d entry retargeted after it survived), the full set was not re-run.
+Run `run.sh` with distinct `PHP_TEST_PORT`/`SMTP_PORT` when two runs may overlap (a worker and the session clashed on 8099/2525). Still open from
 B14c: `ok:false` with `reminderQueued:true` when `mail()` fails on confirm.
