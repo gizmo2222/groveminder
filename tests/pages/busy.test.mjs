@@ -118,7 +118,8 @@ test('B30: an offered day the busy calendar blocks is marked, with a title', asy
     assert.equal(c11.title, 'Busy in your calendar, hidden from visitors');
     assert.equal(adminCell(p, 10).classList.contains('busy'), false, 'offered, not busy');
     assert.equal(adminCell(p, 20).classList.contains('busy'), false, 'busy, but not offered');
-    click(p, '#adminCalGrid .cal-day.busy');
+    // B32b: a click on an offered day cycles all day -> morning -> afternoon -> closed
+    click(p, '#adminCalGrid .cal-day.busy'); click(p, c11); click(p, c11);
     assert.equal(c11.classList.contains('busy'), false, 'unticked: no mark');
     assert.equal(c11.hasAttribute('title'), false);
     c11.click();

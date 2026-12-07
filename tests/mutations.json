@@ -1629,5 +1629,54 @@
   "replace": "$vars['repeat'] = $repeat !== '' ? \"\\nRepeats: \" . (REPEAT_WORDING[$repeat] ?? $repeat) : '';",
   "run": "php",
   "why": "B31: the mailer names any repeat value"
+ },
+ {
+  "file": "admin.html",
+  "find": "        config.availableParts[dateStr] = 'am';",
+  "replace": "        config.availableParts[dateStr] = 'pm';",
+  "run": "pages/parts.test.mjs",
+  "why": "B32b: the second click gives the afternoon, not the morning"
+ },
+ {
+  "file": "admin.html",
+  "find": "        if (listed.has(d) && DAY_PARTS.includes(parts[d])) out[d] = parts[d];",
+  "replace": "        out[d] = parts[d];",
+  "run": "pages/parts.test.mjs",
+  "why": "B32b: bad parts and parts of unlisted days are kept"
+ },
+ {
+  "file": "admin.html",
+  "find": "            ...(Object.keys(parts).length ? { availableParts: parts } : {}),",
+  "replace": "            availableParts: parts,",
+  "run": "pages/parts.test.mjs",
+  "why": "B32b: an empty parts map is written instead of leaving the key out"
+ },
+ {
+  "file": "admin.html",
+  "find": "            delete config.availableParts[str];",
+  "replace": "            ;",
+  "run": "pages/parts.test.mjs",
+  "why": "B32b: Add weekdays keeps the part of a day it touches"
+ },
+ {
+  "file": "admin.html",
+  "find": "    clearParts(d => !merge || imported.has(d));",
+  "replace": "    clearParts(d => imported.has(d));",
+  "run": "pages/parts.test.mjs",
+  "why": "B32b: iCal Replace keeps parts of days that are imported again"
+ },
+ {
+  "file": "admin.html",
+  "find": "    clearParts(d => d.startsWith(`${y}-${m}`));",
+  "replace": "    clearParts(() => true);",
+  "run": "pages/parts.test.mjs",
+  "why": "B32b: Clear month drops the parts of other months too"
+ },
+ {
+  "file": "admin.html",
+  "find": "    else if (partTitle) el.title = partTitle;",
+  "replace": "",
+  "run": "pages/parts.test.mjs",
+  "why": "B32b: a part-day has no title naming the part"
  }
 ]
