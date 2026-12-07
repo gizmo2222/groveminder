@@ -301,6 +301,21 @@ test('bookings: another repeat value, a number or an empty string is rejected', 
   await assertFails(addBooking(booking({ repeat: '' })));
   await assertFails(addBooking(booking({ repeat: null })));
 });
+// B32c: part of the day, morning or afternoon
+test('bookings: each part value is accepted, alone and with repeat and answers', async () => {
+  for (const part of ['am', 'pm']) {
+    await assertSucceeds(addBooking(booking({ part })));
+  }
+  await assertSucceeds(addBooking(booking({ part: 'pm', repeat: 'weekly', answers: { q1: ans('A', 'b') } })));
+});
+test('bookings: another part value, a wrong type or an empty string is rejected', async () => {
+  await assertFails(addBooking(booking({ part: 'evening' })));
+  await assertFails(addBooking(booking({ part: 'AM' })));
+  await assertFails(addBooking(booking({ part: 1 })));
+  await assertFails(addBooking(booking({ part: ['am'] })));
+  await assertFails(addBooking(booking({ part: '' })));
+  await assertFails(addBooking(booking({ part: null })));
+});
 test('testimonials: required fields wrong type or empty', async () => {
   await assertFails(addTestimonial(testimonial({ name: 7 })));
   await assertFails(addTestimonial(testimonial({ name: null })));

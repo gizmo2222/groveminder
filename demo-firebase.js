@@ -42,6 +42,8 @@
             cashappHandle: '',
             zelleHandle: 'hello@example.com',
             availableDates: available,
+            // B32: two part-days, a morning and an afternoon; the rest are open all day
+            availableParts: { [available[3]]: 'am', [available[5]]: 'pm' },
             theme: SITE_CONFIG.theme || 'grove',
             // Like a real save: rates that aren't public stay out of config
             services: SITE_CONFIG.defaultServices.map(s => {
@@ -54,7 +56,7 @@
         }});
         save('bookings', {
             b1: { name: 'Priya S.', email: 'priya@example.com', phone: '', service: 'Seasonal Planting', date: available[0], time: '10:00', notes: 'Front beds only, please.', status: 'pending', createdAt: now - 3600e3 },
-            b2: { name: 'Tom & Ellie', email: 'tom@example.com', phone: '555-0142', service: 'Plant Sitting', date: available[2], time: '', notes: 'Away for a week — 30 house plants!', status: 'pending', createdAt: now - 7200e3 },
+            b2: { name: 'Tom & Ellie', email: 'tom@example.com', phone: '555-0142', service: 'Plant Sitting', date: available[2], time: '', notes: 'Away for a week — 30 house plants!', part: 'pm', status: 'pending', createdAt: now - 7200e3 },
             b3: { name: 'Marcus L.', email: 'marcus@example.com', phone: '', service: 'Garden Tidy-Up', date: available[1], time: '09:00', notes: '', status: 'confirmed', createdAt: now - 86400e3 },
         });
         save('testimonials', {

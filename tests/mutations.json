@@ -1678,5 +1678,33 @@
   "replace": "",
   "run": "pages/parts.test.mjs",
   "why": "B32b: a part-day has no title naming the part"
+ },
+ {
+  "file": "firestore.rules",
+  "find": "        && (!('part' in request.resource.data) || request.resource.data.part in ['am', 'pm'])",
+  "replace": "        && (!('part' in request.resource.data) || request.resource.data.part is string)",
+  "run": "rules",
+  "why": "B32c: a booking may carry any part string"
+ },
+ {
+  "file": "mailer.php",
+  "find": "$vars['part'] = isset(PART_WORDING[$part]) ? \"\\nTime of day: \" . PART_WORDING[$part] : '';",
+  "replace": "$vars['part'] = $part !== '' ? \"\\nTime of day: \" . (PART_WORDING[$part] ?? $part) : '';",
+  "run": "php",
+  "why": "B32c: the mailer names any part value"
+ },
+ {
+  "file": "index.html",
+  "find": "    const want = part ? [part] : ['', ...DAY_PARTS];",
+  "replace": "    const want = ['', ...DAY_PARTS];",
+  "run": "pages/parts.test.mjs",
+  "why": "B32c: a part-day offers all three choices instead of its own part"
+ },
+ {
+  "file": "index.html",
+  "find": "...(repeat ? { repeat } : {}), ...(part ? { part } : {}), status: 'pending',",
+  "replace": "...(repeat ? { repeat } : {}), part, status: 'pending',",
+  "run": "pages/parts.test.mjs",
+  "why": "B32c: \"Any time\" saves an empty part instead of leaving it out"
  }
 ]
