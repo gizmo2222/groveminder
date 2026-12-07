@@ -712,7 +712,7 @@ sed -i 's#siteUrl: "[^"]*"#siteUrl: ""#' "$WORK/admin/site-config.js"
 fresh
 curl -s -X POST -H 'Content-Type: application/json' -H 'Host: evil.example' -d "{\"form\":\"booking\",\"website\":\"\",\"elapsed\":5000,\"id\":\"$GOODID\",\"vars\":{\"name\":\"Ada\",\"email\":\"bl@example.test\"}}" $A/mailer.php >/dev/null; sleep 1
 refute 'B13c: no siteUrl gives no link (the Host header is never used)' 'admin.html' "$(cat "$MAIL")"
-check 'B13c: index.html sends the new booking id to the mailer' "notify('booking', { name, email, phone, service, date, time, notes, ...(list.length ? { answers: list } : {}), ...(repeat ? { repeat } : {}) }, bookingId)" "$(cat "$ROOT/index.html")"
+check 'B13c: index.html sends the new booking id to the mailer' "notify('booking', { name, email, phone, service, date, time, notes, ...(list.length ? { answers: list } : {}), ...(repeat ? { repeat } : {}), ...(part ? { part } : {}) }, bookingId)" "$(cat "$ROOT/index.html")"
 
 # ── B29: intake answers in the operator's booking mail only ───────────────────
 cp "$WORK/admin/settings.json" "$WORK/admin/settings.b29"
@@ -771,6 +771,26 @@ refute 'B31: a one-off (no repeat) has no Repeats line' 'Repeats' "$(cat "$MAIL"
 fresh
 post -d '{"form":"booking_confirmed","vars":{"name":"Fay","email":"rc@example.test","service":"S","date":"2026-12-24","repeat":"monthly"}}' $A/mailer.php >/dev/null; sleep 1
 check 'B31: the confirmation names the repeat' $'Date:    2026-12-24\nRepeats: every month\n' "$(mail_to rc@example.test)"
+
+# ── B32c: {part} from "am" or "pm" only, in the operator's and the visitor's copies ──
+pt() { fresh; curl -s -X POST -H 'Content-Type: application/json' -d "{\"form\":\"booking\",\"website\":\"\",\"elapsed\":5000,\"vars\":{\"name\":\"Ada\",\"email\":\"$1\",\"date\":\"2026-12-20\",\"repeat\":\"weekly\",\"part\":$2}}" $A/mailer.php >/dev/null; sleep 1; }
+pt pa@example.test '"am"'
+check 'B32c: a morning booking names the part in the admin mail, after the repeat line' $'Date:    2026-12-20\nRepeats: every week\nTime of day: morning\n' "$(mail_to admin@example.test)"
+check '  …and in the visitor copy (fixed wording)' 'Time of day: morning' "$(mail_to pa@example.test)"
+pt pp@example.test '"pm"'
+check 'B32c: an afternoon booking reads "afternoon"' 'Time of day: afternoon' "$(mail_to admin@example.test)"
+check '  …in the visitor copy too' 'Time of day: afternoon' "$(mail_to pp@example.test)"
+for bad in '"evening"' '"AM"' '"am\nBcc: x@evil.test"' '["am"]' '1' '""'; do
+  pt px@example.test "$bad"
+  check "B32c: a crafted part $bad still sends the admin mail" 'New booking request' "$(mail_to admin@example.test)"
+  refute "  …with no Time of day line in any copy" 'Time of day' "$(cat "$MAIL")"
+done
+fresh
+curl -s -X POST -H 'Content-Type: application/json' -d '{"form":"booking","website":"","elapsed":5000,"vars":{"name":"Ada","email":"po@example.test","date":"2026-12-20"}}' $A/mailer.php >/dev/null; sleep 1
+refute 'B32c: any time (no part) has no Time of day line' 'Time of day' "$(cat "$MAIL")"
+fresh
+post -d '{"form":"booking_confirmed","vars":{"name":"Fay","email":"pc@example.test","service":"S","date":"2026-12-24","part":"pm"}}' $A/mailer.php >/dev/null; sleep 1
+check 'B32c: the confirmation names the part' $'Date:    2026-12-24\nTime of day: afternoon\n' "$(mail_to pc@example.test)"
 mv "$WORK/admin/settings.b31" "$WORK/admin/settings.json"
 
 # ── B14b: day-before reminders ────────────────────────────────────────────────

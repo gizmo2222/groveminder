@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5pw5ArVbHNvcNcV6Ug1cF2ypwP5Ayep1tJtrUzaq+70=' 'sha256-KVw6azOrqICCdOfYocSzKPQmwSdw1Vv2r0250A9q/ok=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5pw5ArVbHNvcNcV6Ug1cF2ypwP5Ayep1tJtrUzaq+70=' 'sha256-uOUurAWPpF0tEs79PbjCPUVG1fJA/vvwL4q/xq/2P/Y=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -458,6 +458,12 @@
         }
 
         .cal-day.available:hover { background: var(--accent); color: var(--primary); }
+
+        /* B32: a part-day is half filled, top half for morning, bottom half for afternoon */
+        .cal-day.available.part-am { background: linear-gradient(to bottom, color-mix(in srgb, var(--accent) 45%, transparent) 50%, transparent 50%); }
+        .cal-day.available.part-pm { background: linear-gradient(to top, color-mix(in srgb, var(--accent) 45%, transparent) 50%, transparent 50%); }
+        .cal-day.available.part-am:hover { background: linear-gradient(to bottom, var(--accent) 50%, transparent 50%); }
+        .cal-day.available.part-pm:hover { background: linear-gradient(to top, var(--accent) 50%, transparent 50%); }
 
         .cal-day.today {
             border: 2px solid var(--primary);
@@ -999,6 +1005,14 @@
                                 <input type="time" id="b-time" name="time">
                             </div>
                         </div>
+                        <div class="form-group" id="b-part-wrap" hidden>
+                            <label for="b-part">Time of day</label>
+                            <select id="b-part" name="part">
+                                <option value="">Any time</option>
+                                <option value="am">Morning</option>
+                                <option value="pm">Afternoon</option>
+                            </select>
+                        </div>
                         <div class="form-group">
                             <label for="b-notes">Notes</label>
                             <textarea id="b-notes" maxlength="2000" name="notes"></textarea>
@@ -1262,6 +1276,8 @@ let CONTACT_EMAIL = '';
 let SERVICE_QUESTIONS = new Map();   // service name -> its intake questions (B29)
 let SERVICE_REPEAT = new Set();      // names of the services that offer repeat visits (B31)
 const REPEATS = ['weekly', 'fortnightly', 'monthly'];
+let AVAILABLE_PARTS = {};            // B32: part-days only, "am" or "pm"; a listed day not here is all day
+const DAY_PARTS = ['am', 'pm'];
 
 // Local calendar date as YYYY-MM-DD (toISOString would give the UTC date).
 function localIso(d) {
@@ -1291,6 +1307,7 @@ async function loadBusyDates() {
         BUSY_DATES = new Set(data.dates.filter(d => typeof d === 'string'));
         AVAILABLE_DATES = AVAILABLE_DATES.filter(d => !BUSY_DATES.has(d));
         renderCalendar();
+        renderPart();
     } catch { /* ignore: show what the settings offer */ }
 }
 
@@ -1353,7 +1370,9 @@ function applyConfig(cfg) {
 
     // Calendar
     AVAILABLE_DATES = (arr(cfg.availableDates) || []).filter(d => !BUSY_DATES.has(d));
+    AVAILABLE_PARTS = keptParts(cfg.availableParts, AVAILABLE_DATES);
     renderCalendar();
+    renderPart();
 
     // Testimonials
     const approved = (arr(cfg.testimonials) || arr(DEFAULTS.testimonials) || []).filter(t => t.quote && t.name);
@@ -1539,12 +1558,15 @@ function renderCalendar() {
         if (dateStr === selected) el.classList.add('selected');
 
         if (AVAILABLE_DATES.includes(dateStr) && !isPast) {
+            const part = partOf(dateStr);
             el.classList.add('available');
-            el.title = siteCopy('dayAvailable');
+            if (part) el.classList.add('part-' + part);
+            el.title = part ? `${siteCopy('dayAvailable')} (${siteCopy(PART_COPY[part])})` : siteCopy('dayAvailable');
             el.addEventListener('click', () => {
                 document.querySelectorAll('.cal-day.selected').forEach(x => x.classList.remove('selected'));
                 el.classList.add('selected');
                 document.getElementById('b-date').value = dateStr;
+                renderPart();
                 document.getElementById('book').scrollIntoView({ behavior: 'smooth' });
                 setTimeout(() => document.getElementById('b-name').focus(), 600);
             });
@@ -1552,6 +1574,45 @@ function renderCalendar() {
         grid.appendChild(el);
     }
 }
+
+// B32: a clean copy of the parts map, only valid parts of days in the list (as admin keptParts())
+function keptParts(parts, dates) {
+    const out = {};
+    if (!parts || typeof parts !== 'object' || Array.isArray(parts)) return out;
+    const listed = new Set(Array.isArray(dates) ? dates : []);
+    Object.keys(parts).forEach(d => {
+        if (listed.has(d) && DAY_PARTS.includes(parts[d])) out[d] = parts[d];
+    });
+    return out;
+}
+// The part of an offered day ("am" or "pm"), or '' for all day (or a day not offered)
+function partOf(dateStr) {
+    return AVAILABLE_DATES.includes(dateStr) && DAY_PARTS.includes(AVAILABLE_PARTS[dateStr]) ? AVAILABLE_PARTS[dateStr] : '';
+}
+const PART_COPY = { '': 'partAny', am: 'partAm', pm: 'partPm' };
+// "Time of day" under the date: all three choices for an all-day day (Any time first),
+// only that part for a part-day, preselected; hidden until a date is picked
+function renderPart() {
+    const wrap = document.getElementById('b-part-wrap'), select = document.getElementById('b-part');
+    const date = document.getElementById('b-date').value;
+    const part = partOf(date);
+    const prev = select.options.length > 1 ? select.value : '';   // a free choice carries over, a forced part does not
+    const want = part ? [part] : ['', ...DAY_PARTS];
+    select.replaceChildren(...want.map(v => {
+        const o = document.createElement('option');
+        o.value = v;
+        o.textContent = siteCopy(PART_COPY[v]);
+        return o;
+    }));
+    select.value = part || prev;
+    wrap.hidden = !date;
+}
+function readPart() {
+    const value = document.getElementById('b-part').value;
+    return !document.getElementById('b-part-wrap').hidden && DAY_PARTS.includes(value) ? value : '';
+}
+document.getElementById('b-date').addEventListener('change', renderPart);
+document.getElementById('b-date').addEventListener('input', renderPart);
 
 document.getElementById('calPrev').addEventListener('click', () => {
     calDate.setMonth(calDate.getMonth() - 1); renderCalendar();
@@ -1633,25 +1694,27 @@ document.getElementById('bookingForm').addEventListener('submit', async e => {
     const answers = readAnswers();
     const list    = Object.keys(answers).sort().map(k => answers[k]);
     const repeat  = readRepeat();
-    if (looksLikeBot(form)) { form.reset(); renderQuestions(); renderCalendar(); document.getElementById('bookSuccess').style.display = 'block'; return; }
+    const part    = readPart();
+    if (looksLikeBot(form)) { form.reset(); renderQuestions(); renderCalendar(); renderPart(); document.getElementById('bookSuccess').style.display = 'block'; return; }
     const label = btn.textContent;
     btn.disabled = true;
     btn.textContent = siteCopy('sending');
     clearSendError(form);
     let saved = false, bookingId = '';
     try {
-        const ref = await db.collection('bookings').add({ name, email, phone, service, date, time, notes, ...(list.length ? { answers } : {}), ...(repeat ? { repeat } : {}), status: 'pending', createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+        const ref = await db.collection('bookings').add({ name, email, phone, service, date, time, notes, ...(list.length ? { answers } : {}), ...(repeat ? { repeat } : {}), ...(part ? { part } : {}), status: 'pending', createdAt: firebase.firestore.FieldValue.serverTimestamp() });
         saved = true;
         bookingId = ref.id;
         form.reset();
         renderQuestions();
         renderCalendar();
+        renderPart();
     } catch { /* reported below */ }
     btn.disabled = false;
     btn.textContent = label;
     if (!saved) { showSendError(form, 'bookSuccess'); return; }
     document.getElementById('bookSuccess').style.display = 'block';
-    notify('booking', { name, email, phone, service, date, time, notes, ...(list.length ? { answers: list } : {}), ...(repeat ? { repeat } : {}) }, bookingId).catch(() => {});
+    notify('booking', { name, email, phone, service, date, time, notes, ...(list.length ? { answers: list } : {}), ...(repeat ? { repeat } : {}), ...(part ? { part } : {}) }, bookingId).catch(() => {});
 });
 document.getElementById('qaForm').addEventListener('submit', async e => {
     e.preventDefault();
