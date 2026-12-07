@@ -4,7 +4,7 @@ process.env.TZ = 'America/Chicago';
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { submit, loadPage, fill, click, demoData } from './harness.mjs';
+import { submit, loadPage, fill, click, demoData, DEMO_PREFIX } from './harness.mjs';
 
 const NOW = '2026-03-15T10:00:00';
 
@@ -274,7 +274,7 @@ test('FAQ entries are escaped', async () => {
 test('with no saved settings the site-config defaults render', async () => {
     const page = await loadPage('index.html', { now: NOW, seed: {} });
     // seed() ran in demo-firebase, so drop the settings doc and reload through loadConfig again
-    page.window.localStorage.setItem('groveminder-demo:config', '{}');
+    page.window.localStorage.setItem(DEMO_PREFIX + 'config', '{}');
     await page.window.loadConfig();
     assert.equal(page.$$('.service-card').length, 5);
     assert.ok(page.$$('#faqList .faq-item').length > 0);

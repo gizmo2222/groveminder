@@ -35,6 +35,10 @@ const ORIGIN = 'http://localhost:8080/';
 
 function read(rel) { return readFileSync(path.join(ROOT, rel), 'utf8'); }
 
+// The demo's localStorage prefix, read out of demo-firebase.js so the stand-in and the
+// tests share one constant (B39).
+export const DEMO_PREFIX = /const PREFIX = '([^']+)';/.exec(read('demo-firebase.js'))[1];
+
 // Serve the product files from disk; anything else (the Firebase CDN) is empty.
 function interceptor(files) {
     return requestInterceptor(request => {
@@ -133,8 +137,8 @@ function installBrowserBits(window, opts) {
     // localStorage contents (demo data)
     const store = { ...(opts.storage || {}) };
     if (opts.seed) {
-        for (const [col, docs] of Object.entries(opts.seed)) store['groveminder-demo:' + col] = JSON.stringify(docs);
-        store['groveminder-demo:seeded'] = '1';
+        for (const [col, docs] of Object.entries(opts.seed)) store[DEMO_PREFIX + col] = JSON.stringify(docs);
+        store[DEMO_PREFIX + 'seeded'] = '1';
     }
     for (const [k, v] of Object.entries(store)) window.localStorage.setItem(k, v);
 }
@@ -164,6 +168,6 @@ export function click(page, selOrEl) {
 
 // Read a demo collection straight out of localStorage.
 export function demoData(page, collection) {
-    try { return JSON.parse(page.window.localStorage.getItem('groveminder-demo:' + collection)) || {}; }
+    try { return JSON.parse(page.window.localStorage.getItem(DEMO_PREFIX + collection)) || {}; }
     catch { return {}; }
 }

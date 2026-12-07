@@ -12,6 +12,8 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { ROOT } from './harness.mjs';
+// The same inline-script pattern the CSP hash tool hashes (B39)
+import { INLINE_SCRIPT } from '../../tools/csp-hashes.mjs';
 
 const list = process.argv.includes('--list');
 const dir = mkdtempSync(path.join(tmpdir(), 'gm-cov-'));
@@ -34,9 +36,7 @@ for (const f of ['index.html', 'admin.html']) {
     // The parser turns CRLF into LF inside <script>, so match on LF text.
     const html = readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
     const blocks = [];
-    const re = /<script>([\s\S]*?)<\/script>/g;
-    let m;
-    while ((m = re.exec(html))) {
+    for (const m of html.matchAll(INLINE_SCRIPT)) {
         const start = html.slice(0, m.index + '<script>'.length).split('\n').length;
         blocks.push({ start, text: m[1] });
     }
