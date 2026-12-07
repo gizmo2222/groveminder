@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-9z9YXQgL16LENQxDcEpteO26hWotevQmKguA2VdP8RI=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-djz+6YaOO7EAPxk/mXW2SC09PU2415c79Q38IALkNm8=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1256,6 +1256,10 @@ function showLoginError(text) {
     const err = document.getElementById('loginError');
     err.textContent = text;
     err.style.display = 'block';
+    resetLoginBtn();
+}
+
+function resetLoginBtn() {
     const btn = document.getElementById('loginBtn');
     btn.disabled = false;
     btn.textContent = 'Sign In';
@@ -1284,9 +1288,7 @@ appCheckReady.then(() => auth.onAuthStateChanged(async user => {
     } else {
         document.getElementById('screen-login').style.display = 'flex';
         document.getElementById('screen-admin').classList.remove('visible');
-        const loginBtn = document.getElementById('loginBtn');
-        loginBtn.disabled = false;
-        loginBtn.textContent = 'Sign In';
+        resetLoginBtn();
     }
 }));
 
