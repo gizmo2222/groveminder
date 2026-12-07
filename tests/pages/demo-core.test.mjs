@@ -4,16 +4,25 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadPage, click, fill, demoData, ROOT } from './harness.mjs';
+import { loadPage, click, fill, demoData, ROOT, DEMO_PREFIX } from './harness.mjs';
 
 const NOW = '2026-03-15T10:00:00';
-const P = 'groveminder-demo:';
+const P = DEMO_PREFIX;
 const post = (page, url, body) => page.window.fetch(url, { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body) });
 const noteEl = page => page.$('.gm-demo-note');
 const db = page => page.window.firebase.firestore();
 const ids = snap => [...snap.docs].map(d => d.id);
 
 // ── seed and storage ─────────────────────────────────────────────────────────
+test('B39: the storage prefix the tests read out of demo-firebase.js is the one visitors already have', async () => {
+    // A renamed prefix would strand every demo visitor's saved data, so it stays fixed.
+    assert.equal(DEMO_PREFIX, 'groveminder-demo:');
+    const page = await loadPage('index.html', { now: NOW });
+    const keys = Object.keys(page.window.localStorage);
+    assert.ok(keys.length > 0 && keys.every(k => k.startsWith('groveminder-demo:')), keys.join(', '));
+    page.close();
+});
+
 test('first load seeds every collection and marks the demo seeded', async () => {
     const page = await loadPage('index.html', { now: NOW });
     assert.equal(page.window.localStorage.getItem(P + 'seeded'), '1');

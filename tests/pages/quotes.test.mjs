@@ -4,7 +4,7 @@
 process.env.TZ = 'America/Chicago';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadPage, fill, click, submit, demoData, toastText } from './harness.mjs';
+import { loadPage, fill, click, submit, demoData, toastText, DEMO_PREFIX } from './harness.mjs';
 
 const NOW = '2026-03-15T10:00:00';
 const DAY = 86400e3;
@@ -500,7 +500,7 @@ test('B33c: a filled honeypot writes nothing and mails nothing', async () => {
 
 test('B33c: a refused batch writes nothing, says so and sends no mail', async () => {
     const { page, calls } = await openQuote(OPEN_Q());
-    page.window.localStorage.setItem('groveminder-demo:quotes', '{}');   // the update now fails
+    page.window.localStorage.setItem(DEMO_PREFIX + 'quotes', '{}');   // the update now fails
     await accept(page, '2026-03-16');
     assert.deepEqual(demoData(page, 'bookings'), {}, 'all or nothing');
     assert.ok(page.$('#quoteForm .send-error'));

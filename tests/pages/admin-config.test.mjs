@@ -2,7 +2,7 @@
 process.env.TZ = 'America/Chicago';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { submit, toastText, loadPage, fill, click, demoData } from './harness.mjs';
+import { submit, toastText, loadPage, fill, click, demoData, DEMO_PREFIX } from './harness.mjs';
 
 const NOW = '2026-03-15T10:00:00';
 
@@ -35,8 +35,8 @@ function hookDb(w, hook) {
     };
 }
 
-const setStore = (w, col, obj) => w.localStorage.setItem('groveminder-demo:' + col, JSON.stringify(obj));
-const getStore = (w, col) => JSON.parse(w.localStorage.getItem('groveminder-demo:' + col) || '{}');
+const setStore = (w, col, obj) => w.localStorage.setItem(DEMO_PREFIX + col, JSON.stringify(obj));
+const getStore = (w, col) => JSON.parse(w.localStorage.getItem(DEMO_PREFIX + col) || '{}');
 
 async function open({ hook, pre, ...rest } = {}) {
     const page = await loadPage('admin.html', {
@@ -92,14 +92,14 @@ test('a user missing from admins/ is signed out and told so', async () => {
     let signOuts = 0;
     const page = await open({
         pre: w => {
-            w.localStorage.setItem('groveminder-demo:seeded', '1');
+            w.localStorage.setItem(DEMO_PREFIX + 'seeded', '1');
             setStore(w, 'admins', { someoneElse: {} });
             const a = w.firebase.auth(); const so = a.signOut.bind(a);
             a.signOut = async () => { signOuts++; return so(); };
         },
     });
     // demo-firebase re-adds demo; remove it again and re-fire the auth listener
-    page.window.localStorage.setItem('groveminder-demo:admins', '{}');
+    page.window.localStorage.setItem(DEMO_PREFIX + 'admins', '{}');
     await page.window.firebase.auth().signOut();
     page.window.firebase.auth().currentUser = { uid: 'x', email: 'x@y.z' };
     signOuts = 0;
