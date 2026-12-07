@@ -445,3 +445,104 @@ neither stays an all-day event. `cal-push.php` reads the part against `am`/`pm` 
 when empty, bulk helpers clear parts. c: the old list with no map reads all day, part-days drawn and limited in
 the form, `part` saved only when chosen, rules pass/fail cases, `{part}` from the allowed values only. d: event
 hours for am/pm, override from `dayParts`, a bad override falls back, a booking with a time unchanged.
+
+## B33: quote reply to a rate request
+
+Written 2026-12-07 (step B33a). Status: approved under the standing decision (recommendations taken); B33b and
+B33c build it.
+
+**What it does.** A visitor's rate request is saved, the operator answers it in the admin panel with a price, the
+visitor gets the quote by email with a link, and the link opens the public page where the visitor picks a date and
+accepts. Accepting creates an ordinary pending booking, which the operator confirms or declines as today.
+
+**Why not a signed link (B13's idea).** B13a found that a PHP endpoint writing to Firestore needs a service account on
+shared hosting. The same holds here, so the accept step is a client write checked by the rules, and the quote's own
+document id is the secret: whoever has the link can read that one quote and accept it once.
+
+**Data: a `quotes` collection.** The document id is the token: 20 characters from `[A-Za-z0-9]`, drawn with
+`crypto.getRandomValues()` and rejection sampling (about 119 bits) by a new `newToken()` in `site-core.js`, and written
+with `doc(token).set()`, never `add()`. The same shape as a Firestore auto-id, so the mailer's existing id check fits.
+- From the rates form (visitor): `name` (1-100), `email` (as the booking rule, at most 200), `service` (1-100),
+  optional `details` (at most 2000), `status: 'requested'`, `createdAt == request.time`. Nothing else.
+- Added by the admin: `price` (text, 1-40, such as "$120" or "$45 an hour"), optional `note` (at most 1000),
+  `expiresAt` (timestamp, quote date plus 1-90 days, default 14), `quotedAt`, `status: 'open'`. The admin may also
+  correct `service` (a saved service) and `name`.
+- Added by the accept step (visitor): `status: 'accepted'`, `acceptedAt == request.time`, `bookingId`,
+  `acceptedDate` (`YYYY-MM-DD`).
+
+**Rules.**
+- `create`: admin, or the public shape above with the path id matching `^[A-Za-z0-9]{20}$`.
+- `get`: anyone (holding the id is the permission). `list`: admin only, so nobody can page through quotes.
+- `update`: admin, or the accept transition only: before `status == 'open'` and `request.time < expiresAt`; after,
+  `diff().affectedKeys().hasOnly(['status', 'acceptedAt', 'bookingId', 'acceptedDate'])`, `status == 'accepted'`,
+  `acceptedAt == request.time`, `acceptedDate` a date, and `getAfter()` of `bookings/{bookingId}` has
+  `quoteId` equal to this quote's id and `date == acceptedDate`. `delete`: admin.
+- `bookings` create gains optional `quoteId` and `price`. `price` only with `quoteId`. With `quoteId`: `get()` of the
+  quote (state before the write) has `status == 'open'`; `getAfter()` has `status == 'accepted'` and `bookingId` equal
+  to this booking's id; `name`, `email`, `service` and `price` equal the quote's. So the two writes only succeed
+  together in one batch, a quote is accepted once, an expired or never-priced quote cannot be accepted, and the
+  visitor cannot change the price or who the booking is for.
+- Rate requests are a new public write of the same kind as bookings: rules bound their shape and size, App Check
+  (M3, B9) is the guard against volume, and the admin list has a Delete button for spam.
+
+**Public page, rates form (B33b).** After the checks, the submit writes the request with `newToken()` and then
+notifies `mailer.php` as today, adding `id`. A failed write (rules not redeployed, offline) is ignored and the mail
+still goes, so an old setup works as before.
+
+**Mail (`mailer.php`, `email-templates.json`).**
+- `rates_admin` gains `{requestLink}`: "\n\nAnswer it with a quote: <siteUrl>admin.html#quote=<id>", built like
+  B13c's `{bookingLink}` (valid id, `siteUrl` set, operator copy only).
+- B33b: new admin-only form `quote_offer` (visitor template of the same name) sent to the quote's address, as
+  Confirm is. Vars: name (the `admin_copy_vars()` name rule), service (checked against the saved list), `{price}`
+  (one line, 40), `{quoteNote}` (multi-line, 1000, with its own blank line), `{validUntil}` (a real date) and
+  `{quoteLink}` ("\n\nSee and accept it here: <siteUrl>#quote=<id>", '' without `siteUrl` or a valid id, when the
+  default text says to reply instead).
+- B33c: new public form `quote_accepted` (`quote_accepted_admin` to the operator, `quote_accepted_visitor` to the
+  quote's address). The page sends only `quote: <id>` plus the bot fields. The mailer reads `quotes/<id>` itself
+  (public `get`, no token, as `hp_public_settings()` does) and sends only if `status == 'accepted'` and `acceptedAt`
+  is within the last 30 minutes, once per quote (site-wide bucket `quote-<id>`, 1 per hour, fails closed). Every
+  value in both mails comes from that document, so the visitor chooses neither the recipient nor the wording; the
+  admin copy gets `{bookingLink}` to `admin.html#booking=<bookingId>`. Normal per-IP and site-wide limits apply.
+- Fourteen mail types in all; `EMAIL_TEMPLATE_TYPES` in the admin editor gains the three.
+
+**Admin panel.**
+- B33b: a "Quotes" tab after Calendar. Rate requests first (name, email, service, details escaped), each with a
+  price field, a note, "Good for" days and "Send quote" (writes `status: 'open'` and the admin fields, then sends
+  `quote_offer`; a failed mail leaves the quote open with a "Mail not sent, try again" note), and Delete. Open quotes
+  show price and expiry ("Expired" once past) with Resend and Delete; accepted ones show the date and a link to the
+  booking (`#booking=<bookingId>`). `admin.html#quote=<id>` opens the tab and highlights the card, as B13b does.
+  If the list cannot be read (rules not redeployed), the tab says to redeploy the rules.
+- B33c: a booking with `quoteId` shows a "Quoted <price>" badge; the CSV gains `price` and `quoteId` after `part`.
+
+**Public accept (B33c).** `index.html#quote=<id>` (id checked against the pattern; anything else is ignored) reads
+the quote and opens a panel: service, price, note, good until. Open and not expired: a date select of the next 60
+open days (after the B30 busy filter; a part-day's part goes on the booking as `part`), the honeypot, and "Accept
+quote", which commits the batch and sends `quote_accepted`. Accepted: "Already accepted for <date>". Expired, missing
+or still a request: a short note pointing at the rates form. All visitor-visible text goes through `esc()`, wording
+through `siteCopy()` keys. The hash never reaches the server.
+
+**Demo mode.** `demo-firebase.js` gains `doc(id).set/get/update`, `batch()` and the quotes collection; the seed holds
+one rate request and one open quote; the fetch stand-in answers the two new mail forms.
+
+**holly-poppins and old themes.** No new `SITE_CONFIG` key (links need the existing optional `siteUrl`). Old pages
+send no `id` and write no quote, and the mailer treats that as today. Using quotes needs the rules redeployed
+(README upgrade note); saved `rates_admin` templates need `{requestLink}` added by hand; the three new mail types
+fall back to the defaults.
+
+**Rejected.** An HMAC link with a PHP write (service account, see B13). Quote ids from `add()` (the SDK's id is
+random too, but the token's strength should be stated in our own code). Accepting with no date (the operator would
+have to chase one). Letting the accept page send the visitor's details to the mailer (the recipient must come from
+the stored quote).
+
+**Left open.** A quote made from scratch without a rate request, and reopening an accepted quote whose booking was
+declined (the admin can delete and resend). Both can be later rows.
+
+**Proof (across the steps).** Rules: the public request create passes and every wrong shape, extra key, bad id and
+non-`requested` status fails; public `list` fails and `get` passes; the accept batch passes; accepting twice, after
+expiry, a `requested` quote, a changed price, name, email or service, a mismatched date or booking id, or the quote
+update alone or the booking alone fail; admin writes pass. Pages: the rates submit writes the request and sends
+`id`, a failed write still mails; the Quotes tab lists, sends (vars and status), deletes, deep-links; the accept
+panel for each status, the batch contents, the mail call, `esc()` on quote text. PHP: `{requestLink}` only with id
+and `siteUrl`, admin copy only; `quote_offer` admin only with its vars checked; `quote_accepted` refuses a missing,
+not-accepted, stale or already-mailed quote and builds both mails from the document. Mutation entries for the
+accept-rule checks, the once-only mailer check and the `newToken()` alphabet.
