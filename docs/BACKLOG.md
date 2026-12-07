@@ -1,4 +1,4 @@
-# Backlog
+| done || done || done |# Backlog
 
 The shared ledger for `/backlog`: every session reads it first and writes to it last. Built on
 2026-12-04 from the "Deferred" list in `docs/overhaul-state.md`, the logged and deferred rows of
@@ -263,10 +263,21 @@ building" list stays out.
   always get the deny `.htaccess`. Mutation repo-2 now swaps `"Require all denied
 "` for `granted` (killed).
 
-Next: B37-B43 (small cleanups), B44, B45, B46a, B47. Suites on `master` after B36: pages 480, PHP 508 (plus 312
-calendar, 65 reminder and 58 busy unit checks), rules 87 (untouched since B33c), CSP ok; setup/tools 12 pass, 1 skipped.
-`tests/mutations.json` has 256 entries; b2 and repo-2 were re-run and killed, the full set was not re-run. `run.sh` now
-takes over 10 minutes on this machine, longer than `mutate.mjs`'s default 600 s, so a PHP mutation "killed (timed out)"
-proves nothing: run PHP mutations with `$env:MUT_TIMEOUT = 2400`. Run `run.sh` alone, with distinct
-`PHP_TEST_PORT`/`SMTP_PORT` when another run may overlap. Still open from B14c: `ok:false` with `reminderQueued:true` when
-`mail()` fails on confirm. Left open by the B33 design: a quote made from scratch, and reopening an accepted quote.
+- **B37** (2026-12-07, `885924c`, merge `046dc25`). `index.html` has one clock for the bot check: `sinceLoad()`
+  (`Date.now()` since load, clamped at 0) is what `looksLikeBot()` tests against `BOT_MIN_MS` (3000, as `mailer.php`) and what
+  `notify()` and `notifyQuoteAccepted()` send as `elapsed` (was `performance.now()`). One test, two mutations (killed).
+
+- **B38** (2026-12-07, `b3a0dce`, merge `d6078c8`). The question and rates submits share `mailForm(successId, send)`; the
+  rates `send` keeps the B33 quote save before the mail. The a3 mutation pair now targets `showSendError(form, successId)` and
+  the rates form's own success note (both killed). Existing a3 tests covered both error paths unchanged.
+
+- **B39** (2026-12-07, `2572294` and `48f6e24`, merge `b3b9101`). `tests/pages/harness.mjs` exports `DEMO_PREFIX`, read out of
+  `demo-firebase.js`, and the tests use it; a test pins it at `groveminder-demo:` (visitors' saved data). `coverage.mjs` imports
+  `INLINE_SCRIPT` from `tools/csp-hashes.mjs`. Mutation for a renamed prefix (killed).
+
+Next: B40-B43 (small cleanups), B44, B45, B46a, B47. Suites on `master` after B39: pages 482, PHP 508 (plus 312
+calendar, 65 reminder and 58 busy unit checks; PHP untouched since B36), rules 87 (untouched since B33c), CSP ok; setup/tools
+12 pass, 1 skipped. `tests/mutations.json` has 259 entries; the five new ones were run and killed, the full set was not re-run.
+`run.sh` takes over 10 minutes here: run PHP mutations with `$env:MUT_TIMEOUT = 2400`. Still open from B14c: `ok:false` with
+`reminderQueued:true` when `mail()` fails on confirm. Left open by the B33 design: a quote made from scratch, and reopening an
+accepted quote.
