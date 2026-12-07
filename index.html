@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5pw5ArVbHNvcNcV6Ug1cF2ypwP5Ayep1tJtrUzaq+70=' 'sha256-hXTTK0lcpUxBocy+R5OFjJzIulPjX0yk2ICGz4WmANU=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5pw5ArVbHNvcNcV6Ug1cF2ypwP5Ayep1tJtrUzaq+70=' 'sha256-64dqFsMMvJt7n4ZQpQhSsduKQ9orCVoYzYV7P6maZCc=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1761,57 +1761,48 @@ document.getElementById('bookingForm').addEventListener('submit', async e => {
     document.getElementById('bookSuccess').style.display = 'block';
     notify('booking', { name, email, phone, service, date, time, notes, ...(list.length ? { answers: list } : {}), ...(repeat ? { repeat } : {}), ...(part ? { part } : {}) }, bookingId).catch(() => {});
 });
-document.getElementById('qaForm').addEventListener('submit', async e => {
-    e.preventDefault();
-    const form     = e.target;
-    if (!validateForm(form)) return;
-    const name     = document.getElementById('q-name').value.trim();
-    const email    = document.getElementById('q-email').value.trim();
-    const question = document.getElementById('q-question').value.trim();
-    const bot = looksLikeBot(form);
-    const btn = form.querySelector('button[type=submit]');
-    const label = btn.textContent;
-    btn.disabled = true; btn.textContent = siteCopy('sending');
-    clearSendError(form);
-    let sent = true;
-    if (!bot) { try { await notify('question', { name, email, question }); } catch { sent = false; } }
-    btn.disabled = false; btn.textContent = label;
-    if (!sent) { showSendError(form, 'qaSuccess'); return; }
-    form.reset();
-    document.getElementById('qaSuccess').style.display = 'block';
-});
+// The question and rates forms share one submit path: check the fields, hold the
+// button while sending, skip the send for a bot (it still sees the thanks), then thank
+// or show the send error. send() rejects when the mail fails.
+function mailForm(successId, send) {
+    return async e => {
+        e.preventDefault();
+        const form = e.target;
+        if (!validateForm(form)) return;
+        const bot = looksLikeBot(form);
+        const btn = form.querySelector('button[type=submit]');
+        const label = btn.textContent;
+        btn.disabled = true; btn.textContent = siteCopy('sending');
+        clearSendError(form);
+        let sent = true;
+        if (!bot) { try { await send(); } catch { sent = false; } }
+        btn.disabled = false; btn.textContent = label;
+        if (!sent) { showSendError(form, successId); return; }
+        form.reset();
+        document.getElementById(successId).style.display = 'block';
+    };
+}
+const fieldText = id => document.getElementById(id).value.trim();
 
-document.getElementById('ratesForm').addEventListener('submit', async e => {
-    e.preventDefault();
-    const form    = e.target;
-    if (!validateForm(form)) return;
-    const name    = document.getElementById('ra-name').value.trim();
-    const email   = document.getElementById('ra-email').value.trim();
+document.getElementById('qaForm').addEventListener('submit', mailForm('qaSuccess', () =>
+    notify('question', { name: fieldText('q-name'), email: fieldText('q-email'), question: fieldText('q-question') })));
+
+document.getElementById('ratesForm').addEventListener('submit', mailForm('ratesSuccess', async () => {
+    const name    = fieldText('ra-name');
+    const email   = fieldText('ra-email');
     const service = document.getElementById('ra-service').value;
-    const details = document.getElementById('ra-details').value.trim();
-    const bot = looksLikeBot(form);
-    const btn = form.querySelector('button[type=submit]');
-    const label = btn.textContent;
-    btn.disabled = true; btn.textContent = siteCopy('sending');
-    clearSendError(form);
-    let sent = true;
-    if (!bot) {
-        // B33: save the request so the operator can answer it with a quote. The id is
-        // the token in the quote link. A failed write (rules not redeployed, offline)
-        // is ignored, and the mail goes without an id as before.
-        let quoteId = '';
-        try {
-            const id = newToken();
-            await db.collection('quotes').doc(id).set({ name, email, service, ...(details ? { details } : {}), status: 'requested', createdAt: firebase.firestore.FieldValue.serverTimestamp() });
-            quoteId = id;
-        } catch { /* mail anyway */ }
-        try { await notify('rates', { name, email, service, details }, quoteId); } catch { sent = false; }
-    }
-    btn.disabled = false; btn.textContent = label;
-    if (!sent) { showSendError(form, 'ratesSuccess'); return; }
-    form.reset();
-    document.getElementById('ratesSuccess').style.display = 'block';
-});
+    const details = fieldText('ra-details');
+    // B33: save the request so the operator can answer it with a quote. The id is
+    // the token in the quote link. A failed write (rules not redeployed, offline)
+    // is ignored, and the mail goes without an id as before.
+    let quoteId = '';
+    try {
+        const id = newToken();
+        await db.collection('quotes').doc(id).set({ name, email, service, ...(details ? { details } : {}), status: 'requested', createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+        quoteId = id;
+    } catch { /* mail anyway */ }
+    await notify('rates', { name, email, service, details }, quoteId);
+}));
 
 // ── Zelle button ───────────────────────────────────────────────
 (function() {
