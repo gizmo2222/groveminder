@@ -67,9 +67,9 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B32b | Part-of-day, step 2: the admin calendar sets a part per date | re 12 | M | 2 | done |
 | B32c | Part-of-day, step 3: public calendar and booking form choose a part; rules and booking fields | re 12 | M | 2 | done |
 | B32d | Part-of-day, step 4: the calendar push uses the part for event times | re 12 | S | 2 | done |
-| B33a | Quote reply to a rate request, step 1: design the quote record, who may write it, and the visitor's accept step (likely a signed link sharing B13's token code) | re 14 | S | 2 | todo |
-| B33b | Quote reply, step 2: admin answers a rate request with a price | re 14 | M | 2 | blocked: waits for B33a approval |
-| B33c | Quote reply, step 3: the quote email and the accept page that creates a booking, with tests and mutation entries | re 14 | M | 2 | blocked: waits for B33b |
+| B33a | Quote reply to a rate request, step 1: design the quote record, who may write it, and the visitor's accept step (design: `docs/backlog-designs.md` B33; the quote id is the token, accept is a rules-checked batch) | re 14 | S | 2 | done 2026-12-07 |
+| B33b | Quote reply, step 2 (design B33): rates form saves a `quotes` request (`newToken()` id), `{requestLink}` in `rates_admin`, admin Quotes tab (price, note, expiry, Send quote, Delete, `#quote=` deep link), `quote_offer` mail, rules for request create and admin, demo support | re 14 | M | 2 | todo |
+| B33c | Quote reply, step 3 (design B33): `index.html#quote=<id>` accept panel and batch (booking with `quoteId`/`price`), accept rules, `quote_accepted` mails read from the stored quote once, booking badge and CSV columns, README; tests and mutation entries | re 14 | M | 2 | blocked: waits for B33b |
 | B34 | Delete the unused `known()` in `tests/php/calendar_unit.php:200` | st | S | 1 | todo |
 | B35 | `resetLoginBtn()` helper in the admin login handler; retarget mutation entry b2 | fi admin-12, st | S | 1 | todo |
 | B36 | Drop the always-true `$lock` flag in `hp_data_dir()`; retarget its mutation entry | fi php-11, st | S | 1 | todo |
@@ -245,3 +245,6 @@ pages 447, PHP 456 (plus 312 calendar, 65 reminder and 58 busy unit checks), rul
 `tests/mutations.json` has 248 entries; the 15 B32 ones were run and killed (one B32d entry retargeted after it survived), the full set was not re-run.
 Run `run.sh` with distinct `PHP_TEST_PORT`/`SMTP_PORT` when two runs may overlap (a worker and the session clashed on 8099/2525). Still open from
 B14c: `ok:false` with `reminderQueued:true` when `mail()` fails on confirm.
+- **B33a** (2026-12-07). Design in `docs/backlog-designs.md` B33: a `quotes` collection whose 20-char random id
+  (`newToken()`) is the token; public get but no list; accepting is one batch (booking with `quoteId`/`price` plus the
+  quote's open-to-accepted update) that the rules tie together; the accept mails read the stored quote. B33b is now todo.
