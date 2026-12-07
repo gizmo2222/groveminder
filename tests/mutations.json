@@ -1790,5 +1790,19 @@
   "replace": "    if (!hp_rate_limit('quote-' . $in['quote'], 2, 3600, false)) hp_json(['ok' => false, 'error' => 'Already sent.'], 429);",
   "run": "php",
   "why": "B33c: quote_accepted can be mailed more than once per quote"
+ },
+ {
+  "file": "index.html",
+  "find": "id: id || undefined, website: trap ? trap.value : '', elapsed: sinceLoad() })",
+  "replace": "id: id || undefined, website: trap ? trap.value : '', elapsed: Math.round(performance.now()) })",
+  "run": "pages/index-forms.test.mjs",
+  "why": "B37: notify sends a second clock as elapsed"
+ },
+ {
+  "file": "index.html",
+  "find": "function sinceLoad() { return Math.max(0, Math.round(Date.now() - PAGE_LOADED_AT)); }",
+  "replace": "function sinceLoad() { return Math.round(Date.now() - PAGE_LOADED_AT); }",
+  "run": "pages/index-forms.test.mjs",
+  "why": "B37: sinceLoad goes negative when the clock moves back"
  }
 ]

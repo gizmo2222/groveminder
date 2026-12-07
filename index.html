@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5pw5ArVbHNvcNcV6Ug1cF2ypwP5Ayep1tJtrUzaq+70=' 'sha256-w/gzpPjFLydPdbSlKiIk67w1sPHQ9BVqFra0MvnE+Do=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5pw5ArVbHNvcNcV6Ug1cF2ypwP5Ayep1tJtrUzaq+70=' 'sha256-hXTTK0lcpUxBocy+R5OFjJzIulPjX0yk2ICGz4WmANU=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1485,12 +1485,12 @@ function applyStructuredData(services) {
 // templates; the page only says which form was sent and what was typed.
 function notify(form, vars, id) {
     // The server repeats the spam checks: it ignores a request that fills the hidden
-    // "website" field or arrives within 3 seconds (elapsed, in ms since the page loaded).
+    // "website" field or arrives within 3 seconds (elapsed: sinceLoad(), the clock looksLikeBot() reads).
     const trap = document.querySelector('input[name="website"][data-notify="' + form + '"]');
     return fetch('mailer.php', {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ form, vars, id: id || undefined, website: trap ? trap.value : '', elapsed: Math.round(performance.now()) }),
+        body:    JSON.stringify({ form, vars, id: id || undefined, website: trap ? trap.value : '', elapsed: sinceLoad() }),
     }).then(async res => {
         let data = null;
         try { data = await res.json(); } catch { /* not JSON */ }
@@ -1521,9 +1521,13 @@ function esc(str) {
 
 // ── Spam trap ──────────────────────────────────────────────────────
 // Bots fill in the hidden "website" field, or submit faster than a person can type.
+// One clock for both checks: sinceLoad() is what looksLikeBot() tests here and what
+// notify() sends as "elapsed", which mailer.php also wants to be at least BOT_MIN_MS.
 const PAGE_LOADED_AT = Date.now();
+const BOT_MIN_MS = 3000;
+function sinceLoad() { return Math.max(0, Math.round(Date.now() - PAGE_LOADED_AT)); }
 function looksLikeBot(form) {
-    return !!form.querySelector('.hp-field input')?.value || Date.now() - PAGE_LOADED_AT < 3000;
+    return !!form.querySelector('.hp-field input')?.value || sinceLoad() < BOT_MIN_MS;
 }
 
 // ── Validation ────────────────────────────────────────────────
@@ -2009,7 +2013,7 @@ function notifyQuoteAccepted(form, id) {
     return fetch('mailer.php', {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ form: 'quote_accepted', quote: id, website: trap ? trap.value : '', elapsed: Math.round(performance.now()) }),
+        body:    JSON.stringify({ form: 'quote_accepted', quote: id, website: trap ? trap.value : '', elapsed: sinceLoad() }),
     });
 }
 document.getElementById('quoteForm').addEventListener('submit', async e => {
