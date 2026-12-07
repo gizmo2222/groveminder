@@ -603,6 +603,9 @@ check '  ...and its end' 'DTEND:20261201T173000' "$m"
 m=$(mail_to admin@example.test)
 check 'B32d: a part other than am/pm stays an all-day event' 'DTSTART;VALUE=DATE:20261201' "$m"
 refute '  ...with no part in the subject' '(evening)' "$m"
+: > "$MAIL"
+check 'B32d: a part that is not a string is ignored, not an error' '"ok":true' "$(cpush "${P32/\"pm\"/[\"am\"]}")"; sleep 1
+check '  ...and the event is all day' 'DTSTART;VALUE=DATE:20261201' "$(mail_to admin@example.test)"
 sed -i '/dayParts: /d' "$WORK/admin/site-config.js"
 rm -rf "$WORK/groveminder-secrets"
 check 'B19: hp_site_config reads timezone' '"timezone":"Europe\/London"' "$(printf 'const SITE_CONFIG = { timezone: "Europe/London" };' > "$WORK/nc/site-config.js"; phpnc 'echo json_encode(hp_site_config());')"

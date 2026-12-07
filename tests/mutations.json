@@ -1682,9 +1682,9 @@
  {
   "file": "cal-push.php",
   "find": "$booking['part'] = in_array($booking['part'] ?? '', ['am', 'pm'], true) ? $booking['part'] : '';",
-  "replace": "$booking['part'] = is_string($booking['part'] ?? null) ? $booking['part'] : '';",
+  "replace": "$booking['part'] = $booking['part'] ?? '';",
   "run": "php",
-  "why": "B32d: cal-push takes any part value"
+  "why": "B32d: cal-push takes a part that is not one of am/pm (an array is a fatal error)"
  },
  {
   "file": "cal-push.php",
