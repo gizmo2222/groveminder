@@ -70,9 +70,9 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B33a | Quote reply to a rate request, step 1: design the quote record, who may write it, and the visitor's accept step (design: `docs/backlog-designs.md` B33; the quote id is the token, accept is a rules-checked batch) | re 14 | S | 2 | done 2026-12-07 |
 | B33b | Quote reply, step 2 (design B33): rates form saves a `quotes` request (`newToken()` id), `{requestLink}` in `rates_admin`, admin Quotes tab (price, note, expiry, Send quote, Delete, `#quote=` deep link), `quote_offer` mail, rules for request create and admin, demo support | re 14 | M | 2 | done 2026-12-07 |
 | B33c | Quote reply, step 3 (design B33): `index.html#quote=<id>` accept panel and batch (booking with `quoteId`/`price`), accept rules, `quote_accepted` mails read from the stored quote once, booking badge and CSV columns, README; tests and mutation entries | re 14 | M | 2 | done 2026-12-07 |
-| B34 | Delete the unused `known()` in `tests/php/calendar_unit.php:200` | st | S | 1 | todo |
-| B35 | `resetLoginBtn()` helper in the admin login handler; retarget mutation entry b2 | fi admin-12, st | S | 1 | todo |
-| B36 | Drop the always-true `$lock` flag in `hp_data_dir()`; retarget its mutation entry | fi php-11, st | S | 1 | todo |
+| B34 | Delete the unused `known()` in `tests/php/calendar_unit.php:200` | st | S | 1 | done |
+| B35 | `resetLoginBtn()` helper in the admin login handler; retarget mutation entry b2 | fi admin-12, st | S | 1 | done |
+| B36 | Drop the always-true `$lock` flag in `hp_data_dir()`; retarget its mutation entry | fi php-11, st | S | 1 | done |
 | B37 | Bot check: unify the two clocks the 3-second check reads in `index.html`, in step with the PHP `elapsed` check | fi index-13, st | S | 1 | todo |
 | B38 | Merge the near-identical qa and rates submit handlers in `index.html` (both error paths covered by tests first) | fi index-12, st | S | 1 | todo |
 | B39 | Tooling dedupe: one `groveminder-demo:` storage prefix constant, one inline-script regex shared by `csp-hashes.mjs` and `coverage.mjs` | fi tooling-8, tooling-10, st | S | 1 | todo |
@@ -252,8 +252,21 @@ building" list stays out.
   booking (`quoteId`, `price`, `part`) and the quote's accept update, tied together by `isQuoteBooking()` and the quote
   update rule; `quote_accepted` mails read only the stored quote, once (`quote-<id>` bucket). Sites redeploy rules to use quotes.
 
-Next: B34-B43 (small cleanups), B44, B45, B46a, B47. Suites on `master` after B33c: pages 480, PHP 508 (plus 312
-calendar, 65 reminder and 58 busy unit checks), rules 87, CSP ok; setup/tools 12 pass, 1 skipped. `tests/mutations.json`
-has 256 entries; the 8 B33 ones were run and killed, the full set was not re-run. Run `run.sh` alone, with distinct
+- **B34** (2026-12-07, `55a67d5`, merge `db331b7`). Deleted the unused `known()` from `tests/php/calendar_unit.php` and its
+  doc-map note. Calendar unit checks still 312.
+
+- **B35** (2026-12-07, `139ae37`, merge `9549164`). `resetLoginBtn()` in `admin.html` re-enables Sign In for both
+  `showLoginError()` and the signed-out branch of `onAuthStateChanged`; mutation b2 now removes the 8-space
+  `resetLoginBtn();` call on the logout path (killed). CSP hashes rewritten.
+
+- **B36** (2026-12-07, `755372b`, merge `bf01b5f`). `hp_data_dir()` drops the always-true `$lock` flag: both folders
+  always get the deny `.htaccess`. Mutation repo-2 now swaps `"Require all denied
+"` for `granted` (killed).
+
+Next: B37-B43 (small cleanups), B44, B45, B46a, B47. Suites on `master` after B36: pages 480, PHP 508 (plus 312
+calendar, 65 reminder and 58 busy unit checks), rules 87 (untouched since B33c), CSP ok; setup/tools 12 pass, 1 skipped.
+`tests/mutations.json` has 256 entries; b2 and repo-2 were re-run and killed, the full set was not re-run. `run.sh` now
+takes over 10 minutes on this machine, longer than `mutate.mjs`'s default 600 s, so a PHP mutation "killed (timed out)"
+proves nothing: run PHP mutations with `$env:MUT_TIMEOUT = 2400`. Run `run.sh` alone, with distinct
 `PHP_TEST_PORT`/`SMTP_PORT` when another run may overlap. Still open from B14c: `ok:false` with `reminderQueued:true` when
 `mail()` fails on confirm. Left open by the B33 design: a quote made from scratch, and reopening an accepted quote.
