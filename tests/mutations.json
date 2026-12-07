@@ -1804,5 +1804,12 @@
   "replace": "function sinceLoad() { return Math.round(Date.now() - PAGE_LOADED_AT); }",
   "run": "pages/index-forms.test.mjs",
   "why": "B37: sinceLoad goes negative when the clock moves back"
+ },
+ {
+  "file": "demo-firebase.js",
+  "find": "const PREFIX = 'groveminder-demo:';",
+  "replace": "const PREFIX = 'gm-demo:';",
+  "run": "pages/demo-core.test.mjs",
+  "why": "B39: the demo storage prefix is renamed, stranding saved demo data"
  }
 ]
