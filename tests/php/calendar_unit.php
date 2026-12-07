@@ -216,7 +216,6 @@ t('e5: a plain 404 keeps the generic message', ($r['error'] ?? '') === 'Could no
 
 
 // == Coverage pass: branches the checks above did not reach ====================
-function known($name) { echo "note $name (known bug, not counted)\n"; }
 $ical = function ($b) { return makeIcal($b + ['name' => 'A', 'service' => 'S', 'date' => '2026-11-07']); };
 $D = "\u{2014}";
 

@@ -211,7 +211,7 @@ exists), `bookings` (optional `answers` map, B29; optional `repeat`, B31; option
 | | 97-307 | Mailer: settings copy 97, bot checks 112, visitor-copy content 129, quotas 163, `mailDomain` 204, private rate-limit folder 220, header injection 247, phase 2 fixes d1/d3/d4 270-307 |
 | | 308-520 | Coverage pass: CalDAV/Google push and discovery branches, mailer recipients and Reply-To 353, operator forms 394, 5/h limit at 514 |
 | | 676-779 | B14b reminders: confirm queues (switch, id, date checks), decline drops, CLI timer with `GM_NOW` (09:00, tomorrow only, once only, tries, purge), `cron_status`, keyed web timer (404, 403, 429), `reminders_unit.php` |
-| `tests/php/calendar_unit.php` | 1-406 | Loads helpers out of the PHP files by name (`load` 15); address checks 32, redirect hops 50, size cap 93, CalDAV hosts 102, secrets file 121, phase 2 fixes e1-e5 139-198, coverage pass 199-406 (`known()` at 200 is unused) |
+| `tests/php/calendar_unit.php` | 1-406 | Loads helpers out of the PHP files by name (`load` 15); address checks 32, redirect hops 50, size cap 93, CalDAV hosts 102, secrets file 121, phase 2 fixes e1-e5 139-198, coverage pass 199-406 |
 | `tests/php/ratelimit_file.php` | 1-17 | CLI helper to find and exercise a rate-limit bucket; `reminders` mode prints a copy's queue file |
 | `tests/php/reminders_unit.php` | | B14b unit checks, loaded out of `mailer.php` by name: ids and dates, queue, 09:00, tomorrow only, once only, tries, 50 cap, purge, status, `GM_NOW`, key file, template |
 | `tests/php/busy_unit.php` | | B30 unit checks: the busy parser (all-day, timed, UTC, TRANSP, CANCELLED, RRULE, EXDATE, caps), import, save |
