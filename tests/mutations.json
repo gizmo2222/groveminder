@@ -1818,5 +1818,47 @@
   "replace": "",
   "run": "pages/demo-core.test.mjs",
   "why": "B40: the demo onAuthStateChanged unsubscribe does nothing again"
+ },
+ {
+  "file": "cal-push.php",
+  "find": "if (($GLOBALS['caldavExactHost'] ?? false) === true) return false;",
+  "replace": "",
+  "run": "php",
+  "why": "B41: the exact-host setting no longer refuses a sibling host"
+ },
+ {
+  "file": "cal-push.php",
+  "find": "if (($secrets['caldavExactHost'] ?? false) === true) $caldavExactHost = true;",
+  "replace": "",
+  "run": "php",
+  "why": "B41: caldavExactHost in the server calendar file is ignored"
+ },
+ {
+  "file": "cal-push.php",
+  "find": "$caldavExactHost = ($cal['caldavExactHost'] ?? false) === true;",
+  "replace": "$caldavExactHost = false;",
+  "run": "php",
+  "why": "B41: the saved exact-host setting from the admin page is ignored"
+ },
+ {
+  "file": "admin.html",
+  "find": "if (calConfig.caldavExactHost === true) payload.cal.caldavExactHost = true;",
+  "replace": "",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B41: a push leaves out the exact-host setting"
+ },
+ {
+  "file": "admin.html",
+  "find": "...(exact && { caldavExactHost: true })",
+  "replace": "...({})",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B41: Find my calendars leaves out the exact-host setting"
+ },
+ {
+  "file": "admin.html",
+  "find": "calConfig.caldavExactHost = document.getElementById('cal-caldav-exact').checked;",
+  "replace": "",
+  "run": "pages/admin-bookings.test.mjs",
+  "why": "B41: the exact-host checkbox is never saved"
  }
 ]

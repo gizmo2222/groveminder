@@ -131,7 +131,7 @@ fresh
 check 'a real visitor (website empty, elapsed 3000) is let through' '"ok":true' "$(post -d '{"form":"booking","website":"","elapsed":3000,"vars":{"email":"real@example.test"}}' $A/mailer.php)"
 sleep 1; check '  …and the admin notification arrives' 'RCPT TO:<admin@example.test>' "$(cat "$MAIL")"
 check 'index.html notify() sends the honeypot value' 'website: trap ? trap.value' "$(grep -n 'JSON.stringify({ form, vars' "$ROOT/index.html")"
-check 'index.html notify() sends the elapsed time' 'elapsed: Math.round(performance.now())' "$(grep -n 'JSON.stringify({ form, vars' "$ROOT/index.html")"
+check 'index.html notify() sends the elapsed time (B37: sinceLoad)' 'elapsed: sinceLoad()' "$(grep -n 'JSON.stringify({ form, vars' "$ROOT/index.html")"
 check 'each of the 4 hidden inputs is tied to its form' '4' "$(grep -c 'name="website" data-notify="\(booking\|reference\|question\|rates\)"' "$ROOT/index.html")"
 
 # M2: a visitor copy has none of the visitor's words in it
