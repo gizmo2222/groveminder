@@ -1678,5 +1678,33 @@
   "replace": "",
   "run": "pages/parts.test.mjs",
   "why": "B32b: a part-day has no title naming the part"
+ },
+ {
+  "file": "cal-push.php",
+  "find": "$booking['part'] = in_array($booking['part'] ?? '', ['am', 'pm'], true) ? $booking['part'] : '';",
+  "replace": "$booking['part'] = is_string($booking['part'] ?? null) ? $booking['part'] : '';",
+  "run": "php",
+  "why": "B32d: cal-push takes any part value"
+ },
+ {
+  "file": "cal-push.php",
+  "find": "$booking['partHours'] = $booking['part'] !== '' ? hp_site_config()['dayParts'][$booking['part']] : null;",
+  "replace": "$booking['partHours'] = $booking['partHours'] ?? null;",
+  "run": "php",
+  "why": "B32d: the part's hours are taken from the request"
+ },
+ {
+  "file": "cal-push.php",
+  "find": "                $dtend = \"DTEND:{$date}T\" . sprintf('%02d%02d00', $eh, $emi);",
+  "replace": "                $dtend = \"DTEND:{$date}T\" . sprintf('%02d%02d00', $h + 2, $mi);",
+  "run": "php",
+  "why": "B32d: a floating part-day event lasts two hours, not the part"
+ },
+ {
+  "file": "hp-lib.php",
+  "find": "        if ($sh > 23 || $sm > 59 || $eh > 23 || $em > 59 || $sh * 60 + $sm >= $eh * 60 + $em) continue;",
+  "replace": "        if ($sh > 23 || $sm > 59 || $eh > 23 || $em > 59) continue;",
+  "run": "php",
+  "why": "B32d: a dayParts part that ends before it starts is used"
  }
 ]

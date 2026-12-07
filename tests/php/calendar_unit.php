@@ -24,9 +24,9 @@ function load($file, $names, $rename = []) {
 load("$root/hp-lib.php", ['GM_ICAL_MAX_BYTES', 'GM_ICAL_MAX_REDIRECTS', 'gm_check_url',
     'gm_redirect_target', 'gm_make_writer', 'gm_fetch_following']);
 load("$root/cal-push.php", ['CALDAV_MAX_BYTES', 'CALDAV_MAX_REDIRECTS', 'caldavRegistrableDomain', 'caldavHostAllowed', 'absoluteUrl', 'loadCalendarSecrets', 'applyCalendarSecrets',
-    'icalText', 'icalFold', 'bookingEnd', 'repeatRule', 'makeIcal', 'withSiteZone', 'googleEventBody', 'b64url', 'getGoogleToken', 'xpathFor', 'xpathQuery', 'caldavStepError', 'discoverCaldav', 'discoverCaldavSteps',
+    'icalText', 'icalFold', 'bookingEnd', 'repeatRule', 'bookingSpan', 'makeIcal', 'withSiteZone', 'googleEventBody', 'b64url', 'getGoogleToken', 'xpathFor', 'xpathQuery', 'caldavStepError', 'discoverCaldav', 'discoverCaldavSteps',
     'pushCaldav', 'pushGoogle']);
-load("$root/hp-lib.php", ['gm_ip_is_public', 'gm_resolve_host', 'hp_one_line', 'hp_multi_line', 'hp_fs_value', 'hp_fs_fields']);
+load("$root/hp-lib.php", ['gm_day_parts', 'gm_ip_is_public', 'gm_resolve_host', 'hp_one_line', 'hp_multi_line', 'hp_fs_value', 'hp_fs_fields']);
 function hp_mail_from() { return 'noreply@example.test'; }   // makeIcal reads it; the real one lives in hp-lib.php
 
 // ── L2: address checks ─────────────────────────────────────────────────────────
@@ -478,6 +478,60 @@ foreach (['missing' => null, 'empty' => '', 'other' => 'daily', 'upper case' => 
     t("B31: makeIcal with a $label repeat has no RRULE and no empty line", strpos($ics, 'RRULE') === false && strpos($ics, "\r\n\r\n") === false);
     t("B31: googleEventBody with a $label repeat has no recurrence", !array_key_exists('recurrence', googleEventBody($b)));
 }
+
+// ── B32d: part-day bookings become events over the part's hours ────────────────
+$dp = gm_day_parts('');
+t('B32d: no dayParts gives 09:00-12:00 and 13:00-17:00', $dp === ['am' => ['09:00', '12:00'], 'pm' => ['13:00', '17:00']]);
+t('B32d: dayParts overrides both parts', gm_day_parts("dayParts: { am: ['08:00', '12:00'], pm: [\"12:30\", \"17:30\"] },") === ['am' => ['08:00', '12:00'], 'pm' => ['12:30', '17:30']]);
+t('B32d: quoted keys, one-digit hours and a trailing comma are read', gm_day_parts("dayParts: { 'am': ['8:00', '11:45',], \"pm\": ['13:15', '16:00'] }") === ['am' => ['08:00', '11:45'], 'pm' => ['13:15', '16:00']]);
+t('B32d: one part given keeps the other default', gm_day_parts("dayParts: { pm: ['14:00', '18:00'] }") === ['am' => ['09:00', '12:00'], 'pm' => ['14:00', '18:00']]);
+foreach ([
+    'end before start'   => "dayParts: { am: ['12:00', '09:00'] }",
+    'start equals end'   => "dayParts: { am: ['10:00', '10:00'] }",
+    'hour 24'            => "dayParts: { am: ['09:00', '24:00'] }",
+    'minute 60'          => "dayParts: { am: ['09:60', '12:00'] }",
+    'one time only'      => "dayParts: { am: ['09:00'] }",
+    'numbers, no quotes' => "dayParts: { am: [9, 12] }",
+    'not a list'         => "dayParts: { am: '09:00-12:00' }",
+    'not a time'         => "dayParts: { am: ['nine', 'noon'] }",
+] as $label => $js) {
+    t("B32d: a bad override ($label) falls back to the default", gm_day_parts($js)['am'] === ['09:00', '12:00']);
+}
+t('B32d: a key that only ends in "am" is not the morning', gm_day_parts("dayParts: { exam: ['07:00', '08:00'] }")['am'] === ['09:00', '12:00']);
+t('B32d: a dayParts that is not a map is ignored', gm_day_parts("dayParts: 'am'") === $dp);
+
+$pb = ['name' => 'A', 'service' => 'S', 'date' => '2026-11-07', 'time' => ''];
+$am = $pb + ['part' => 'am', 'partHours' => ['09:00', '12:00']];
+$pm = $pb + ['part' => 'pm', 'partHours' => ['13:00', '17:00']];
+t('B32d: bookingSpan of a morning booking', bookingSpan($am) === [9, 0, 12, 0]);
+t('B32d: bookingSpan with a time ignores the part', bookingSpan(['time' => '10:15'] + $am) === [10, 15, null, null]);
+t('B32d: bookingSpan with no time and no part is all day', bookingSpan($pb) === null);
+foreach ([
+    'reversed'     => ['12:00', '09:00'],
+    'one time'     => ['09:00'],
+    'not strings'  => [9, 12],
+    'bad format'   => ['9:00', '12:00'],
+    'hour 24'      => ['09:00', '24:00'],
+    'not a list'   => '09:00-12:00',
+] as $label => $ph) {
+    t("B32d: bookingSpan with bad hours ($label) is all day", bookingSpan(['partHours' => $ph] + $pb) === null);
+}
+
+$ics = makeIcal($am);
+t('B32d: a floating morning event runs 09:00-12:00', strpos($ics, "DTSTART:20261107T090000\r\n") !== false && strpos($ics, "DTEND:20261107T120000\r\n") !== false);
+$ics = makeIcal($pm, 'America/Chicago');
+t('B32d: a Chicago afternoon in November runs 19:00-23:00 UTC', strpos($ics, "DTSTART:20261107T190000Z\r\n") !== false && strpos($ics, "DTEND:20261107T230000Z\r\n") !== false);
+$ics = makeIcal(['date' => '2027-07-01', 'partHours' => ['12:30', '17:30']] + $pm, 'America/Chicago');
+t('B32d: an overridden afternoon in July (CDT) runs 17:30-22:30 UTC', strpos($ics, "DTSTART:20270701T173000Z\r\n") !== false && strpos($ics, "DTEND:20270701T223000Z\r\n") !== false);
+t('B32d: a part-day event is not all day', strpos(makeIcal($am), 'VALUE=DATE') === false);
+$ics = makeIcal(['time' => '10:00'] + $am);
+t('B32d: a booking with a time keeps the two-hour event', strpos($ics, "DTSTART:20261107T100000\r\n") !== false && strpos($ics, "DTEND:20261107T120000\r\n") !== false);
+t('B32d: a booking with no time and no part stays all day', strpos(makeIcal($pb), "DTSTART;VALUE=DATE:20261107\r\n") !== false);
+$ev = googleEventBody($pm + ['timezone' => 'America/Denver']);
+t('B32d: a Google afternoon event runs 13:00-17:00 in the zone', $ev['start'] === ['dateTime' => '2026-11-07T13:00:00', 'timeZone' => 'America/Denver']
+    && $ev['end'] === ['dateTime' => '2026-11-07T17:00:00', 'timeZone' => 'America/Denver']);
+t('B32d: a Google event with a time keeps two hours', googleEventBody(['time' => '15:00', 'timezone' => 'UTC'] + $pm)['end']['dateTime'] === '2026-11-07T17:00:00');
+t('B32d: a Google event with bad hours is all day', googleEventBody(['partHours' => ['17:00', '13:00']] + $pm)['start'] === ['date' => '2026-11-07']);
 
 echo "unit pass $pass fail $fail\n";
 exit($fail ? 1 : 0);

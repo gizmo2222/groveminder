@@ -37,7 +37,24 @@ function hp_site_config() {
         'depositNote' => $get('depositNote'),
         'googleReviewUrl' => $get('googleReviewUrl'),
         'timezone' => $timezone,
+        'dayParts' => gm_day_parts($js),
     ];
+}
+
+// B32: SITE_CONFIG.dayParts, the hours of a morning and an afternoon booking, e.g.
+// dayParts: { am: ['08:00', '12:00'], pm: ['12:30', '17:30'] }. Each part is two 'H:MM' or
+// 'HH:MM' times, start before end, within one day; a part that is missing or malformed keeps
+// its default (09:00-12:00, 13:00-17:00). Returns ['am' => [start, end], 'pm' => [start, end]].
+function gm_day_parts($js) {
+    $out = ['am' => ['09:00', '12:00'], 'pm' => ['13:00', '17:00']];
+    if (!is_string($js) || !preg_match('/\bdayParts\s*:\s*\{([^{}]*)\}/', $js, $m)) return $out;
+    foreach (['am', 'pm'] as $p) {
+        if (!preg_match('/(?<![\w$])(["\']?)' . $p . '\1\s*:\s*\[\s*(["\'])(\d{1,2}):(\d{2})\2\s*,\s*(["\'])(\d{1,2}):(\d{2})\5\s*,?\s*\]/', $m[1], $x)) continue;
+        [$sh, $sm, $eh, $em] = [(int)$x[3], (int)$x[4], (int)$x[6], (int)$x[7]];
+        if ($sh > 23 || $sm > 59 || $eh > 23 || $em > 59 || $sh * 60 + $sm >= $eh * 60 + $em) continue;
+        $out[$p] = [sprintf('%02d:%02d', $sh, $sm), sprintf('%02d:%02d', $eh, $em)];
+    }
+    return $out;
 }
 
 // ── Responses / requests ──────────────────────────────────────────────────────

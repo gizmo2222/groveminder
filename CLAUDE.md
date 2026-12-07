@@ -154,7 +154,7 @@ symbols: `applyStructuredData()` (index.html, B7), `requestReview()` (admin.html
 
 | File | Lines | What is there |
 |---|---|---|
-| `hp-lib.php` | 1-25 | Direct-access guard 6; `hp_site_config()` 11: reads `siteName`, `mailDomain`, `siteUrl` (B13c, https only), Firebase project id out of `site-config.js` |
+| `hp-lib.php` | 1-25 | Direct-access guard 6; `hp_site_config()` 11: reads `siteName`, `mailDomain`, `siteUrl` (B13c, https only), Firebase project id out of `site-config.js`; `dayParts` via `gm_day_parts()` after it (B32d: `HH:MM` pairs, start before end, per-part fallback to 09-12 / 13-17) |
 | | 26-59 | `hp_json()` 27, `hp_require_post()` 35, `hp_input()` 39 (64 KB JSON body cap), `hp_one_line()` 47, `hp_multi_line()` 53 |
 | | 60-69 | `hp_mail_from()`: `noreply@` + `mailDomain` |
 | | 70-123 | `hp_http()` 70 (curl), Firestore REST helpers `hp_fs_value()` 88, `hp_fs_fields()` 101, `hp_fs_get()` 109 |
@@ -171,8 +171,8 @@ symbols: `applyStructuredData()` (index.html, B7), `requestReview()` (admin.html
 | | 61-75 | B30 forms before the bot checks: `busy_feed` 64 (admin only, `{url}`, empty removes), `busy_dates` 71 (public, dates from today only, never the address) |
 | | 383-471 | B30 busy calendar: file `busy-<hash>.json` in `gm_reminder_paths()`, `gm_busy_upcoming()` 389, `gm_busy_host()` 395, `gm_busy_summary()` 401 (host, never the address), `gm_busy_fetch()` 411 (`GM_BUSY_FEED_FILE` on the CLI only), `gm_busy_refresh()` 426 (failure keeps the last good days), `gm_busy_import()` 443 (run by `gm_cron_run()` after the reminders; heartbeat and `cron_status` gain `busy`), `gm_busy_save()` 456 |
 | | 360-399 | Visitor send 361 with per-recipient quota 2/day and 50/day visitor copies in all (366-367); admin send 373; reminder queued on `booking_confirmed` with a valid `id`, `reminders: true` and a future date, dropped on `booking_declined` 381-397 (reply gains `reminderQueued`) |
-| `cal-push.php` | 1-22 | Admin only; rate limit 11; sanitises `booking` (`repeat` 19, B31), reads `method` and `cal` 13 |
-| | 23-96 | `b64url()` 23, `icalText()` 28, `bookingEnd()` 34, `repeatRule()` 57 (B31: `RRULE` for weekly/fortnightly/monthly, else ''), `makeIcal()` 62 (RRULE after DTEND), `pushEmail()` 70 (.ics attachment) |
+| `cal-push.php` | 1-22 | Admin only; rate limit 11; sanitises `booking` (`repeat` 19, B31; `part` and server-set `partHours` 21, B32d), reads `method` and `cal` 13 |
+| | 23-96 | `b64url()` 23, `icalText()` 28, `bookingEnd()` 34, `repeatRule()` 57 (B31: `RRULE` for weekly/fortnightly/monthly, else ''), `bookingSpan()` (B32d: a valid `time` wins with a two-hour end, else `partHours`, else all day), `makeIcal()` 62 (RRULE after DTEND), `pushEmail()` 70 (.ics attachment) |
 | | 97-296 | CalDAV: size and redirect caps 97-98, `caldavRequest()` 105, `xpathFor()` 171, `xpathQuery()` 180, `caldavStepError()` 185, `caldavRegistrableDomain()` 193, `caldavHostAllowed()` 203, `absoluteUrl()` 215, `discoverCaldav()` 232 / `discoverCaldavSteps()` 243, `pushCaldav()` 284 |
 | | 297-399 | Google: `googleTokenRequest()` 297, `getGoogleToken()` 313 (service-account JWT), `googleEventBody()` 393 (B31 `recurrence`), `pushGoogle()` 364 |
 | | 400-425 | Server-side secrets: `calendarSecretsFile()` 400 (`../groveminder-secrets/calendar.php`), `loadCalendarSecrets()` 405, `applyCalendarSecrets()` 416 |
