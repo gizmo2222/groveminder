@@ -571,9 +571,9 @@ test('favicon: no 2d context (locked-down browser) leaves the head alone and doe
 });
 
 // ── site-core: copy ──────────────────────────────────────────────────────────
-test('COPY_DEFAULTS has the thirty-three keys (privacyLink B17, accessibilityLink B24, scripted wording B25, repeat visits B31)', async () => {
+test('COPY_DEFAULTS has the thirty-seven keys (privacyLink B17, accessibilityLink B24, scripted wording B25, repeat visits B31, part-days B32)', async () => {
     const page = await loadPage('index.html', { now: NOW });
-    assert.deepEqual(Object.keys(page.eval('COPY_DEFAULTS')).sort(), ['accessibilityLink', 'cancellationPolicy', 'datePick', 'dayAvailable', 'depositNote', 'emailInvalid', 'fieldRequired', 'navAsk', 'navBook', 'notesPlaceholder', 'otherOption', 'privacyLink', 'rateDetailsPlaceholder', 'rateMinHours', 'rateNotesExample', 'ratePerHour', 'ratesIntro', 'repeatFortnightly', 'repeatLabel', 'repeatMonthly', 'repeatOnce', 'repeatWeekly', 'replyWindow', 'roleExample', 'selectOption', 'sendFailed', 'sendFailedEmail', 'sendFailedLater', 'sending', 'submitting', 'testimonialsEmpty', 'zelleCopied', 'zelleShow']);
+    assert.deepEqual(Object.keys(page.eval('COPY_DEFAULTS')).sort(), ['accessibilityLink', 'cancellationPolicy', 'datePick', 'dayAvailable', 'depositNote', 'emailInvalid', 'fieldRequired', 'navAsk', 'navBook', 'notesPlaceholder', 'otherOption', 'partAm', 'partAny', 'partDay', 'partPm', 'privacyLink', 'rateDetailsPlaceholder', 'rateMinHours', 'rateNotesExample', 'ratePerHour', 'ratesIntro', 'repeatFortnightly', 'repeatLabel', 'repeatMonthly', 'repeatOnce', 'repeatWeekly', 'replyWindow', 'roleExample', 'selectOption', 'sendFailed', 'sendFailedEmail', 'sendFailedLater', 'sending', 'submitting', 'testimonialsEmpty', 'zelleCopied', 'zelleShow']);
     page.close();
 });
 

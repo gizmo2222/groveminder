@@ -181,6 +181,11 @@ const COPY_DEFAULTS = {
     repeatWeekly:           "Every week",
     repeatFortnightly:      "Every two weeks",
     repeatMonthly:          "Every month",
+    // Part-of-day availability (B32)
+    partAm:                 "Morning",
+    partPm:                 "Afternoon",
+    partDay:                "All day",
+    partAny:                "Any time",
 };
 
 function siteCopy(key) {

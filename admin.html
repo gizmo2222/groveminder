@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-D1vkY5zv/rMDNWssJx7g3HS5wUGE1hFbto25QinikEI=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-l+WR5AB+nhM64JcSkOFxtUyGm33YEGpmFVqsERE473I=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -342,6 +342,17 @@
         }
 
         .cal-day.available:hover { background: var(--accent-light); }
+        /* B32: a part-day is half filled, top half for the morning, bottom for the afternoon */
+        .cal-day.available.part-am { background: linear-gradient(to bottom, var(--accent) 50%, var(--line) 50%); }
+        .cal-day.available.part-pm { background: linear-gradient(to top, var(--accent) 50%, var(--line) 50%); }
+        .cal-day.available.part-am:hover { background: linear-gradient(to bottom, var(--accent-light) 50%, var(--line) 50%); }
+        .cal-day.available.part-pm:hover { background: linear-gradient(to top, var(--accent-light) 50%, var(--line) 50%); }
+        .cal-legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; margin-top: 0.75rem; font-size: 0.78rem; color: var(--text-light); }
+        .cal-legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
+        .cal-legend b { font-weight: 400; }
+        .cal-legend i { display: inline-block; width: 0.9rem; height: 0.9rem; border-radius: 3px; background: var(--accent); }
+        .cal-legend i.part-am { background: linear-gradient(to bottom, var(--accent) 50%, var(--line) 50%); }
+        .cal-legend i.part-pm { background: linear-gradient(to top, var(--accent) 50%, var(--line) 50%); }
         /* B30: offered here, but blocked by the busy calendar, so visitors don't see it */
         .cal-day.available.busy {
             background: repeating-linear-gradient(135deg, var(--accent-light) 0 4px, var(--bg) 4px 8px);
@@ -1080,7 +1091,7 @@
             <div id="tab-calendar" class="tab-panel">
 
                 <h2 class="section-heading">Available Dates</h2>
-                <p class="note mb-125">Click any date to mark it available (gold) or unavailable. Highlighted dates show as bookable on the public site. To import from an existing calendar, use Settings → Availability Import.</p>
+                <p class="note mb-125">Click a date to offer it all day, click again for the morning only, again for the afternoon only, and once more to close it. Offered dates show as bookable on the public site. To import from an existing calendar, use Settings → Availability Import.</p>
                 <div class="cal-wrap">
                     <div class="cal-header">
                         <button class="cal-nav" id="adminCalPrev">&#8249;</button>
@@ -1088,6 +1099,11 @@
                         <button class="cal-nav" id="adminCalNext">&#8250;</button>
                     </div>
                     <div class="cal-grid" id="adminCalGrid"></div>
+                    <div class="cal-legend" id="calLegend" aria-hidden="true">
+                        <span><i></i><b id="legendDay">All day</b></span>
+                        <span><i class="part-am"></i><b id="legendAm">Morning</b></span>
+                        <span><i class="part-pm"></i><b id="legendPm">Afternoon</b></span>
+                    </div>
                     <div class="cal-footer">
                         <span id="calCount" class="count-strong">0 dates available</span>
                         <div class="cal-actions">
@@ -1195,6 +1211,7 @@ const DEFAULTS = {
     cashappHandle: '',
     zelleHandle: '',
     availableDates: [],
+    availableParts: {},   // B32: part-days only, "am" or "pm"; a listed day not here is all day
     reminders: false,
     theme:        SITE_CONFIG.theme || 'grove',
     testimonials: SITE_CONFIG.defaultTestimonials,
@@ -1281,6 +1298,7 @@ async function loadConfig() {
         // Carry it over to private/calendar; the next save removes it from here.
         if (config.icalUrl) legacyIcalUrl = config.icalUrl;
         delete config.icalUrl;
+        config.availableParts = keptParts(config.availableParts, config.availableDates);
     } catch {
         showToast("Couldn't load your settings. Reload before saving.", 'error');
     }
@@ -1331,7 +1349,15 @@ async function saveConfig() {
         // iCal address or hidden rate never runs, so nothing is lost.
         await saveCalConfig();
         await db.collection('private').doc('rates').set({ services: rates });
-        await db.collection('config').doc('settings').set({ ...config, services: config.services.map(publicService) });
+        // B32: parts only for days still offered, and no key at all when none are left
+        const { availableParts, ...rest } = config;
+        const parts = keptParts(availableParts, config.availableDates);
+        config.availableParts = parts;
+        await db.collection('config').doc('settings').set({
+            ...rest,
+            ...(Object.keys(parts).length ? { availableParts: parts } : {}),
+            services: config.services.map(publicService),
+        });
         showToast('✓ Saved — changes are live immediately.', 'success');
         renderSetupCard();
     } catch {
@@ -1456,6 +1482,9 @@ function renderAdminCalendar() {
     const year  = adminCalDate.getFullYear();
     const month = adminCalDate.getMonth();
     document.getElementById('adminCalMonth').textContent = monthLabel(year, month);
+    document.getElementById('legendDay').textContent = siteCopy('partDay');
+    document.getElementById('legendAm').textContent  = siteCopy('partAm');
+    document.getElementById('legendPm').textContent  = siteCopy('partPm');
 
     const grid = document.getElementById('adminCalGrid');
     grid.innerHTML = '';
@@ -1483,8 +1512,7 @@ function renderAdminCalendar() {
         el.className = 'cal-day';
         el.textContent = d;
         if (dateStr === todayStr) el.classList.add('today');
-        if (config.availableDates.includes(dateStr)) el.classList.add('available');
-        markBusy(el, dateStr);
+        markDay(el, dateStr);
         el.addEventListener('click', () => toggleDate(dateStr, el));
         grid.appendChild(el);
     }
@@ -1492,18 +1520,57 @@ function renderAdminCalendar() {
     updateCalCount();
 }
 
+// B32: a click cycles a day: closed, all day, morning, afternoon, closed
 function toggleDate(dateStr, el) {
     const idx = config.availableDates.indexOf(dateStr);
-    if (idx > -1) {
-        config.availableDates.splice(idx, 1);
-        el.classList.remove('available');
-    } else {
+    const part = dayPart(dateStr);
+    if (idx === -1) {
         config.availableDates.push(dateStr);
         config.availableDates.sort();
-        el.classList.add('available');
+        delete config.availableParts[dateStr];
+    } else if (!part) {
+        config.availableParts[dateStr] = 'am';
+    } else if (part === 'am') {
+        config.availableParts[dateStr] = 'pm';
+    } else {
+        config.availableDates.splice(idx, 1);
+        delete config.availableParts[dateStr];
     }
-    markBusy(el, dateStr);
+    markDay(el, dateStr);
     updateCalCount();
+}
+
+// B32: the part of an offered day ("am" or "pm"), or '' for all day
+const DAY_PARTS = ['am', 'pm'];
+function dayPart(dateStr) {
+    const p = (config.availableParts || {})[dateStr];
+    return DAY_PARTS.includes(p) ? p : '';
+}
+
+// B32: a clean copy of the parts map, only valid parts of days in the list
+function keptParts(parts, dates) {
+    const out = {};
+    if (!parts || typeof parts !== 'object' || Array.isArray(parts)) return out;
+    const listed = new Set(Array.isArray(dates) ? dates : []);
+    Object.keys(parts).forEach(d => {
+        if (listed.has(d) && DAY_PARTS.includes(parts[d])) out[d] = parts[d];
+    });
+    return out;
+}
+
+// B32: whole-day helpers (Add weekdays, Clear month, iCal import) clear the part of a day they touch
+function clearParts(test) {
+    Object.keys(config.availableParts).forEach(d => { if (test(d)) delete config.availableParts[d]; });
+}
+
+// Classes and title for one grid cell: offered, part-day half fill, busy
+function markDay(el, dateStr) {
+    const on = config.availableDates.includes(dateStr);
+    const part = on ? dayPart(dateStr) : '';
+    el.classList.toggle('available', on);
+    el.classList.toggle('part-am', part === 'am');
+    el.classList.toggle('part-pm', part === 'pm');
+    markBusy(el, dateStr);
 }
 
 // B30: an offered day that the busy calendar blocks, so visitors don't see it
@@ -1512,7 +1579,10 @@ const BUSY_TITLE = 'Busy in your calendar, hidden from visitors';
 function markBusy(el, dateStr) {
     const busy = busyDates.has(dateStr) && el.classList.contains('available');
     el.classList.toggle('busy', busy);
+    const part = el.classList.contains('available') ? dayPart(dateStr) : '';
+    const partTitle = part ? siteCopy(part === 'am' ? 'partAm' : 'partPm') : '';
     if (busy) el.title = BUSY_TITLE;
+    else if (partTitle) el.title = partTitle;
     else el.removeAttribute('title');
 }
 
@@ -1526,6 +1596,7 @@ function clearMonth() {
     const y = adminCalDate.getFullYear();
     const m = String(adminCalDate.getMonth() + 1).padStart(2, '0');
     config.availableDates = config.availableDates.filter(d => !d.startsWith(`${y}-${m}`));
+    clearParts(d => d.startsWith(`${y}-${m}`));
     renderAdminCalendar();
 }
 
@@ -1538,6 +1609,7 @@ function addWeekdays() {
         if (date.getDay() !== 0 && date.getDay() !== 6) {
             const str = localIso(date);
             if (!config.availableDates.includes(str)) config.availableDates.push(str);
+            delete config.availableParts[str];
         }
     }
     config.availableDates.sort();
@@ -1967,6 +2039,9 @@ function importDates(dates, merge) {
     config.availableDates = merge
         ? [...new Set([...(config.availableDates || []), ...dates])].sort()
         : dates;
+    // Imported days are whole days; Replace starts from no parts at all
+    const imported = new Set(dates);
+    clearParts(d => !merge || imported.has(d));
     document.getElementById('syncResult').style.display = 'none';
     showToast(`✓ ${dates.length} dates imported — click Save Changes to apply.`, 'success');
     document.querySelector('[data-tab="calendar"]').click();

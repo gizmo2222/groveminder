@@ -79,7 +79,7 @@ test('c7: today marker uses the local date late in the evening (UTC date is tomo
     page.close();
 });
 
-test('clicking a day toggles availability and updates the count (singular and plural)', async () => {
+test('clicking a day offers it and four clicks close it again, updating the count (singular and plural)', async () => {
     const page = await admin(seedDates([]));
     assert.equal(page.$('#calCount').textContent, '0 dates available');
     const day = n => page.$$('#adminCalGrid .cal-day:not(.empty)')[n - 1];
@@ -89,7 +89,7 @@ test('clicking a day toggles availability and updates the count (singular and pl
     click(page, day(3));
     assert.deepEqual([...page.eval('config.availableDates')], ['2026-11-03', '2026-11-15']); // sorted
     assert.equal(page.$('#calCount').textContent, '2 dates available');
-    click(page, day(15));
+    click(page, day(15)); click(page, day(15)); click(page, day(15)); // B32b: morning, afternoon, closed
     assert.ok(!day(15).classList.contains('available'));
     assert.deepEqual([...page.eval('config.availableDates')], ['2026-11-03']);
     assert.equal(page.$('#calCount').textContent, '1 date available');
