@@ -1762,5 +1762,33 @@
   "replace": "            if (b < 248 && out.length < TOKEN_LENGTH) out += TOKEN_CHARS[b % 52];",
   "run": "pages/quotes.test.mjs",
   "why": "B33b: newToken() draws from a smaller alphabet (no digits)"
+ },
+ {
+  "file": "firestore.rules",
+  "find": "        || (resource.data.status == 'open'",
+  "replace": "        || (resource.data.status in ['open', 'accepted']",
+  "run": "rules",
+  "why": "B33c: an accepted quote can be accepted again by an update alone"
+ },
+ {
+  "file": "firestore.rules",
+  "find": "        && getAfter(/databases/$(database)/documents/quotes/$(b.quoteId)).data.price == b.price;",
+  "replace": "        && true;",
+  "run": "rules",
+  "why": "B33c: the visitor can change the quoted price on the booking"
+ },
+ {
+  "file": "mailer.php",
+  "find": "    if ($code !== 200 || !is_array($doc) || ($doc['status'] ?? '') !== 'accepted') return null;",
+  "replace": "    if ($code !== 200 || !is_array($doc)) return null;",
+  "run": "php",
+  "why": "B33c: quote_accepted mails a quote that was never accepted"
+ },
+ {
+  "file": "mailer.php",
+  "find": "    if (!hp_rate_limit('quote-' . $in['quote'], 1, 3600, false)) hp_json(['ok' => false, 'error' => 'Already sent.'], 429);",
+  "replace": "    if (!hp_rate_limit('quote-' . $in['quote'], 2, 3600, false)) hp_json(['ok' => false, 'error' => 'Already sent.'], 429);",
+  "run": "php",
+  "why": "B33c: quote_accepted can be mailed more than once per quote"
  }
 ]

@@ -7,7 +7,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import {
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, collection,
-  serverTimestamp, Timestamp,
+  serverTimestamp, Timestamp, writeBatch,
 } from 'firebase/firestore';
 
 let env;
@@ -427,4 +427,75 @@ test('quotes: the admin creates, updates and deletes', async () => {
   await seedQuote();
   await assertSucceeds(updateDoc(doc(admin(), 'quotes', QID), { status: 'open', price: '$120', note: 'x' }));
   await assertSucceeds(deleteDoc(doc(admin(), 'quotes', QID)));
+});
+
+// ── accepting a quote (B33c): one batch, a booking plus the quote's accept update ──
+const OQ = 'Op3nQu0teAb3dEf6hIj9';
+const BK = 'Bk3dEf6hIj9lMn2pQr5t';
+const BK2 = 'Bk3dEf6hIj9lMn2pQr5u';
+const openQuote = (over = {}) => ({
+  name: 'Ada', email: 'ada@example.test', service: 'Garden visit', status: 'open', price: '$120',
+  note: 'Bulbs included', createdAt: Timestamp.now(), quotedAt: Timestamp.now(),
+  expiresAt: Timestamp.fromMillis(Date.now() + 86400e3), ...over,
+});
+const seedOpen = (over = {}) => env.withSecurityRulesDisabled((ctx) =>
+  setDoc(doc(ctx.firestore(), 'quotes', OQ), openQuote(over)));
+const qBooking = (over = {}) => ({
+  name: 'Ada', email: 'ada@example.test', service: 'Garden visit', date: '2030-06-14',
+  quoteId: OQ, price: '$120', status: 'pending', createdAt: serverTimestamp(), ...over,
+});
+const qAccept = (over = {}) => ({
+  status: 'accepted', acceptedAt: serverTimestamp(), bookingId: BK, acceptedDate: '2030-06-14', ...over,
+});
+const acceptBatch = (b = {}, q = {}, bid = BK, db = anon()) => {
+  const w = writeBatch(db);
+  w.set(doc(db, 'bookings', bid), qBooking(b));
+  w.update(doc(db, 'quotes', OQ), qAccept(q));
+  return w.commit();
+};
+
+test('quote accept: the batch passes, with or without a part of the day', async () => {
+  await seedOpen();
+  await assertSucceeds(acceptBatch({ part: 'am' }));
+});
+test('quote accept: a second accept fails', async () => {
+  await seedOpen();
+  await assertSucceeds(acceptBatch());
+  await assertFails(acceptBatch({}, { bookingId: BK2 }, BK2));
+  // nor a fresh accept update alone that points at the booking the first one made
+  await assertFails(updateDoc(doc(anon(), 'quotes', OQ), qAccept()));
+});
+test('quote accept: an expired quote, or one still a request, fails', async () => {
+  await seedOpen({ expiresAt: Timestamp.fromMillis(Date.now() - 1000) });
+  await assertFails(acceptBatch());
+  await seedOpen({ status: 'requested' });
+  await assertFails(acceptBatch());
+});
+test('quote accept: a changed price, name, email or service fails', async () => {
+  await seedOpen();
+  for (const over of [{ price: '$1' }, { name: 'Eve' }, { email: 'eve@example.test' }, { service: 'Hedge' }])
+    await assertFails(acceptBatch(over));
+});
+test('quote accept: a mismatched date or booking id fails', async () => {
+  await seedOpen();
+  await assertFails(acceptBatch({}, { acceptedDate: '2030-06-15' }));
+  await assertFails(acceptBatch({}, { bookingId: BK2 }));
+  await assertFails(acceptBatch({}, { acceptedDate: 'soon' }));
+});
+test('quote accept: extra keys, another status or an old acceptedAt on the quote fail', async () => {
+  await seedOpen();
+  await assertFails(acceptBatch({}, { note: 'changed' }));
+  await assertFails(acceptBatch({}, { expiresAt: Timestamp.fromMillis(Date.now() + 9e9) }));
+  await assertFails(acceptBatch({}, { status: 'open' }));
+  await assertFails(acceptBatch({}, { acceptedAt: Timestamp.fromDate(new Date('2026-01-01')) }));
+});
+test('quote accept: the quote update alone, or the booking alone, fails', async () => {
+  await seedOpen();
+  await assertFails(updateDoc(doc(anon(), 'quotes', OQ), qAccept()));
+  await assertFails(setDoc(doc(anon(), 'bookings', BK), qBooking()));
+});
+test('bookings: a price without a quoteId fails, ordinary bookings still pass', async () => {
+  await assertFails(addBooking(booking({ price: '$1' })));
+  await assertFails(addBooking(booking({ quoteId: OQ })));
+  await assertSucceeds(addBooking(booking()));
 });

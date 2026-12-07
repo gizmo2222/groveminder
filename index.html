@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5pw5ArVbHNvcNcV6Ug1cF2ypwP5Ayep1tJtrUzaq+70=' 'sha256-0BoMC9+QT7+hG248rpO1x9XrMgS8KWd4T2SQpuvYCdU=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5pw5ArVbHNvcNcV6Ug1cF2ypwP5Ayep1tJtrUzaq+70=' 'sha256-w/gzpPjFLydPdbSlKiIk67w1sPHQ9BVqFra0MvnE+Do=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -580,6 +580,25 @@
             border: 1px solid var(--line);
         }
 
+        /* ── Quote accept panel (B33c, #quote=<id>) ──────────── */
+        #quote[hidden] { display: none; }
+        .quote-card {
+            max-width: 560px;
+            background: var(--white);
+            border-radius: 12px;
+            padding: 2rem;
+            border: 1px solid var(--line);
+            box-shadow: 0 4px 20px color-mix(in srgb, var(--primary) 8%, transparent);
+        }
+        .quote-card .section-title:focus { outline: none; }
+        .quote-card .section-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+        .quote-facts { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 1.25rem; margin-bottom: 1.5rem; }
+        .quote-facts dt { color: var(--text-light); font-size: 0.85rem; }
+        .quote-facts dd { margin: 0; white-space: pre-line; }
+        .quote-price { font-family: 'Playfair Display', serif; font-size: 1.4rem; color: var(--primary); }
+        .quote-status { margin-bottom: 1rem; }
+        .quote-status a { display: inline-block; padding: 0.25rem 0; color: var(--primary); }
+
         .success-msg {
             display: none;
             background: color-mix(in srgb, var(--success) 10%, var(--white));
@@ -920,6 +939,27 @@
         <div class="hero-ctas">
             <a href="#book" class="btn-primary">Check Availability</a>
             <a href="#testimonials" class="btn-outline">See Testimonials</a>
+        </div>
+    </div>
+</section>
+
+<!-- ── Quote (B33c): opened by a quote link, index.html#quote=<id> ─── -->
+<section id="quote" hidden aria-labelledby="quoteTitle">
+    <div class="section-inner">
+        <div class="quote-card">
+            <h2 class="section-title" id="quoteTitle" tabindex="-1"></h2>
+            <div class="divider"></div>
+            <div id="quoteBody"></div>
+            <form id="quoteForm" novalidate hidden>
+                <div class="hp-field" aria-hidden="true"><label>Website <input type="text" name="website" data-notify="quote_accepted" tabindex="-1" autocomplete="off"></label></div>
+                <div class="form-group">
+                    <label for="qt-date" id="qt-date-label"></label>
+                    <select id="qt-date" name="date" required></select>
+                </div>
+                <p class="form-note" id="qt-no-dates" hidden></p>
+                <button type="submit" class="btn-primary btn-block" id="qt-accept"></button>
+            </form>
+            <div class="success-msg" id="quoteSuccess" role="status"></div>
         </div>
     </div>
 </section>
@@ -1308,6 +1348,7 @@ async function loadBusyDates() {
         AVAILABLE_DATES = AVAILABLE_DATES.filter(d => !BUSY_DATES.has(d));
         renderCalendar();
         renderPart();
+        renderQuoteDates();
     } catch { /* ignore: show what the settings offer */ }
 }
 
@@ -1862,8 +1903,149 @@ document.querySelectorAll('form').forEach(form => {
     });
 });
 
+// ── Quote accept (B33c) ────────────────────────────────────────
+// index.html#quote=<id> opens the quote whose document id is in the link (the id is the
+// permission; anything not shaped like one is ignored). An open, unexpired quote offers a date
+// and "Accept quote", which writes the booking and the quote's accept update in one batch:
+// the rules let them succeed only together. The mail sends only the id; the server reads the rest.
+const QUOTE_ID = /^[A-Za-z0-9]{20}$/;
+const QUOTE_DAYS = 60;   // how many open days the date list offers
+let OPEN_QUOTE = null;   // { id, q } while an open quote is shown
+
+function quoteHashId() {
+    const m = /^#quote=(.*)$/.exec(location.hash || '');
+    return m && QUOTE_ID.test(m[1]) ? m[1] : '';
+}
+// A Firestore Timestamp, a Date or milliseconds (the demo) as milliseconds, else NaN
+function quoteMillis(v) {
+    if (v && typeof v.toMillis === 'function') return v.toMillis();
+    if (v instanceof Date) return v.getTime();
+    return typeof v === 'number' ? v : NaN;
+}
+// The next open days from today on, busy days already gone from AVAILABLE_DATES (B30)
+function quoteDates() {
+    const today = localIso(new Date());
+    return AVAILABLE_DATES.filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= today).sort().slice(0, QUOTE_DAYS);
+}
+function quoteDateLabel(d) {
+    const day = new Intl.DateTimeFormat(siteLocale(), { weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(d + 'T12:00:00'));
+    const part = partOf(d);
+    return part ? `${day} · ${siteCopy(PART_COPY[part])}` : day;
+}
+function renderQuoteDates() {
+    const select = document.getElementById('qt-date');
+    if (!OPEN_QUOTE || !select) return;
+    const prev = select.value;
+    const dates = quoteDates();
+    const pick = document.createElement('option');
+    pick.value = '';
+    pick.textContent = siteCopy('quoteDatePick');
+    select.replaceChildren(pick, ...dates.map(d => {
+        const o = document.createElement('option');
+        o.value = d;
+        o.textContent = quoteDateLabel(d);
+        return o;
+    }));
+    select.value = dates.includes(prev) ? prev : '';
+    const none = document.getElementById('qt-no-dates');
+    none.textContent = siteCopy('quoteNoDates');
+    none.hidden = dates.length > 0;
+}
+
+// open, accepted, or closed (expired, missing, still a request, unreadable)
+function quoteState(q) {
+    if (!q || typeof q !== 'object') return 'closed';
+    if (q.status === 'accepted') return 'accepted';
+    if (q.status === 'open' && quoteMillis(q.expiresAt) > Date.now()) return 'open';
+    return 'closed';
+}
+function quoteFacts(q) {
+    const until = quoteMillis(q.expiresAt);
+    const rows = [
+        ['quoteService', esc(q.service)],
+        ['quotePrice', `<span class="quote-price">${esc(q.price)}</span>`],
+        ...(q.note ? [['quoteNote', esc(q.note)]] : []),
+        ...(Number.isFinite(until) ? [['quoteUntil', esc(shortDate(localIso(new Date(until))))]] : []),
+    ];
+    return '<dl class="quote-facts">' + rows.map(([k, v]) => `<dt>${esc(siteCopy(k))}</dt><dd>${v}</dd>`).join('') + '</dl>';
+}
+function renderQuote(id, q) {
+    const state = quoteState(q);
+    const title = document.getElementById('quoteTitle'), body = document.getElementById('quoteBody');
+    OPEN_QUOTE = state === 'open' ? { id, q } : null;
+    title.textContent = siteCopy(state === 'open' ? 'quoteTitle' : state === 'accepted' ? 'quoteAcceptedTitle' : 'quoteClosedTitle');
+    if (state === 'closed') {
+        body.innerHTML = `<p class="quote-status">${esc(siteCopy('quoteClosed'))} <a href="#rates">${esc(siteCopy('quoteRatesLink'))}</a>.</p>`;
+    } else {
+        const date = /^\d{4}-\d{2}-\d{2}$/.test(q.acceptedDate || '') ? shortDate(q.acceptedDate) : '';
+        const already = state === 'accepted' ? `<p class="quote-status">${esc(siteCopy('quoteAlready').replace('{date}', date))}</p>` : '';
+        body.innerHTML = already + quoteFacts(q);
+    }
+    document.getElementById('qt-date-label').textContent = siteCopy('quoteDateLabel');
+    document.getElementById('qt-accept').textContent = siteCopy('quoteAccept');
+    document.getElementById('quoteForm').hidden = state !== 'open';
+    document.getElementById('quoteSuccess').style.display = 'none';
+    renderQuoteDates();
+    const section = document.getElementById('quote');
+    section.hidden = false;
+    section.scrollIntoView?.();
+    title.focus();
+}
+async function openQuoteLink() {
+    const id = quoteHashId();
+    if (!id) return;
+    let q = null;
+    try {
+        const snap = await db.collection('quotes').doc(id).get();
+        q = snap.exists ? snap.data() : null;
+    } catch { /* shown as not open */ }
+    renderQuote(id, q);
+}
+window.addEventListener('hashchange', openQuoteLink);
+
+// Tells the server a quote was accepted: the id and the bot fields, nothing else
+function notifyQuoteAccepted(form, id) {
+    const trap = form.querySelector('input[name="website"]');
+    return fetch('mailer.php', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ form: 'quote_accepted', quote: id, website: trap ? trap.value : '', elapsed: Math.round(performance.now()) }),
+    });
+}
+document.getElementById('quoteForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const form = e.target;
+    if (!OPEN_QUOTE || !validateForm(form)) return;
+    const { id, q } = OPEN_QUOTE;
+    const date = document.getElementById('qt-date').value;
+    if (!quoteDates().includes(date)) return;
+    const thanks = () => {
+        form.hidden = true;
+        const ok = document.getElementById('quoteSuccess');
+        ok.textContent = siteCopy('quoteThanks').replace('{date}', shortDate(date)).replace('{replyWindow}', siteCopy('replyWindow'));
+        ok.style.display = 'block';
+    };
+    if (looksLikeBot(form)) { thanks(); return; }
+    const btn = form.querySelector('button[type=submit]');
+    btn.disabled = true; btn.textContent = siteCopy('sending');
+    clearSendError(form);
+    const part = partOf(date);
+    const ts = firebase.firestore.FieldValue.serverTimestamp();
+    const booking = db.collection('bookings').doc();
+    const batch = db.batch();
+    batch.set(booking, { name: q.name, email: q.email, service: q.service, date, ...(part ? { part } : {}), quoteId: id, price: q.price, status: 'pending', createdAt: ts });
+    batch.update(db.collection('quotes').doc(id), { status: 'accepted', acceptedAt: ts, bookingId: booking.id, acceptedDate: date });
+    let saved = false;
+    try { await batch.commit(); saved = true; } catch { /* reported below */ }
+    btn.disabled = false; btn.textContent = siteCopy('quoteAccept');
+    if (!saved) { showSendError(form, 'quoteSuccess'); return; }
+    OPEN_QUOTE = null;
+    thanks();
+    notifyQuoteAccepted(form, id).catch(() => {});
+});
+
 // ── Init ───────────────────────────────────────────────────────
-appCheckReady.then(loadConfig);
+appCheckReady.then(loadConfig).then(openQuoteLink);
 loadBusyDates();
 </script>
 </body>

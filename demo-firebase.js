@@ -112,6 +112,7 @@
     function docRef(collection, id) {
         return {
             id,
+            _collection: collection,   // for batch(): an update is checked before anything is written
             async get() { return docSnap(id, load(collection)[id]); },
             async set(data, opts) {
                 const docs = load(collection);
@@ -153,7 +154,26 @@
         };
     }
 
+    // B33c: a batch applies its writes in order on commit(). An update of a missing document
+    // fails before anything is written, so the batch is all or nothing like Firestore's.
+    function batch() {
+        const ops = [];
+        const b = {
+            set(ref, data, opts) { ops.push(['set', ref, data, opts]); return b; },
+            update(ref, data) { ops.push(['update', ref, data]); return b; },
+            delete(ref) { ops.push(['delete', ref]); return b; },
+            async commit() {
+                for (const [op, ref] of ops) {
+                    if (op === 'update' && !load(ref._collection)[ref.id]) throw new Error('No document to update');
+                }
+                for (const [op, ref, data, opts] of ops) await ref[op](data, opts);
+            },
+        };
+        return b;
+    }
+
     const db = {
+        batch,
         collection(name) {
             return Object.assign(query(name), {
                 doc: id => docRef(name, id || newId()),
@@ -229,6 +249,10 @@
             }
             if (form === 'quote_offer') {
                 note('Demo: a real site would now email this quote, with its link, to the visitor.');
+                return json({ ok: true });
+            }
+            if (form === 'quote_accepted') {
+                note('Demo: a real site would now email you and the visitor that the quote was accepted.');
                 return json({ ok: true });
             }
             note(`Demo: a real site would now send the "${form.replace(/_/g, ' ')}" email.`);

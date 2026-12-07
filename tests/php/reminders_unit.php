@@ -164,7 +164,7 @@ $defaults = json_decode(file_get_contents("$root/email-templates.json"), true);
 $vars = ['name' => 'Rue', 'service' => 'Garden Tidy', 'date' => '2030-06-10', 'time' => ' at 9:30', 'policy' => '',
          'siteName' => "Wren's Garden Care", 'bookingLink' => '', 'notes' => 'zed-notes'];
 $m = render_template('booking_reminder', $vars, [], $defaults);
-t('template: there are twelve default templates (B33b quote_offer)', count($defaults) === 12);
+t('template: there are fourteen default templates (B33c quote_accepted_*)', count($defaults) === 14);
 t('template: booking_reminder says how to change', strpos($m[1], 'Need to change? Just reply to this email.') !== false);
 t('template: it names the date and time', strpos($m[1], '2030-06-10 at 9:30') !== false && strpos($m[0], '2030-06-10') !== false);
 t('template: no booking link and no notes placeholder', strpos($defaults['booking_reminder']['body'], '{bookingLink}') === false

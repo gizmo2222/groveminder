@@ -159,7 +159,7 @@ refute '  …without the visitor name or question' 'Zed' "$m"
 refute '  …and without a stray placeholder' '{' "$m"
 refute '  …or an empty-name greeting' 'Hi ,' "$m"
 check 'B4: the default visitor copy promises a reply within 24 hours' 'email within 24 hours.' "$m"
-check '  …all three visitor templates carry {replyWindow}' '3' "$(grep -c '{replyWindow}' "$ROOT/email-templates.json")"
+check '  …all four visitor templates carry {replyWindow} (B33c quote_accepted_visitor)' '4' "$(grep -c '{replyWindow}' "$ROOT/email-templates.json")"
 fresh
 sed -i 's#// replyWindow:            "within 24 hours",#replyWindow: "within two working days",#' "$WORK/admin/site-config.js"
 mp $A question '{"email":"rw@example.test","question":"q"}' >/dev/null
@@ -1015,6 +1015,59 @@ m=$(mail_to qo3@example.test)
 refute 'B33b quote_offer: no siteUrl gives no link' '#quote=' "$m"
 check '  …and the text says to reply' 'just reply to this email' "$(flat "$m")"
 check 'B33b: index.html sends the quote id to the mailer' "notify('rates', { name, email, service, details }, quoteId)" "$(cat "$ROOT/index.html")"
+
+# ── B33c: quote_accepted, built only from the stored quote ──
+# The admin copy reads quotes/<id> from quotes/<id>.json instead of Firestore; the site copy
+# ($U) still reads Firestore, which is a closed port here, so it must refuse.
+mkdir -p "$WORK/admin/quotes"
+sed -i 's#^function gm_read_quote($id) {#function gm_read_quote($id) { $f = __DIR__ . "/quotes/$id.json"; return is_file($f) ? [200, json_decode(file_get_contents($f), true)] : [404, null];#' "$WORK/admin/mailer.php"
+cat > "$WORK/admin/settings.json" <<'EOF'
+{"email":"admin@example.test","services":[{"name":"Garden Tidy"}]}
+EOF
+sed -i 's#siteUrl: "[^"]*"#siteUrl: "https://example.test/sub"#' "$WORK/admin/site-config.js"
+BID=Bk12Cd34Ef56Gh78Ij90
+NOW=$(date -u +%Y-%m-%dT%H:%M:%S.123456Z); OLD=$(date -u -d '-31 minutes' +%Y-%m-%dT%H:%M:%S.000000Z)
+qdoc() { # id, status, acceptedAt, name, email, service
+  printf '{"name":"%s","email":"%s","service":"%s","price":"$140","note":"Bulbs included.","status":"%s","acceptedAt":"%s","acceptedDate":"2030-06-14","bookingId":"%s"}' "$4" "$5" "$6" "$2" "$3" "$BID" > "$WORK/admin/quotes/$1.json"
+}
+qa() { post -d "{\"form\":\"quote_accepted\",\"website\":\"${3:-}\",\"elapsed\":5000,\"quote\":\"$2\",\"vars\":{\"name\":\"Mallory\",\"email\":\"evil@example.test\",\"service\":\"Hedge\"}}" "$1/mailer.php"; }
+fresh; r=$(qa $A Qa00000000000000none); sleep 1
+check 'B33c quote_accepted: a missing quote is refused' 'HTTP404' "$r"
+check '  …and nothing is sent' '0' "$(count "$(cat "$MAIL")")"
+check 'B33c quote_accepted: a bad id is refused' 'HTTP404' "$(fresh; qa $A 'Qa0000000000000000-x')"
+qdoc Qa000000000000000open open "$NOW" Ada qa1@example.test 'Garden Tidy'
+check 'B33c quote_accepted: an open (not accepted) quote is refused' 'HTTP404' "$(fresh; qa $A Qa000000000000000open)"
+qdoc Qa00000000000000stale accepted "$OLD" Ada qa1@example.test 'Garden Tidy'
+check 'B33c quote_accepted: one accepted over 30 minutes ago is refused' 'HTTP404' "$(fresh; qa $A Qa00000000000000stale)"
+qdoc Qa0000000000000good1 accepted "$NOW" Ada qa1@example.test 'Garden Tidy'
+check 'B33c quote_accepted: the live site (Firestore unreachable) refuses' 'HTTP404' "$(fresh; qa $U Qa0000000000000good1)"
+check 'B33c quote_accepted: the honeypot answers ok and sends nothing' '"ok":true' "$(fresh; qa $A Qa0000000000000good1 x)"
+check '  …(nothing sent)' '0' "$(count "$(cat "$MAIL")")"
+fresh; r=$(qa $A Qa0000000000000good1); sleep 1
+vis=$(mail_to qa1@example.test); adm=$(mail_to admin@example.test)
+check 'B33c quote_accepted: an accepted quote is mailed' '"ok":true' "$r"
+check '  …to the quote address, with its name' 'Hi Ada,' "$vis"
+check '  …its service, price and date' 'for Garden Tidy at $140, on 2030-06-14.' "$(flat "$vis")"
+refute '  …no booking link in the visitor copy' 'admin.html' "$vis"
+check '  …the operator copy names the address' 'Ada (qa1@example.test) accepted your quote' "$(flat "$adm")"
+check '  …the price' 'Price:   $140' "$adm"
+check '  …and links the booking' "Review it: https://example.test/sub/admin.html#booking=$BID" "$(flat "$adm")"
+refute '  …nothing from the request vars' 'Mallory' "$(cat "$MAIL")"
+check '  …no mail to an address the page sent' '0' "$(count "$(mail_to evil@example.test)")"
+fresh; r=$(qa $A Qa0000000000000good1); sleep 1
+check 'B33c quote_accepted: a second send for the same quote is refused' 'HTTP429' "$r"
+check '  …and sends nothing' '0' "$(count "$(cat "$MAIL")")"
+qdoc Qa0000000000000good2 accepted "$NOW" 'Ada http://evil.test' qa2@example.test 'Unlisted Thing'
+fresh; qa $A Qa0000000000000good2 >/dev/null; sleep 1
+vis=$(mail_to qa2@example.test); adm=$(mail_to admin@example.test)
+check 'B33c quote_accepted: a crafted name becomes "there"' 'Hi there,' "$vis"
+check '  …in the operator copy too' 'there (qa2@example.test) accepted' "$(flat "$adm")"
+refute '  …an unknown service is dropped' 'Unlisted Thing' "$(cat "$MAIL")"
+sed -i 's#siteUrl: "[^"]*"#siteUrl: ""#' "$WORK/admin/site-config.js"
+qdoc Qa0000000000000good3 accepted "$NOW" Ada qa3@example.test 'Garden Tidy'
+fresh; qa $A Qa0000000000000good3 >/dev/null; sleep 1
+refute 'B33c quote_accepted: no siteUrl gives no booking link' 'admin.html' "$(cat "$MAIL")"
+check '  …the operator copy still goes' 'accepted your quote' "$(flat "$(mail_to admin@example.test)")"
 
 # Rate limit: 5 per hour per IP
 fresh
