@@ -134,7 +134,7 @@
  },
  {
   "file": "admin.html",
-  "find": "        loginBtn.disabled = false;",
+  "find": "        resetLoginBtn();",
   "replace": "",
   "run": "pages/admin-config.test.mjs",
   "why": "b2: Sign In button reset on logout"
