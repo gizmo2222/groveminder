@@ -412,7 +412,8 @@ test('B32c admin: the bookings CSV has a part column after repeat', async () => 
     const lines = text.split('\r\n');
     assert.ok(lines[0].includes('"repeat","part"'), lines[0]);
     assert.equal(lines[0].split(',').filter(c => c === '"part"').length, 1);
-    assert.ok(lines.slice(1).some(l => l.endsWith('"am"')), 'the part is the last column');
+    assert.ok(lines[0].includes('"part","price","quoteId"'), 'B33c: price and quoteId follow the part');
+    assert.ok(lines.slice(1).some(l => l.split(',').includes('"am"')), 'the part is exported');
     assert.ok(!text.includes('"x"'), 'an unknown value exports empty');
     page.close();
 });

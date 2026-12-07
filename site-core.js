@@ -186,6 +186,22 @@ const COPY_DEFAULTS = {
     partPm:                 "Afternoon",
     partDay:                "All day",
     partAny:                "Any time",
+    // Accepting a quote from its link, index.html#quote=<id> (B33c)
+    quoteTitle:             "Your quote",
+    quoteAcceptedTitle:     "Quote accepted",
+    quoteClosedTitle:       "This quote is not open",
+    quoteService:           "Service",
+    quotePrice:             "Price",
+    quoteNote:              "Note",
+    quoteUntil:             "Good until",
+    quoteDateLabel:         "Pick a date",
+    quoteDatePick:          "Choose a date…",
+    quoteNoDates:           "No open days are listed just now. Reply to the quote email and we will find one.",
+    quoteAccept:            "Accept quote",
+    quoteAlready:           "Already accepted for {date}.",
+    quoteClosed:            "This quote has expired or cannot be accepted. You can ask for a new one with the",
+    quoteRatesLink:         "rates form",
+    quoteThanks:            "✓ Thank you! Your booking for {date} is in, and I will confirm it {replyWindow}.",
 };
 
 function siteCopy(key) {

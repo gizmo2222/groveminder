@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-jT9gZHOMqXPmnjkO+J+8SjushyzvHFKgovIo2Snxvcg=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-9z9YXQgL16LENQxDcEpteO26hWotevQmKguA2VdP8RI=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -747,7 +747,8 @@
         .booking-badge.reviewed  { background: color-mix(in srgb, var(--primary) 8%, transparent); color: var(--primary); }
         .booking-badge.reminder  { background: var(--bg); color: var(--text-light); border: 1px solid var(--line-strong); }
         .booking-badge.repeat,
-        .booking-badge.part      { background: var(--bg); color: var(--primary); border: 1px solid var(--line-strong); }
+        .booking-badge.part,
+        .booking-badge.quoted    { background: var(--bg); color: var(--primary); border: 1px solid var(--line-strong); }
 
         /* Quote cards (B33b): the booking card's layout, plus the price fields of a request */
         .quote-fields { display: flex; flex-wrap: wrap; gap: 0 0.75rem; margin-top: 0.75rem; }
@@ -2471,6 +2472,7 @@ function renderBookingList(container, bookings, listType) {
                 ${listType === 'declined'  ? `<span class="booking-badge declined">Declined</span>` : ''}
                 ${repeatBadge(b.repeat)}
                 ${partBadge(b.part)}
+                ${quotedBadge(b)}
                 ${listType !== 'confirmed' ? `<button class="btn-text-danger bk-delete">Delete as spam</button>` : ''}
                 ${listType === 'confirmed' && b.reviewRequestedAt ? REVIEW_BADGE : ''}
                 ${listType === 'confirmed' && !b.reviewRequestedAt && b.email && reviewLinkSet() ? `<button class="btn-sm bk-review">Job done — ask for a review</button>` : ''}
@@ -2512,6 +2514,11 @@ function repeatBadge(value) {
 const PART_COPY = { am: 'partAm', pm: 'partPm' };
 function bookingPart(value) {
     return Object.prototype.hasOwnProperty.call(PART_COPY, value) ? value : '';
+}
+// B33c: a booking made by accepting a quote carries quoteId and the quoted price
+function quotedBadge(b) {
+    return typeof b.quoteId === 'string' && b.quoteId && typeof b.price === 'string' && b.price
+        ? `<span class="booking-badge quoted">Quoted ${escHtml(b.price)}</span>` : '';
 }
 function partBadge(value) {
     const p = bookingPart(value);
@@ -2929,6 +2936,8 @@ const EMAIL_TEMPLATE_TYPES = [
     { key: 'review_request',    label: 'Review request',             hint: 'Sent to the client when you press "Job done — ask for a review". Available: {name} {service} {date} {time} {siteName} {reviewUrl}' },
     { key: 'booking_reminder',  label: 'Day-before reminder',        hint: 'Sent to the visitor the day before a confirmed booking, when Reminders is on. Available: {name} {service} {date} {time} {siteName} {policy} {deposit} {payLink}' },
     { key: 'quote_offer',       label: 'Quote',                      hint: 'Sent to the visitor when you press "Send quote" or "Resend" on the Quotes tab. Available: {name} {service} {price} {quoteNote} (your note, if any) {validUntil} {quoteLink} (the link to see and accept it, when siteUrl is set) {siteName}' },
+    { key: 'quote_accepted_admin',   label: 'Quote accepted',        hint: 'Sent to you when a visitor accepts a quote and picks a date. Available: {name} {email} {service} {price} {date} {bookingLink} (a link to the booking in this panel, when siteUrl is set)' },
+    { key: 'quote_accepted_visitor', label: 'Quote accepted (visitor)', hint: 'Sent to the visitor when they accept a quote. Available: {name} {service} {price} {date} {siteName} {replyWindow}' },
 ];
 
 // Defaults live in email-templates.json so the server and this editor share one copy
@@ -3181,7 +3190,7 @@ async function bookingRows() {
         const data = doc.data();
         rows.push({ id: doc.id, ...data, answers: bookingAnswers(data.answers).map(x => `${x.q}: ${x.a}`).join(' | '), repeat: bookingRepeat(data.repeat), part: bookingPart(data.part) });
     });
-    return { rows, first: ['id', 'status', 'createdAt', 'date', 'time', 'service', 'name', 'email', 'phone', 'notes', 'answers', 'repeat', 'part'] };
+    return { rows, first: ['id', 'status', 'createdAt', 'date', 'time', 'service', 'name', 'email', 'phone', 'notes', 'answers', 'repeat', 'part', 'price', 'quoteId'] };
 }
 
 // Approved testimonials live in the settings; pending ones in their own collection

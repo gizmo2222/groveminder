@@ -38,6 +38,7 @@ const FORMS = [
     'booking_declined'  => ['visitor' => 'booking_declined',  'adminOnly' => true],
     'review_request'    => ['visitor' => 'review_request',    'adminOnly' => true],
     'quote_offer'       => ['visitor' => 'quote_offer',       'adminOnly' => true],
+    'quote_accepted'    => ['visitor' => 'quote_accepted_visitor', 'admin' => 'quote_accepted_admin'],
 ];
 
 $form = is_string($in['form'] ?? null) ? $in['form'] : '';
@@ -109,6 +110,16 @@ if ($form === 'review_request') {
 
 // ── Template variables ────────────────────────────────────────────────────────
 $raw  = is_array($in['vars'] ?? null) ? $in['vars'] : [];
+// B33c: a visitor accepted a quote on the public page. The page sends only the quote's id;
+// every value in both mails comes from quotes/<id>, read here like config/settings (a public
+// get, no token). It must be accepted, within the last 30 minutes, and is mailed once.
+$accepted = null;
+if ($form === 'quote_accepted') {
+    $accepted = gm_accepted_quote($in['quote'] ?? null, gm_now());
+    if ($accepted === null) hp_json(['ok' => false, 'error' => 'No accepted quote to send.'], 404);
+    $raw = ['name' => $accepted['name'] ?? '', 'email' => $accepted['email'] ?? '',
+            'service' => $accepted['service'] ?? '', 'date' => $accepted['acceptedDate'] ?? ''];
+}
 $vars = [];
 foreach (['name', 'email', 'phone', 'service', 'date'] as $k) $vars[$k] = hp_one_line($raw[$k] ?? '', 100);
 foreach (['notes', 'question', 'details'] as $k)          $vars[$k] = hp_multi_line($raw[$k] ?? '', 2000);
@@ -197,6 +208,11 @@ if ($form === 'quote_offer') {
     $quote['validUntil'] = gm_valid_date($until) ? $until : '';
     $quote['quoteLink'] = ($siteUrl !== '' && preg_match('/^[A-Za-z0-9]{20}$/D', $bookingId))
         ? "\n\nSee and accept it here: " . $siteUrl . '#quote=' . $bookingId : '';
+}
+if ($accepted !== null) {
+    $quote['price'] = hp_one_line($accepted['price'] ?? '', 40);
+    $bid = $accepted['bookingId'] ?? '';
+    $vars['bookingLink'] = ($siteUrl !== '' && gm_valid_id($bid)) ? "\n\nReview it: " . $siteUrl . 'admin.html#booking=' . $bid : '';
 }
 $vars += $quote;
 
@@ -306,6 +322,24 @@ function gm_now($zone = null) {
 
 function gm_valid_id($id) {
     return is_string($id) && preg_match('/^[A-Za-z0-9]{20}$/D', $id) === 1;
+}
+
+// B33c: quotes/<id> read with no token (the rules let anyone get one quote by its id).
+// Returns [httpCode, fields|null]; the PHP tests swap it for a file read.
+function gm_read_quote($id) {
+    return hp_fs_get('quotes/' . $id);
+}
+
+// The quote when it is accepted and acceptedAt is at most 30 minutes old (a minute ahead
+// is allowed for clock skew); null for a bad id, a failed read or anything else.
+function gm_accepted_quote($id, $now) {
+    if (!gm_valid_id($id)) return null;
+    [$code, $doc] = gm_read_quote($id);
+    if ($code !== 200 || !is_array($doc) || ($doc['status'] ?? '') !== 'accepted') return null;
+    $at = is_string($doc['acceptedAt'] ?? null) ? strtotime($doc['acceptedAt']) : false;
+    if ($at === false) return null;
+    $age = $now->getTimestamp() - $at;
+    return ($age >= -60 && $age <= 1800) ? $doc : null;
 }
 
 function gm_valid_date($d) {
@@ -518,6 +552,24 @@ function gm_cron_key($file) {
     }
     $key = is_array($s) && is_string($s['key'] ?? null) ? $s['key'] : '';
     return strlen($key) >= 32 ? $key : '';
+}
+
+// B33c: the quote's two mails. Once per quote (a site-wide bucket per id, fails closed), spent
+// only here, so a refused read or missing settings do not use it up. Both copies follow the
+// Confirm rules (admin_copy_vars()); the operator's adds the address and the booking link.
+if ($accepted !== null) {
+    if (!hp_rate_limit('quote-' . $in['quote'], 1, 3600, false)) hp_json(['ok' => false, 'error' => 'Already sent.'], 429);
+    $copy = admin_copy_vars($vars, $settings, '');
+    $ok = true;
+    if ($visitorEmail && hp_rate_limit('mail-visitor-to', 2, 86400, false, recipient_key($visitorEmail))
+        && hp_rate_limit('mail-visitor', 50, 86400, false)) {
+        $ok = send_template($spec['visitor'], $visitorEmail, $copy, $adminEmail, $saved, $defaults) && $ok;
+    }
+    if ($adminEmail) {
+        $mine = ['email' => $visitorEmail, 'bookingLink' => $vars['bookingLink']] + $copy;
+        $ok = send_template($spec['admin'], $adminEmail, $mine, $visitorEmail, $saved, $defaults) && $ok;
+    }
+    hp_json($ok ? ['ok' => true] : ['ok' => false, 'error' => 'mail() failed — check server mail configuration']);
 }
 
 $ok = true;
