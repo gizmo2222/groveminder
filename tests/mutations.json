@@ -1811,5 +1811,12 @@
   "replace": "const PREFIX = 'gm-demo:';",
   "run": "pages/demo-core.test.mjs",
   "why": "B39: the demo storage prefix is renamed, stranding saved demo data"
+ },
+ {
+  "file": "demo-firebase.js",
+  "find": "if (i >= 0) listeners.splice(i, 1);",
+  "replace": "",
+  "run": "pages/demo-core.test.mjs",
+  "why": "B40: the demo onAuthStateChanged unsubscribe does nothing again"
  }
 ]

@@ -191,7 +191,11 @@
     const listeners = [];
     const auth = {
         currentUser: DEMO_USER,
-        onAuthStateChanged(fn) { listeners.push(fn); setTimeout(() => fn(auth.currentUser), 0); return () => {}; },
+        onAuthStateChanged(fn) {
+            listeners.push(fn);
+            setTimeout(() => fn(auth.currentUser), 0);
+            return () => { const i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); };
+        },
         async signInWithEmailAndPassword() { auth.currentUser = DEMO_USER; listeners.forEach(fn => fn(DEMO_USER)); return { user: DEMO_USER }; },
         async signOut() { auth.currentUser = null; listeners.forEach(fn => fn(null)); },
     };
@@ -331,6 +335,6 @@
         setBarHeight();
         if (window.ResizeObserver) new ResizeObserver(setBarHeight).observe(bar);
     }
-    if (document.body) addBanner();
-    else document.addEventListener('DOMContentLoaded', addBanner);
+    // Both pages load this script at the end of <body>, so the body is already there.
+    addBanner();
 })();
