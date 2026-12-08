@@ -85,7 +85,7 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B46a | SMS reminders through the operator's own Twilio (or similar) account, off by default, step 1: design the provider settings in the secrets file and the opt-in on the booking form | re 17 | S | 1 | done 2026-12-08 |
 | B46b | SMS, step 2: send path in PHP behind B14's timer, with tests | re 17 | M | 1 | done 2026-12-08 |
 | B46c | SMS, step 3: admin setting and README; off by default | re 17 | S | 1 | done 2026-12-08 |
-| B47 | Retarget the 7 `tests/mutations.json` entries whose `find` no longer matches once (stale before 2026-12-06): a5 saved-booking (2 matches), a4, c8, the three B17 entries, B23 (2 matches); `mutate.mjs` reports them as not applied | batch B32 | S | 1 | todo |
+| B47 | Retarget the 7 `tests/mutations.json` entries whose `find` no longer matches once (stale before 2026-12-06): a5 saved-booking (2 matches), a4, c8, the three B17 entries, B23 (2 matches); `mutate.mjs` reports them as not applied | batch B32 | S | 1 | done 2026-12-08 |
 
 Not carried over, as decided in the findings: shared-5 (`document.title` in `site-core.js`, theme repos
 may rely on it), shared-6 (`applyTheme()` `overrides`, public API for themes), shared-10/11 (rules
@@ -314,7 +314,11 @@ building" list stays out.
   required), admin switch `#cfg-sms`, status line, `sms: true` on Confirm, "Text queued", body-only editor entry, CSV `smsOptIn`,
   `{sms}` in `booking_admin`, demo answers, privacy.html and README step 11 "Text reminders"; 6 mutations killed.
 
-Next: B47. Suites on `master` after B46c: pages 503, PHP 571 (plus 348 calendar, 68 reminder, 58 busy and 96 sms unit checks),
+- **B47** (2026-12-08, `e11103b`, merge `9b4f201`). 13 stale `tests/mutations.json` entries retargeted (not 7: a5, a4, c8, the
+  three B17, B13b x2, B14c, B26, B32c, the bookings email size rule, and the private-rate one now in `site-core.js`); all 13
+  killed. `mutate.mjs --check` (`npm run check:mutations`) lists entries whose `find` no longer matches once; 0 of 290 now.
+
+Next: no todo rows left after B47 (B8-B10 wait for the release). Suites on `master` after B46c: pages 503, PHP 571 (plus 348 calendar, 68 reminder, 58 busy and 96 sms unit checks),
 rules 89, CSP ok; setup/tools untouched. `tests/mutations.json` has 290 entries; the B46 ones were run and killed, the full set
 was not re-run (B46b counted 11 older entries in page/rules files whose `find` no longer matches once: recheck them in B47).
 `run.sh` takes over 10 minutes: run PHP mutations with `$env:MUT_TIMEOUT = 2400`, ports at least 2 apart. Still open from B14c:
