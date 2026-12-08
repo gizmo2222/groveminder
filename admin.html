@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-zkDbzTTqs17wDw71TL3I+/edq4egFuNbxGB24P3nc5g=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-5mENE7PHkSUh5F6M6WyYdG723KS9a+1koe2ok4/WCxs=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1242,9 +1242,7 @@ const DEFAULTS = {
     availableParts: {},   // B32: part-days only, "am" or "pm"; a listed day not here is all day
     reminders: false,
     theme:        SITE_CONFIG.theme || 'grove',
-    testimonials: SITE_CONFIG.defaultTestimonials,
-    faq:          SITE_CONFIG.defaultFaq,
-    services:     SITE_CONFIG.defaultServices
+    ...siteDefaultLists()
 };
 
 let config = JSON.parse(JSON.stringify(DEFAULTS));
@@ -1349,13 +1347,6 @@ async function loadConfig() {
 let ratesLoaded = false;
 let settingsLoaded = false;   // saving before these load would overwrite real data with defaults
 let calLoaded = false;
-
-// The copy of a service that goes in the public settings
-function publicService(s) {
-    if (!s.rate || s.rate.public) return s;
-    const { rate, ...rest } = s;
-    return rest;
-}
 
 async function saveConfig() {
     // Saving without the private rates would wipe them
@@ -1852,11 +1843,6 @@ async function syncCalendar() {
 const MAX_EVENT_DAYS = 366;
 // A recurring event stops after this many occurrences in the window (B28).
 const MAX_RRULE_OCCURRENCES = 500;
-
-// Local calendar date as YYYY-MM-DD (toISOString would give the UTC date)
-function localIso(d) {
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 // Local noon of a YYYY-MM-DD date, n days on (noon keeps DST shifts off the date)
 function noonDate(iso, n = 0) {
@@ -2542,10 +2528,6 @@ function noteHtml(text, isError) {
 function showPendingEmptyIfNone() {
     const el = document.getElementById('pending-list');
     if (!el.querySelector('.testimonial-admin-card')) el.innerHTML = noteHtml('No pending submissions.');
-}
-
-function escHtml(str) {
-    return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 
 // The PHP endpoints only act for a signed-in admin; they check this token

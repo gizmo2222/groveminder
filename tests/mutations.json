@@ -196,7 +196,7 @@
   "why": "loadConfig merges private/rates into services"
  },
  {
-  "file": "admin.html",
+  "file": "site-core.js",
   "find": "if (!s.rate || s.rate.public) return s;",
   "replace": "return s;",
   "run": "pages/admin-config.test.mjs",
@@ -378,7 +378,7 @@
   "why": "addWeekdays skips Saturday"
  },
  {
-  "file": "admin.html",
+  "file": "site-core.js",
   "find": "    if (!s.rate || s.rate.public) return s;",
   "replace": "    return s;",
   "run": "pages/admin-content.test.mjs",

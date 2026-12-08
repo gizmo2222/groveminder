@@ -157,9 +157,9 @@ test('booking date field gets min = today and max = two years on', async () => {
 
 // ── esc ─────────────────────────────────────────────────────────
 
-test('esc escapes the five HTML characters and tolerates null', async () => {
+test('escHtml escapes the five HTML characters and tolerates null', async () => {
     const page = await load();
-    const { esc } = page.window;
+    const { escHtml: esc } = page.window;
     assert.equal(esc(`<a href="x" t='y'>&</a>`), '&lt;a href=&quot;x&quot; t=&#39;y&#39;&gt;&amp;&lt;/a&gt;');
     assert.equal(esc(null), '');
     assert.equal(esc(undefined), '');

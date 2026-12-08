@@ -243,6 +243,36 @@ function shortDate(iso) {
     return new Intl.DateTimeFormat(siteLocale(), { month: 'short', day: 'numeric' }).format(new Date(iso + 'T12:00:00'));
 }
 
+// ── Shared page helpers (B44) ──────────────────────────────────────────────
+// Used by index.html, admin.html and demo-firebase.js. Same-origin, so the CSP
+// (script-src 'self') already allows them; only the inline hashes change.
+
+// Escape text for HTML (also for attribute values)
+function escHtml(str) {
+    return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+// Local calendar date as YYYY-MM-DD (toISOString would give the UTC date)
+function localIso(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// The copy of a service that goes in the public settings
+function publicService(s) {
+    if (!s.rate || s.rate.public) return s;
+    const { rate, ...rest } = s;
+    return rest;
+}
+
+// The lists a new site shows before its first save (a fresh object each call)
+function siteDefaultLists() {
+    return {
+        services:     SITE_CONFIG.defaultServices,
+        testimonials: SITE_CONFIG.defaultTestimonials,
+        faq:          SITE_CONFIG.defaultFaq,
+    };
+}
+
 // ── Tokens (B33) ───────────────────────────────────────────────────────────
 // A random 20-character id from [A-Za-z0-9], used as a quote's document id, so
 // the id in the visitor's link is the secret (about 119 bits). Rejection
