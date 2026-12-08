@@ -546,3 +546,97 @@ panel for each status, the batch contents, the mail call, `esc()` on quote text.
 and `siteUrl`, admin copy only; `quote_offer` admin only with its vars checked; `quote_accepted` refuses a missing,
 not-accepted, stale or already-mailed quote and builds both mails from the document. Mutation entries for the
 accept-rule checks, the once-only mailer check and the `newToken()` alphabet.
+
+## B46: SMS reminders through the operator's own provider account
+
+Written 2026-12-08. Status: approved under the standing decision (recommendations taken), built in B46b and B46c.
+
+**What it does.** A visitor who gives a phone number can tick "Text me a reminder the day before" on the booking
+form. When the operator confirms that booking, the server queues a text next to B14's reminder email, and the
+same hourly timer sends it the day before, from 09:00, through the operator's own Twilio account. Off by default
+in two places: the provider file must exist on the server, and the Settings switch must be on.
+
+**Limits that shape it** (from B14): the timer has no admin or App Check token, so it cannot read bookings; a new
+PHP file would change `tools/deploy.sh`. So the text is rendered at Confirm time into the existing queue entry,
+and everything goes through `mailer.php`.
+
+**Provider credentials (server only).** `../groveminder-secrets/sms.php`, next to `calendar.php` and `cron.php`,
+with a `.example` template:
+`return ['provider' => 'twilio', 'accountSid' => 'AC...', 'authToken' => '...', 'from' => '+15550001111', 'countryCode' => '1'];`
+- `gm_sms_settings($file)` in `mailer.php` returns the array or `null`: no file, an include error, `provider` other
+  than `twilio`, `accountSid` not `^AC[0-9a-fA-F]{32}$`, an empty `authToken`, or `from` not E.164
+  (`^\+[1-9][0-9]{7,14}$`) or a Twilio Messaging Service id (`^MG[0-9a-fA-F]{32}$`). `countryCode` (1-3 digits) is
+  optional. The file is never read by the browser and nothing from it is ever returned.
+- Only Twilio is built. "Or similar" is one more `provider` value and one send function later; an unknown value
+  counts as not configured.
+
+**Phone number.** `gm_sms_number($phone, $countryCode)`: drop spaces, dots, dashes and brackets. `+` and 8-15
+digits is used as is. Exactly ten digits with a `countryCode` (or eleven starting with that code) gets `+` and the
+code. Anything else is no number, so nothing is queued.
+
+**Data model (Firestore).** One new optional booking field, `smsOptIn`, which may only be `true` and only when
+`phone` is a non-empty string (the visitor's own words "yes, text me" and the number they typed already). Nothing
+else is stored: no provider ids, no delivery status, no copy of the text. `config/settings.smsReminders` (boolean,
+default off; public read, admin write, allowed by today's `config` rules) is the operator's switch; the public page
+reads it to show the checkbox. Rules: bookings `create` allows `smsOptIn` in `hasOnly`, with
+`(!('smsOptIn' in data) || (data.smsOptIn == true && hasText(data.phone, 40)))`. Tests: pass with a phone, fail
+when `false`, a string, or without a phone, or with an empty phone.
+
+**Queue (server, at Confirm).** The admin page already posts `booking_confirmed` with the admin's token, the vars
+(including `phone`) and the booking `id`. It adds `sms: true` when the booking has `smsOptIn: true`. The mailer
+queues a text when all hold: a valid `id`, `in.sms === true`, `settings.smsReminders === true`, `gm_sms_settings()`
+is not null, `gm_sms_number()` gives a number, and the date is after today. The text is the template
+`booking_reminder_sms` (saved in `emailTemplates` or the default in `email-templates.json`, body only, filled from
+the same visitor-safe vars as `booking_confirmed`, kept to one line and 320 characters). The default reads:
+"Reminder from {siteName}: your {service} is tomorrow, {date}{time}. To change it, reply to our email. Reply STOP
+to opt out." It goes into the same queue entry as `sms: {to, body}`. The email part is now optional in an entry:
+with the email switch off, the entry holds only `date`, `queuedAt` and `sms`. Confirming again replaces the entry;
+Decline drops it, text included. The reply gains `smsQueued: true|false`. Old pages send no `sms`: nothing changes.
+
+**Timer.** `gm_cron_run($now, $paths, $send, $fetch, $sms)`: the email part works as today, but only when the entry
+has a `to`. The text part follows the same rules on its own fields: from 09:00, tomorrow's entries only, `sms.sentAt`
+when the provider accepts it, `sms.tries` at most three, and the 50-a-run cap counts emails and texts together. The
+past-day purge removes the whole entry, so the number is kept no longer than the booking needs. Counts and the
+heartbeat gain `sms: {sent, failed, waiting}`. `gm_send_sms($to, $body)` reads the provider file at send time
+(removing the file stops all texts at once), then one `hp_curl('POST', 'https://api.twilio.com/2010-04-01/Accounts/<sid>/Messages.json', ...)`
+with HTTP Basic auth and the form fields `To`, `From` (or `MessagingServiceSid`) and `Body`; HTTP 201 is success.
+The host is fixed, so no address from a user or a file is fetched. The token is never logged.
+
+**Tests never reach Twilio.** Unit tests pass a stub `$sms` to `gm_cron_run()`. For `run.sh`, `GM_SMS_LOG_FILE`
+(honoured on the command line only, as `GM_NOW` and `GM_BUSY_FEED_FILE` are) makes `gm_send_sms()` append
+`{to, body}` to that file after the provider file has been read and checked, instead of the request.
+
+**Admin (B46c).** Settings → Reminders gets a second switch, "Text a reminder the day before, to visitors who ask
+for one" (`#cfg-sms`), and a status line from `cron_status`, which gains `sms: {configured, sent, failed, waiting}`
+(`configured` is whether `gm_sms_settings()` is not null; never any value from the file): "Needs the provider file:
+see the README, Text reminders" when it is not. A confirmed card shows "Text queued" when the reply said so (kept as
+`smsQueued` on the booking, an admin write). The template editor lists `booking_reminder_sms` with its body only.
+CSV adds `smsOptIn` after `phone`.
+
+**Public page (B46c).** Under the phone field, `#b-sms-wrap` with the checkbox `#b-sms`, hidden unless
+`config.smsReminders === true`. Ticking it makes the phone field required (`validateForm`). `smsOptIn: true` is
+saved only when ticked; the booking mail to the operator gets `{sms}` ("\nText reminder: yes"). `demo-firebase.js`
+answers `smsQueued` and `cron_status.sms` (configured in the demo).
+
+**Privacy.** `theme-template/privacy.html` adds, in the commented "keep only if" style, that the phone number is
+used for one text the day before when the visitor asks for it, sent through Twilio (a processor, with a link to
+its privacy notice), and deleted from the server's queue after the booking date. README: a "Text reminders"
+section (Twilio account, the secrets file, the switch, cost, STOP handling by Twilio, the privacy line).
+
+**holly-poppins and old themes.** No `SITE_CONFIG` key. Without the provider file or the switch, nothing is queued
+and the checkbox stays hidden; old pages send neither `sms` nor `smsOptIn`; every existing form and reply keeps its
+meaning (`smsQueued` is an extra key).
+
+**Rejected.** Storing the text or its status in Firestore (the timer cannot write it). Credentials in `private/`
+(the timer cannot read it, and the design keeps secrets off Firestore). Sending at Confirm time with a provider's
+scheduled send (ties the design to one provider and leaves nothing to cancel on Decline). A public SMS form (costs
+money per message; only an admin's Confirm can queue one).
+
+**Steps.**
+- B46b: `mailer.php` (`gm_sms_settings`, `gm_sms_number`, `gm_send_sms`, queue at Confirm, timer, counts,
+  `cron_status.sms`), `groveminder-secrets/sms.php.example`, `email-templates.json` `booking_reminder_sms`,
+  `firestore.rules` `smsOptIn` with rules tests, `tests/php/sms_unit.php` (settings checks, numbers, timer rules,
+  stub send, request shape with a stubbed `hp_curl`), `run.sh` end to end with `GM_SMS_LOG_FILE`, mutation entries
+  (the switch, the opt-in, the provider check, CLI-only stub, purge).
+- B46c: the admin switch, status, `sms: true` on Confirm, "Text queued", editor entry, CSV; the public checkbox and
+  `{sms}`; demo answers; `privacy.html`; README; page tests and mutations; CSP hashes.
