@@ -22,7 +22,7 @@ function load($file, $names) {
 
 load("$root/mailer.php", ['fill', 'render_template', 'gm_now', 'gm_valid_id', 'gm_valid_date', 'gm_read_json',
     'gm_write_json', 'gm_with_queue', 'gm_queue_reminder', 'gm_drop_reminder', 'gm_cron_run', 'gm_cron_status', 'gm_cron_key',
-    'gm_busy_import', 'gm_busy_summary', 'gm_busy_upcoming', 'gm_busy_host']);
+    'gm_busy_import', 'gm_busy_summary', 'gm_busy_upcoming', 'gm_busy_host', 'gm_link_line']);
 load("$root/hp-lib.php", ['hp_one_line']);
 function gm_reminder_paths() { return null; }   // as on a host with no writable data folder
 
@@ -178,6 +178,13 @@ $cli = strpos($src, "PHP_SAPI === 'cli' && (\$_SERVER['argv'][1] ?? '') === 'cro
 t('CLI: the cron branch comes before hp_require_post()', $cli !== false && $cli < strpos($src, "\nhp_require_post();"));
 t('cron_status: hp_require_admin() comes first', preg_match("/\\\$form === 'cron_status'\\) \\{\n\s*hp_require_admin\\(\\);\n\s*hp_json\\(gm_cron_status\\(\\)\\);/", $src) === 1);
 t('cron: the key is compared with hash_equals', strpos($src, 'hash_equals($key, $given)') !== false);
+
+// B45 (php-8): the operator's link lines are built by one helper
+$id = 'Ab12Cd34Ef56Gh78Ij90';
+t('B45: gm_link_line builds the line', gm_link_line('Review it', 'https://example.test/', 'admin.html#booking=', $id) === "\n\nReview it: https://example.test/admin.html#booking=$id");
+t('B45: gm_link_line gives nothing without a siteUrl', gm_link_line('Review it', '', 'admin.html#booking=', $id) === '');
+t('B45: gm_link_line gives nothing for a bad id', gm_link_line('Review it', 'https://example.test/', '#quote=', 'short') === ''
+    && gm_link_line('Review it', 'https://example.test/', '#quote=', $id . 'x') === '' && gm_link_line('Review it', 'https://example.test/', '#quote=', [$id]) === '');
 
 array_map('unlink', glob("$dir/*"));
 rmdir($dir);

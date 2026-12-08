@@ -1128,8 +1128,8 @@
  },
  {
   "file": "mailer.php",
-  "find": "{20}$/D', $bookingId",
-  "replace": "{1,40}$/D', $bookingId",
+  "find": "($siteUrl !== '' && gm_valid_id($id)) ?",
+  "replace": "($siteUrl !== '' && is_string($id) && $id !== '') ?",
   "run": "php",
   "why": "B13c: booking id length not checked"
  },
@@ -1909,5 +1909,26 @@
   "replace": "services:     SITE_CONFIG.defaultTestimonials,",
   "run": "pages/demo-core.test.mjs",
   "why": "B44: siteDefaultLists returns the three config lists"
+ },
+ {
+  "file": "mailer.php",
+  "find": "return ($siteUrl !== '' && gm_valid_id",
+  "replace": "return (gm_valid_id",
+  "run": "php",
+  "why": "B45 php-8: gm_link_line() builds a link line without a siteUrl"
+ },
+ {
+  "file": "hp-lib.php",
+  "find": "return ['code' => $code, 'body' => $resp === false ? '' : $resp, 'error' => $err];",
+  "replace": "return ['code' => $code, 'body' => $resp === false ? '' : $resp, 'error' => ''];",
+  "run": "php",
+  "why": "B45 php-10: hp_curl() drops curl's reason (pushGoogle and the token request report it)"
+ },
+ {
+  "file": "cal-push.php",
+  "find": "        hp_json(['ok'=>true,'skipped'=>true]);",
+  "replace": "        echo json_encode(['ok'=>true,'skipped'=>true]);",
+  "run": "php",
+  "why": "B45 php-9: a cal-push reply that bypasses hp_json() loses its JSON Content-Type"
  }
 ]
