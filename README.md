@@ -235,7 +235,7 @@ The code cannot do these two steps. They are settings in the Firebase and Google
       git commit -am "Turn on App Check"; if ($?) { git push }
       ```
 
-   4. Wait a few days, then open App Check → APIs → Cloud Firestore. Nearly all requests must show as verified. Make sure that a booking from the site still emails you. Make sure that the admin's calendar sync and push still work.
+   4. Wait a few days, then open App Check → APIs → Cloud Firestore. Nearly all requests should show as verified. Make sure that a booking from the site still emails you. Make sure that the admin's calendar sync and push still work.
    5. Click **Enforce** for Cloud Firestore. A visitor who has a page from before App Check gets errors until the visitor reloads it.
 
    A site whose `authDomain` is its own domain must also add that domain to `frame-src` in `admin.html`'s CSP (see the v1.2.0 notes).
@@ -289,7 +289,7 @@ The site can email a visitor the day before a confirmed booking. That needs a ti
    From then on, a confirmed booking with an email address and a date after today queues a reminder. Its card shows "Reminder queued". If you decline the booking, the server drops the reminder. The "Day-before reminder" email under Settings → Email templates sets the wording.
 
 4. **Check the status line** under the switch. It shows the timer's last run:
-   - "Last run: 20 minutes ago." The timer works. With an hourly cron line, it must never say more than approximately an hour.
+   - "Last run: 20 minutes ago." The timer works. With an hourly cron line, it should never say more than approximately an hour.
    - "The timer has not run yet: see the README, Day-before reminders." No run has reached `mailer.php`. Check the cron line and its path (or the key, for the URL form).
    - "Couldn't check the reminder timer." The page could not ask the server (offline, or the sign-in expired). Reload the page.
 
@@ -346,7 +346,7 @@ The same hourly cron line from step 10 can also keep the booking calendar clear 
 - An event marked "show as free" (`TRANSP:TRANSPARENT`) or cancelled blocks nothing. A timed event blocks its whole day. The server expands recurring events for the coming year, as in the manual import.
 - The status line under the field shows how many busy days the server found, from which host, and when it last read the feed. If the last read failed, the status line shows the error. A failed read keeps the last good list.
 - The server keeps the address only in the private `groveminder-data` folder (never in Firestore, never sent back to the page). The field shows only the host. The fetch has the same checks as "Sync from Calendar": `https://` only, no private or internal addresses, at most 5 MB.
-- **Privacy.** Anyone can ask the server for the list of busy days, in the same way that anyone can see which days the calendar offers. The list has dates only, never titles or times. But it does show which future days have something in that calendar. Use a calendar that holds only what must block bookings, or mark private events as free.
+- **Privacy.** Anyone can ask the server for the list of busy days, in the same way that anyone can see which days the calendar offers. The list has dates only, never titles or times. But it does show which future days have something in that calendar. Use a calendar that holds only what should block bookings, or mark private events as free.
 - This is separate from **Sync from Calendar** above it. **Sync from Calendar** reads a calendar of the days you *are* available and copies them into the availability grid when you click it.
 
 ## Admin features
@@ -417,7 +417,7 @@ Text written directly in `index.html` is not a key. Edit the page for that text.
 
 ## Privacy
 
-A site that takes names and email addresses must say what it does with them. [`theme-template/privacy.html`](theme-template/privacy.html) is a privacy notice to fill in. It is a plain page with no scripts that loads nothing from elsewhere.
+A site that takes names and email addresses should say what it does with them. [`theme-template/privacy.html`](theme-template/privacy.html) is a privacy notice to fill in. It is a plain page with no scripts that loads nothing from elsewhere.
 
 **Publishing it.**
 
@@ -584,7 +584,7 @@ The Firestore rules do not change. Each theme must set `mailDomain`. If it does 
    Set-Location F:\dev\holly-poppins
    ```
 
-3. Set `mailDomain` to the domain that the site's mail must come from, without `www.` (for example `hollypoppins.com`). This command adds the line above `heroDesc` in `site-config.js`:
+3. Set `mailDomain` to the domain that the site's mail should come from, without `www.` (for example `hollypoppins.com`). This command adds the line above `heroDesc` in `site-config.js`:
 
    ```powershell
    $f = "$PWD\site-config.js"; $t = [System.IO.File]::ReadAllText($f); $t = $t -replace '(?m)^([ \t]*)heroDesc:', ('$1mailDomain: "hollypoppins.com",' + "`r`n" + '$1heroDesc:'); [System.IO.File]::WriteAllText($f, $t)
@@ -632,7 +632,7 @@ The Firestore rules do not change. Each theme must set `mailDomain`. If it does 
       git commit -am "Turn on App Check"; if ($?) { git push }
       ```
 
-   4. Wait a few days, then check App Check → APIs → Cloud Firestore. Nearly all requests must show as verified.
+   4. Wait a few days, then check App Check → APIs → Cloud Firestore. Nearly all requests should show as verified.
       - Make sure that a booking from the site still emails you.
       - Make sure that the admin's calendar sync and push still work. The PHP endpoints pass the page's App Check token on to Firestore.
    5. Click **Enforce** for Cloud Firestore. A visitor who has a page from before App Check gets errors until the visitor reloads it.
