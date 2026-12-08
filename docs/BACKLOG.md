@@ -330,7 +330,8 @@ page, the other has no projects; admin.html needs his password. holly-poppins ha
 README step 8 (reCAPTCHA key, register, watch a few days, then enforce). The demo has no Firebase project: B9 is holly-poppins only.
 Later 2026-12-08: holly-poppins `copy.replyWindow` "within two days" (`256ebfb`, deploy ok); `firestore.rules` published to
 holly-poppins from the CLI. Its nine saved templates are the untouched v1.2.0 defaults: the six changed ones should become
-the v1.4.0 defaults through admin Save (needs Nick's sign-in). B9 still blocked: Google Cloud wants 2SV on that account.
+the v1.4.0 defaults through admin Save: done 20:41 UTC (all 15 types saved, each equal to `email-templates.json`).
+B9 still blocked: Google Cloud wants 2SV on `nick@struppllc.com`, then `gcloud auth login`.
 
 Next: no todo rows left after B47 (B8-B10 wait for the release). Suites on `master` after B46c: pages 503, PHP 571 (plus 348 calendar, 68 reminder, 58 busy and 96 sms unit checks),
 rules 89, CSP ok; setup/tools untouched. `tests/mutations.json` has 290 entries; the B46 ones were run and killed, the full set
