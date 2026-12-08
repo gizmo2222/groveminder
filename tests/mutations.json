@@ -196,7 +196,7 @@
   "why": "loadConfig merges private/rates into services"
  },
  {
-  "file": "admin.html",
+  "file": "site-core.js",
   "find": "if (!s.rate || s.rate.public) return s;",
   "replace": "return s;",
   "run": "pages/admin-config.test.mjs",
@@ -378,7 +378,7 @@
   "why": "addWeekdays skips Saturday"
  },
  {
-  "file": "admin.html",
+  "file": "site-core.js",
   "find": "    if (!s.rate || s.rate.public) return s;",
   "replace": "    return s;",
   "run": "pages/admin-content.test.mjs",
@@ -1888,5 +1888,26 @@
   "replace": "CONTACT_EMAIL = String(cfg.email);",
   "run": "pages/index-forms.test.mjs",
   "why": "B43: a missing email (no longer in DEFAULTS) becomes the text undefined"
+ },
+ {
+  "file": "site-core.js",
+  "find": "replace(/'/g,'&#39;');",
+  "replace": "replace(/'/g,\"'\");",
+  "run": "pages/demo-core.test.mjs",
+  "why": "B44: escHtml must escape the single quote"
+ },
+ {
+  "file": "site-core.js",
+  "find": "String(d.getMonth() + 1).padStart(2, '0')",
+  "replace": "String(d.getMonth()).padStart(2, '0')",
+  "run": "pages/demo-core.test.mjs",
+  "why": "B44: localIso month is one-based"
+ },
+ {
+  "file": "site-core.js",
+  "find": "services:     SITE_CONFIG.defaultServices,",
+  "replace": "services:     SITE_CONFIG.defaultTestimonials,",
+  "run": "pages/demo-core.test.mjs",
+  "why": "B44: siteDefaultLists returns the three config lists"
  }
 ]
