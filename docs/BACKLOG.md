@@ -323,7 +323,7 @@ building" list stays out.
 
 Release v1.4.0 (2026-12-08): annotated tag on `8686a45`, README "Upgrading a live site" has a v1.4.0 section. B10 done: holly-poppins
 `25f7b25` pins v1.4.0; pushed on Nick's yes with his 3 README commits, deploy run 48149207243 succeeded. Left for
-Nick: B9 (console), and publishing the rules to holly-poppins' project (`.	ools\setup.ps1 -Theme ... -DeployRules`) to use the new features.
+Nick: B9 (console), and publishing the rules to holly-poppins' project (`.\tools\setup.ps1 -Theme ... -DeployRules`) to use the new features.
 
 Next: no todo rows left after B47 (B8-B10 wait for the release). Suites on `master` after B46c: pages 503, PHP 571 (plus 348 calendar, 68 reminder, 58 busy and 96 sms unit checks),
 rules 89, CSP ok; setup/tools untouched. `tests/mutations.json` has 290 entries; the B46 ones were run and killed, the full set
