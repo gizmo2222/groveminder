@@ -190,12 +190,10 @@ $vars['deposit'] = $deposit !== '' ? "\n\n" . $deposit : '';
 // sets it to '' and every other copy builds from that. No valid id or no siteUrl: no line.
 $bookingId = is_string($in['id'] ?? null) ? $in['id'] : '';
 $siteUrl   = hp_site_config()['siteUrl'];
-$vars['bookingLink'] = ($form === 'booking' && $siteUrl !== '' && preg_match('/^[A-Za-z0-9]{20}$/D', $bookingId))
-    ? "\n\nReview it: " . $siteUrl . 'admin.html#booking=' . $bookingId : '';
+$vars['bookingLink'] = $form === 'booking' ? gm_link_line('Review it', $siteUrl, 'admin.html#booking=', $bookingId) : '';
 // B33: the same for a rate request, whose id is the quote's (a 20-character token). The
 // operator's copy only; visitor_copy_vars() clears it.
-$vars['requestLink'] = ($form === 'rates' && $siteUrl !== '' && preg_match('/^[A-Za-z0-9]{20}$/D', $bookingId))
-    ? "\n\nAnswer it with a quote: " . $siteUrl . 'admin.html#quote=' . $bookingId : '';
+$vars['requestLink'] = $form === 'rates' ? gm_link_line('Answer it with a quote', $siteUrl, 'admin.html#quote=', $bookingId) : '';
 // B33: the quote the admin sends (quote_offer). The admin typed the price and the note, so
 // admin_copy_vars() passes them on; every other copy gets ''. The link is the quote's id on
 // the public page; without siteUrl or a valid id there is none, and the text says to reply.
@@ -206,13 +204,12 @@ if ($form === 'quote_offer') {
     $quote['quoteNote'] = $note !== '' ? "\n\n" . $note : '';
     $until = is_string($raw['validUntil'] ?? null) ? $raw['validUntil'] : '';
     $quote['validUntil'] = gm_valid_date($until) ? $until : '';
-    $quote['quoteLink'] = ($siteUrl !== '' && preg_match('/^[A-Za-z0-9]{20}$/D', $bookingId))
-        ? "\n\nSee and accept it here: " . $siteUrl . '#quote=' . $bookingId : '';
+    $quote['quoteLink'] = gm_link_line('See and accept it here', $siteUrl, '#quote=', $bookingId);
 }
 if ($accepted !== null) {
     $quote['price'] = hp_one_line($accepted['price'] ?? '', 40);
     $bid = $accepted['bookingId'] ?? '';
-    $vars['bookingLink'] = ($siteUrl !== '' && gm_valid_id($bid)) ? "\n\nReview it: " . $siteUrl . 'admin.html#booking=' . $bid : '';
+    $vars['bookingLink'] = gm_link_line('Review it', $siteUrl, 'admin.html#booking=', $bid);
 }
 $vars += $quote;
 
@@ -322,6 +319,12 @@ function gm_now($zone = null) {
 
 function gm_valid_id($id) {
     return is_string($id) && preg_match('/^[A-Za-z0-9]{20}$/D', $id) === 1;
+}
+
+// B45: one link line for the operator's mails, "\n\n<label>: <siteUrl><path><id>", or ''
+// without a siteUrl or a valid 20-character id (bookingLink, requestLink, quoteLink).
+function gm_link_line($label, $siteUrl, $path, $id) {
+    return ($siteUrl !== '' && gm_valid_id($id)) ? "\n\n{$label}: " . $siteUrl . $path . $id : '';
 }
 
 // B33c: quotes/<id> read with no token (the rules let anyone get one quote by its id).

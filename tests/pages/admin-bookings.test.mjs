@@ -439,6 +439,23 @@ test('calPush caldav payload prefers the calendar address and omits empty login'
     page.close();
 });
 
+test('B41: the exact-host setting is sent with a push and a discovery only when ticked', async () => {
+    const { page, state } = await open();
+    page.eval(`calConfig.method = 'caldav'; calConfig.caldavUrl = 'https://srv/'; calConfig.caldavExactHost = true`);
+    await page.window.calPush(B('x'));
+    assert.deepEqual(cal(state)[0].body.cal, { caldavUrl: 'https://srv/', caldavExactHost: true });
+    fill(page, '#cal-caldav-url', 'https://dav.host.example/');
+    click(page, '#findCalendarsBtn');
+    await page.settle(10);
+    assert.equal(cal(state)[1].body.method, 'caldav_discover');
+    assert.equal(cal(state)[1].body.cal.caldavExactHost, undefined, 'unticked: not sent');
+    page.$('#cal-caldav-exact').checked = true;
+    click(page, '#findCalendarsBtn');
+    await page.settle(10);
+    assert.deepEqual(cal(state)[2].body.cal, { caldavUrl: 'https://dav.host.example/', caldavExactHost: true });
+    page.close();
+});
+
 test('calPush results: added, skipped, server error, thrown error', async () => {
     const state = mk();
     const { page } = await open({}, state);
@@ -472,8 +489,12 @@ test('loadCalConfig fills the form from private/calendar; defaults otherwise', a
     assert.equal(v('cal-caldav-cal'), 'https://c/1');
     assert.equal(v('cfg-ical'), 'https://i/x.ics');
     assert.equal(v('cal-caldav-url'), 'https://caldav.icloud.com/', 'default fills the gap');
+    assert.equal(page.$('#cal-caldav-exact').checked, false, 'B41: off unless saved');
     assert.equal(v('cal-google-id'), 'primary');
     assert.equal(page.eval('calLoaded'), true);
+    const { page: p3 } = await open({ seed: { private: { calendar: { ...saved, caldavExactHost: true } } } });
+    assert.equal(p3.$('#cal-caldav-exact').checked, true, 'B41: a saved true ticks the box');
+    p3.close();
     const { page: p2 } = await open();
     assert.equal(p2.$('#cal-method').value, 'none');
     assert.equal(p2.eval('calLoaded'), true, 'a missing doc still counts as loaded');
@@ -506,8 +527,11 @@ test('harvestCalUI trims fields and defaults the Google calendar id', async () =
     page.window.harvestCalUI();
     assert.deepEqual(JSON.parse(page.eval('JSON.stringify(calConfig)')), {
         method: 'google', email: 'a@b.c', googleJson: '{"k":1}', googleCalId: 'primary',
-        caldavUrl: 'https://u/', caldavUser: 'usr', caldavPass: 'pw', caldavCal: 'https://c', icalUrl: 'https://i.ics',
+        caldavUrl: 'https://u/', caldavUser: 'usr', caldavPass: 'pw', caldavCal: 'https://c', caldavExactHost: false, icalUrl: 'https://i.ics',
     });
+    page.$('#cal-caldav-exact').checked = true;
+    page.window.harvestCalUI();
+    assert.equal(page.eval('calConfig.caldavExactHost'), true);
     page.close();
 });
 

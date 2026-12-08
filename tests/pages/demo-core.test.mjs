@@ -259,6 +259,22 @@ test('auth: signOut notifies listeners with null, signIn signs back in', async (
     page.close();
 });
 
+test('auth: the function onAuthStateChanged returns removes the listener (B40)', async () => {
+    const page = await loadPage('index.html', { now: NOW });
+    const auth = page.window.firebase.auth();
+    const seen = [];
+    const kept = [];
+    const unsub = auth.onAuthStateChanged(u => seen.push(u && u.uid));
+    auth.onAuthStateChanged(u => kept.push(u && u.uid));
+    await page.settle(5);
+    unsub();
+    unsub();   // a second call is harmless
+    await auth.signOut();
+    assert.deepEqual(seen, ['demo']);
+    assert.deepEqual(kept, ['demo', null]);
+    page.close();
+});
+
 test('demo mode off: no firebase stand-in, no banner, nothing seeded', async () => {
     let fb = 'unset';
     const page = await loadPage('index.html', { now: NOW, config: { demo: false }, beforeApp: w => { fb = w.firebase; } });
@@ -678,5 +694,51 @@ test('startAppCheck: a script that fails to load warns and resolves', async () =
     };
     await page.window.startAppCheck();
     assert.ok(page.logs.some(l => l[0] === 'warn' && /App Check script failed to load/.test(String(l[1]))));
+    page.close();
+});
+
+// ── B44: shared page helpers in site-core.js ──────────────────────
+test('B44: escHtml escapes the five characters and reads null, undefined and numbers', async () => {
+    const page = await loadPage('index.html', { now: NOW });
+    const e = page.window.escHtml;
+    assert.equal(e(`<a href="x" t='y'>&</a>`), '&lt;a href=&quot;x&quot; t=&#39;y&#39;&gt;&amp;&lt;/a&gt;');
+    assert.equal(e(null), '');
+    assert.equal(e(undefined), '');
+    assert.equal(e(0), '0');
+    assert.equal(e(42), '42');
+    page.close();
+});
+
+test('B44: localIso gives the local date at 23:30, not the UTC one', async () => {
+    const page = await loadPage('index.html', { now: NOW });
+    const D = page.window.Date;
+    assert.equal(page.window.localIso(new D(2026, 2, 15, 23, 30)), '2026-03-15');
+    assert.equal(page.window.localIso(new D(2026, 0, 5, 0, 5)), '2026-01-05');
+    page.close();
+});
+
+test('B44: publicService drops a hidden rate, keeps a public or missing one, never mutates', async () => {
+    const page = await loadPage('index.html', { now: NOW });
+    const ps = page.window.publicService;
+    const none = { name: 'A' };
+    const pub = { name: 'B', rate: { public: true, base: '9' } };
+    const hid = { name: 'C', icon: 'x', rate: { public: false, base: '9' } };
+    assert.equal(ps(none), none);
+    assert.equal(ps(pub), pub);
+    assert.deepEqual(JSON.parse(JSON.stringify(ps(hid))), { name: 'C', icon: 'x' });
+    assert.equal(hid.rate.base, '9');
+    page.close();
+});
+
+test('B44: siteDefaultLists returns a fresh object each call with the SITE_CONFIG lists', async () => {
+    const page = await loadPage('index.html', { now: NOW });
+    const w = page.window;
+    const cfg = w.eval('SITE_CONFIG');
+    const a = w.siteDefaultLists(), b = w.siteDefaultLists();
+    assert.notEqual(a, b);
+    assert.deepEqual(Object.keys(a), ['services', 'testimonials', 'faq']);
+    assert.equal(a.services, cfg.defaultServices);
+    assert.equal(a.testimonials, cfg.defaultTestimonials);
+    assert.equal(a.faq, cfg.defaultFaq);
     page.close();
 });

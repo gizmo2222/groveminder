@@ -21,8 +21,9 @@ function fail($code, $msg) {
 $in  = hp_input();
 $url = trim(is_string($in['url'] ?? null) ? $in['url'] : '');
 if (!$url) fail(400, 'Missing url');
-if (!filter_var($url, FILTER_VALIDATE_URL) || !preg_match('#^https://#i', $url)) fail(400, 'Please use an https:// calendar link.');
 
+// gm_check_url() (called first by gm_fetch_following, before any lookup) refuses a URL that
+// is not https:// with 400 'Please use an https:// calendar link.', so no second check here.
 $result = gm_fetch_following($url);
 if (!isset($result['body'])) fail($result['status'], $result['error']);
 $body = $result['body'];

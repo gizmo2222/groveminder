@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-djz+6YaOO7EAPxk/mXW2SC09PU2415c79Q38IALkNm8=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-5mENE7PHkSUh5F6M6WyYdG723KS9a+1koe2ok4/WCxs=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1070,6 +1070,10 @@
                         <input type="url" id="cal-caldav-cal" placeholder="https://p12-caldav.icloud.com/dav/principals/...">
                         <p class="field-hint">Use "Find my calendars" then click "Use this" next to the calendar you want.</p>
                     </div>
+                    <div class="field-group">
+                        <label class="switch-label"><input type="checkbox" id="cal-caldav-exact"> Send my password only to this exact host</label>
+                        <p class="field-hint">Turn this on when your CalDAV server is on a subdomain your web host gives each customer. Leave it off for iCloud, which moves between caldav.icloud.com and pNN-caldav.icloud.com.</p>
+                    </div>
                 </div>
 
                 <h2 class="section-heading">Reminders</h2>
@@ -1238,9 +1242,7 @@ const DEFAULTS = {
     availableParts: {},   // B32: part-days only, "am" or "pm"; a listed day not here is all day
     reminders: false,
     theme:        SITE_CONFIG.theme || 'grove',
-    testimonials: SITE_CONFIG.defaultTestimonials,
-    faq:          SITE_CONFIG.defaultFaq,
-    services:     SITE_CONFIG.defaultServices
+    ...siteDefaultLists()
 };
 
 let config = JSON.parse(JSON.stringify(DEFAULTS));
@@ -1345,13 +1347,6 @@ async function loadConfig() {
 let ratesLoaded = false;
 let settingsLoaded = false;   // saving before these load would overwrite real data with defaults
 let calLoaded = false;
-
-// The copy of a service that goes in the public settings
-function publicService(s) {
-    if (!s.rate || s.rate.public) return s;
-    const { rate, ...rest } = s;
-    return rest;
-}
 
 async function saveConfig() {
     // Saving without the private rates would wipe them
@@ -1849,11 +1844,6 @@ const MAX_EVENT_DAYS = 366;
 // A recurring event stops after this many occurrences in the window (B28).
 const MAX_RRULE_OCCURRENCES = 500;
 
-// Local calendar date as YYYY-MM-DD (toISOString would give the UTC date)
-function localIso(d) {
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
 // Local noon of a YYYY-MM-DD date, n days on (noon keeps DST shifts off the date)
 function noonDate(iso, n = 0) {
     const d = new Date(iso + 'T12:00:00');
@@ -2255,6 +2245,7 @@ document.getElementById('addFaqBtn').addEventListener('click', () => {
 const CAL_DEFAULTS = {
     method: 'none', email: '', googleJson: '', googleCalId: 'primary',
     caldavUrl: 'https://caldav.icloud.com/', caldavUser: '', caldavPass: '', caldavCal: '',
+    caldavExactHost: false,   // B41: the password goes only to the exact CalDAV host
     icalUrl: ''   // secret address: it shows the whole calendar, so never in public settings
 };
 let calConfig = { ...CAL_DEFAULTS };
@@ -2281,6 +2272,7 @@ function populateCalUI() {
     document.getElementById('cal-caldav-user').value = calConfig.caldavUser  || '';
     document.getElementById('cal-caldav-pass').value = calConfig.caldavPass  || '';
     document.getElementById('cal-caldav-cal').value  = calConfig.caldavCal   || '';
+    document.getElementById('cal-caldav-exact').checked = calConfig.caldavExactHost === true;
     document.getElementById('cfg-ical').value        = calConfig.icalUrl     || '';
     updateCalFields();
 }
@@ -2294,6 +2286,7 @@ function harvestCalUI() {
     calConfig.caldavUser  = document.getElementById('cal-caldav-user').value.trim();
     calConfig.caldavPass  = document.getElementById('cal-caldav-pass').value.trim();
     calConfig.caldavCal   = document.getElementById('cal-caldav-cal').value.trim();
+    calConfig.caldavExactHost = document.getElementById('cal-caldav-exact').checked;
     calConfig.icalUrl     = document.getElementById('cfg-ical').value.trim();
 }
 
@@ -2317,6 +2310,7 @@ document.getElementById('findCalendarsBtn').addEventListener('click', async () =
     const url  = document.getElementById('cal-caldav-url').value.trim()  || CAL_DEFAULTS.caldavUrl;
     const user = document.getElementById('cal-caldav-user').value.trim();
     const pass = document.getElementById('cal-caldav-pass').value.trim();
+    const exact = document.getElementById('cal-caldav-exact').checked;
     // Empty is fine when the server has a calendar file (groveminder-secrets/calendar.php): it supplies the login.
 
     const btn    = document.getElementById('findCalendarsBtn');
@@ -2329,7 +2323,7 @@ document.getElementById('findCalendarsBtn').addEventListener('click', async () =
         const resp = await fetch('cal-push.php', {
             method:  'POST',
             headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
-            body:    JSON.stringify({ method: 'caldav_discover', booking: {}, cal: { caldavUrl: url, ...(user && { caldavUser: user }), ...(pass && { caldavPass: pass }) } }),
+            body:    JSON.stringify({ method: 'caldav_discover', booking: {}, cal: { caldavUrl: url, ...(user && { caldavUser: user }), ...(pass && { caldavPass: pass }), ...(exact && { caldavExactHost: true }) } }),
         });
         const data = await resp.json();
         if (!data.ok) throw new Error(data.error || 'Unknown error');
@@ -2534,10 +2528,6 @@ function noteHtml(text, isError) {
 function showPendingEmptyIfNone() {
     const el = document.getElementById('pending-list');
     if (!el.querySelector('.testimonial-admin-card')) el.innerHTML = noteHtml('No pending submissions.');
-}
-
-function escHtml(str) {
-    return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 
 // The PHP endpoints only act for a signed-in admin; they check this token
@@ -2905,6 +2895,7 @@ async function calPush(booking) {
         payload.cal.caldavUrl  = calConfig.caldavCal || calConfig.caldavUrl;
         if (calConfig.caldavUser) payload.cal.caldavUser = calConfig.caldavUser;
         if (calConfig.caldavPass) payload.cal.caldavPass = calConfig.caldavPass;
+        if (calConfig.caldavExactHost === true) payload.cal.caldavExactHost = true;
     }
 
     try {

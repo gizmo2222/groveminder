@@ -27,12 +27,11 @@
 
     // Sample content, relative to today so the calendar is never stale
     function seed() {
-        // Local calendar date as YYYY-MM-DD, like the pages' localIso() (toISOString is UTC)
+        // Local calendar date as YYYY-MM-DD (localIso() is in site-core.js; toISOString is UTC)
         const day = n => {
             const d = new Date();
             d.setDate(d.getDate() + n);
-            const p = v => String(v).padStart(2, '0');
-            return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+            return localIso(d);
         };
         const now = Date.now();
         const available = [2, 3, 5, 8, 9, 10, 12, 15, 16, 17, 19, 22, 23, 24, 26, 29, 30].map(day);
@@ -46,11 +45,7 @@
             availableParts: { [available[3]]: 'am', [available[5]]: 'pm' },
             theme: SITE_CONFIG.theme || 'grove',
             // Like a real save: rates that aren't public stay out of config
-            services: SITE_CONFIG.defaultServices.map(s => {
-                if (!s.rate || s.rate.public) return s;
-                const { rate, ...rest } = s;
-                return rest;
-            }),
+            services: SITE_CONFIG.defaultServices.map(publicService),
             faq: SITE_CONFIG.defaultFaq,
             testimonials: SITE_CONFIG.demoTestimonials || [],
         }});
@@ -191,7 +186,11 @@
     const listeners = [];
     const auth = {
         currentUser: DEMO_USER,
-        onAuthStateChanged(fn) { listeners.push(fn); setTimeout(() => fn(auth.currentUser), 0); return () => {}; },
+        onAuthStateChanged(fn) {
+            listeners.push(fn);
+            setTimeout(() => fn(auth.currentUser), 0);
+            return () => { const i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); };
+        },
         async signInWithEmailAndPassword() { auth.currentUser = DEMO_USER; listeners.forEach(fn => fn(DEMO_USER)); return { user: DEMO_USER }; },
         async signOut() { auth.currentUser = null; listeners.forEach(fn => fn(null)); },
     };
@@ -331,6 +330,6 @@
         setBarHeight();
         if (window.ResizeObserver) new ResizeObserver(setBarHeight).observe(bar);
     }
-    if (document.body) addBanner();
-    else document.addEventListener('DOMContentLoaded', addBanner);
+    // Both pages load this script at the end of <body>, so the body is already there.
+    addBanner();
 })();

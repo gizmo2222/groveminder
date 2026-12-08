@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5pw5ArVbHNvcNcV6Ug1cF2ypwP5Ayep1tJtrUzaq+70=' 'sha256-64dqFsMMvJt7n4ZQpQhSsduKQ9orCVoYzYV7P6maZCc=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5pw5ArVbHNvcNcV6Ug1cF2ypwP5Ayep1tJtrUzaq+70=' 'sha256-psKHUKrMkOAQGKGEnpb6Luh4pwKvwyuPToCsXaJu8PM=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1299,16 +1299,10 @@ const appCheckReady = startAppCheck();   // optional, see site-config.js
 const db = firebase.firestore();
 
 // ── Defaults ───────────────────────────────────────────────────
-const DEFAULTS = {
-    email:         '',
-    venmoHandle:   '',
-    cashappHandle: '',
-    zelleHandle:   '',
-    availableDates: [],
-    services:     SITE_CONFIG.defaultServices,
-    testimonials: SITE_CONFIG.defaultTestimonials,
-    faq:          SITE_CONFIG.defaultFaq,
-};
+// Only the lists a new site shows before its first save. The other settings
+// (email, venmoHandle, cashappHandle, zelleHandle, availableDates, availableParts,
+// theme) come from config/settings; applyConfig() treats a missing one as empty.
+const DEFAULTS = siteDefaultLists();
 
 let AVAILABLE_DATES = [];
 let BUSY_DATES = new Set();   // days the operator's busy calendar blocks (B30), never offered
@@ -1318,11 +1312,6 @@ let SERVICE_REPEAT = new Set();      // names of the services that offer repeat 
 const REPEATS = ['weekly', 'fortnightly', 'monthly'];
 let AVAILABLE_PARTS = {};            // B32: part-days only, "am" or "pm"; a listed day not here is all day
 const DAY_PARTS = ['am', 'pm'];
-
-// Local calendar date as YYYY-MM-DD (toISOString would give the UTC date).
-function localIso(d) {
-    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-}
 
 async function loadConfig() {
     let cfg = DEFAULTS;
@@ -1386,21 +1375,21 @@ function applyConfig(cfg) {
     document.getElementById('servicesGrid').innerHTML = active.map(s => {
         const r = s.rate;
         const rateHtml = (r && r.public && r.base)
-            ? `<p class="service-rate">$${esc(r.base)}${esc(siteCopy('ratePerHour'))}${r.min ? ' · ' + esc(r.min) + ' ' + esc(siteCopy('rateMinHours')) : ''}${r.notes ? '<span class="service-rate-note">' + esc(r.notes) + '</span>' : ''}</p>`
+            ? `<p class="service-rate">$${escHtml(r.base)}${escHtml(siteCopy('ratePerHour'))}${r.min ? ' · ' + escHtml(r.min) + ' ' + escHtml(siteCopy('rateMinHours')) : ''}${r.notes ? '<span class="service-rate-note">' + escHtml(r.notes) + '</span>' : ''}</p>`
             : '';
         return `
         <div class="service-card">
-            <span class="service-icon">${esc(s.icon)}</span>
-            <h3 class="service-name">${esc(s.name)}</h3>
-            <p class="service-desc">${esc(s.desc)}</p>
+            <span class="service-icon">${escHtml(s.icon)}</span>
+            <h3 class="service-name">${escHtml(s.name)}</h3>
+            <p class="service-desc">${escHtml(s.desc)}</p>
             ${rateHtml}
         </div>`;
     }).join('');
 
     // Service dropdowns
-    const opts = ['<option value="">' + esc(siteCopy('selectOption')) + '</option>',
-        ...active.map(s => `<option>${esc(s.name)}</option>`),
-        '<option>' + esc(siteCopy('otherOption')) + '</option>'
+    const opts = ['<option value="">' + escHtml(siteCopy('selectOption')) + '</option>',
+        ...active.map(s => `<option>${escHtml(s.name)}</option>`),
+        '<option>' + escHtml(siteCopy('otherOption')) + '</option>'
     ].join('');
     document.getElementById('b-service').innerHTML  = opts;
     document.getElementById('ra-service').innerHTML = opts;
@@ -1421,17 +1410,17 @@ function applyConfig(cfg) {
         ? approved.map(t => `
         <div class="testimonial-card">
             <div class="testimonial-stars">${'★'.repeat(Math.max(1, Math.min(5, t.stars || 5)))}</div>
-            <p class="testimonial-quote">"${esc(t.quote)}"</p>
-            <p class="testimonial-author">${esc(t.name)}</p>
-            <p class="testimonial-role">${esc(t.role)}</p>
+            <p class="testimonial-quote">"${escHtml(t.quote)}"</p>
+            <p class="testimonial-author">${escHtml(t.name)}</p>
+            <p class="testimonial-role">${escHtml(t.role)}</p>
         </div>`).join('')
-        : `<p class="testimonials-empty">${esc(siteCopy('testimonialsEmpty'))}</p>`;
+        : `<p class="testimonials-empty">${escHtml(siteCopy('testimonialsEmpty'))}</p>`;
 
     // FAQ
     document.getElementById('faqList').innerHTML = (arr(cfg.faq) || arr(DEFAULTS.faq) || []).map(item => `
         <div class="faq-item">
-            <button class="faq-question">${esc(item.q)} <span class="arrow">▾</span></button>
-            <div class="faq-answer"><div class="faq-answer-inner">${esc(item.a)}</div></div>
+            <button class="faq-question">${escHtml(item.q)} <span class="arrow">▾</span></button>
+            <div class="faq-answer"><div class="faq-answer-inner">${escHtml(item.a)}</div></div>
         </div>`).join('');
     initFaqAccordion();
 
@@ -1513,10 +1502,6 @@ function showSendError(form, successId) {
 }
 function clearSendError(form) {
     form.querySelector('.send-error')?.remove();
-}
-
-function esc(str) {
-    return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 
 // ── Spam trap ──────────────────────────────────────────────────────
@@ -1957,12 +1942,12 @@ function quoteState(q) {
 function quoteFacts(q) {
     const until = quoteMillis(q.expiresAt);
     const rows = [
-        ['quoteService', esc(q.service)],
-        ['quotePrice', `<span class="quote-price">${esc(q.price)}</span>`],
-        ...(q.note ? [['quoteNote', esc(q.note)]] : []),
-        ...(Number.isFinite(until) ? [['quoteUntil', esc(shortDate(localIso(new Date(until))))]] : []),
+        ['quoteService', escHtml(q.service)],
+        ['quotePrice', `<span class="quote-price">${escHtml(q.price)}</span>`],
+        ...(q.note ? [['quoteNote', escHtml(q.note)]] : []),
+        ...(Number.isFinite(until) ? [['quoteUntil', escHtml(shortDate(localIso(new Date(until))))]] : []),
     ];
-    return '<dl class="quote-facts">' + rows.map(([k, v]) => `<dt>${esc(siteCopy(k))}</dt><dd>${v}</dd>`).join('') + '</dl>';
+    return '<dl class="quote-facts">' + rows.map(([k, v]) => `<dt>${escHtml(siteCopy(k))}</dt><dd>${v}</dd>`).join('') + '</dl>';
 }
 function renderQuote(id, q) {
     const state = quoteState(q);
@@ -1970,10 +1955,10 @@ function renderQuote(id, q) {
     OPEN_QUOTE = state === 'open' ? { id, q } : null;
     title.textContent = siteCopy(state === 'open' ? 'quoteTitle' : state === 'accepted' ? 'quoteAcceptedTitle' : 'quoteClosedTitle');
     if (state === 'closed') {
-        body.innerHTML = `<p class="quote-status">${esc(siteCopy('quoteClosed'))} <a href="#rates">${esc(siteCopy('quoteRatesLink'))}</a>.</p>`;
+        body.innerHTML = `<p class="quote-status">${escHtml(siteCopy('quoteClosed'))} <a href="#rates">${escHtml(siteCopy('quoteRatesLink'))}</a>.</p>`;
     } else {
         const date = /^\d{4}-\d{2}-\d{2}$/.test(q.acceptedDate || '') ? shortDate(q.acceptedDate) : '';
-        const already = state === 'accepted' ? `<p class="quote-status">${esc(siteCopy('quoteAlready').replace('{date}', date))}</p>` : '';
+        const already = state === 'accepted' ? `<p class="quote-status">${escHtml(siteCopy('quoteAlready').replace('{date}', date))}</p>` : '';
         body.innerHTML = already + quoteFacts(q);
     }
     document.getElementById('qt-date-label').textContent = siteCopy('quoteDateLabel');

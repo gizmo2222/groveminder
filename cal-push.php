@@ -9,7 +9,6 @@ require __DIR__ . '/hp-lib.php';
 hp_require_post();
 hp_require_admin();
 if (!hp_rate_limit('cal-push', 60, 86400, false)) hp_json(['ok'=>false,'error'=>'Too many calendar pushes today.'], 429);
-header('Content-Type: application/json');
 $input = hp_input();
 
 $method  = $input['method']  ?? 'none';
@@ -167,6 +166,11 @@ function calPushRecipient($secrets, $token) {
 
 $noCaldavLogin = 'No CalDAV username or password. Add them in Settings, or in the server calendar file.';
 
+// B41: true when the password may go only to the exact host of the CalDAV address, never
+// to a sibling under its domain (a provider that gives each customer a subdomain). Set
+// from caldavExactHost in the server calendar file or the saved settings; it only tightens.
+$caldavExactHost = false;
+
 const CALDAV_MAX_BYTES = 1048576;
 const CALDAV_MAX_REDIRECTS = 3;
 
@@ -195,50 +199,59 @@ function caldavRequest($method, $url, $user, $pass, $body = null, $extraHeaders 
         foreach ($ips as $ip) {
             if (!gm_ip_is_public($ip)) return ['body'=>'', 'code'=>0, 'error'=>'That calendar address points to a private or internal network, so it cannot be used.'];
         }
-        $host = trim($p['host'], '[]');
-        $port = $p['port'] ?? 443;
-        $location = '';
-        $limit = CALDAV_MAX_BYTES; $got = 0; $toobig = false; $buf = '';
-        $ch = curl_init($url);
-        $opts = [
-            CURLOPT_CUSTOMREQUEST  => $method,
-            CURLOPT_HTTPHEADER     => $headers,
-            CURLOPT_USERPWD        => "{$user}:{$pass}",
-            CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_PROXY          => '',
-            CURLOPT_PROTOCOLS      => CURLPROTO_HTTPS,
-            CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_TIMEOUT        => 15,
-            CURLOPT_WRITEFUNCTION  => function ($c, $chunk) use (&$got, &$toobig, &$buf, $limit) {
-                $got += strlen($chunk);
-                if ($got > $limit) { $toobig = true; $buf = ''; return 0; }
-                $buf .= $chunk;
-                return strlen($chunk);
-            },
-            CURLOPT_HEADERFUNCTION => function ($c, $line) use (&$location) {
-                if (stripos($line, 'location:') === 0) $location = trim(substr($line, 9));
-                return strlen($line);
-            },
-        ];
-        if (!filter_var($host, FILTER_VALIDATE_IP)) {
-            $ip = $ips[0];
-            $opts[CURLOPT_RESOLVE] = ["{$host}:{$port}:" . (strpos($ip, ':') !== false ? "[{$ip}]" : $ip)];
-        }
-        curl_setopt_array($ch, $opts);
-        if ($body !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
-        curl_exec($ch);
-        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $err  = curl_error($ch);
-        curl_close($ch);
-        if ($toobig) return ['body'=>'', 'code'=>$code, 'error'=>'The CalDAV reply was larger than 1 MB, so it was not read.'];
-        if ($code >= 300 && $code < 400 && $location !== '') {
-            try { $url = absoluteUrl($location, $url); }
+        $r = caldavHop($method, $url, $p, $ips[0], $headers, $user, $pass, $body);
+        if ($r['toobig']) return ['body'=>'', 'code'=>$r['code'], 'error'=>'The CalDAV reply was larger than 1 MB, so it was not read.'];
+        if ($r['code'] >= 300 && $r['code'] < 400 && $r['location'] !== '') {
+            try { $url = absoluteUrl($r['location'], $url); }
             catch (RuntimeException $e) { return ['body'=>'', 'code'=>0, 'error'=>'The CalDAV server redirected to a different host, so your password was not sent there.']; }
-            continue;
+            continue;   // the next hop sends the same method, headers and body again
         }
-        return ['body'=>$buf, 'code'=>$code, 'error'=>$err];
+        return ['body'=>$r['body'], 'code'=>$r['code'], 'error'=>$r['error']];
     }
     return ['body'=>'', 'code'=>0, 'error'=>'The CalDAV server redirected too many times.'];
+}
+
+// One hop of caldavRequest(): HTTPS only, pinned to $ip (already checked), no proxy,
+// reply capped at 1 MB, redirects never followed by libcurl. B42: libcurl's own
+// follow drops a PUT body on a redirect but keeps our Content-Length header, so the
+// server waits for a body that never comes. caldavRequest() follows by hand and sends
+// the body again on every hop instead. Split out so a test can stand in for it.
+function caldavHop($method, $url, $p, $ip, $headers, $user, $pass, $body) {
+    $host = trim($p['host'], '[]');
+    $port = $p['port'] ?? 443;
+    $location = '';
+    $limit = CALDAV_MAX_BYTES; $got = 0; $toobig = false; $buf = '';
+    $ch = curl_init($url);
+    $opts = [
+        CURLOPT_CUSTOMREQUEST  => $method,
+        CURLOPT_HTTPHEADER     => $headers,
+        CURLOPT_USERPWD        => "{$user}:{$pass}",
+        CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_PROXY          => '',
+        CURLOPT_PROTOCOLS      => CURLPROTO_HTTPS,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_TIMEOUT        => 15,
+        CURLOPT_WRITEFUNCTION  => function ($c, $chunk) use (&$got, &$toobig, &$buf, $limit) {
+            $got += strlen($chunk);
+            if ($got > $limit) { $toobig = true; $buf = ''; return 0; }
+            $buf .= $chunk;
+            return strlen($chunk);
+        },
+        CURLOPT_HEADERFUNCTION => function ($c, $line) use (&$location) {
+            if (stripos($line, 'location:') === 0) $location = trim(substr($line, 9));
+            return strlen($line);
+        },
+    ];
+    if (!filter_var($host, FILTER_VALIDATE_IP)) {
+        $opts[CURLOPT_RESOLVE] = ["{$host}:{$port}:" . (strpos($ip, ':') !== false ? "[{$ip}]" : $ip)];
+    }
+    curl_setopt_array($ch, $opts);
+    if ($body !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
+    curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err  = curl_error($ch);
+    curl_close($ch);
+    return ['code'=>$code, 'body'=>$buf, 'location'=>$location, 'toobig'=>$toobig, 'error'=>$err];
 }
 
 function xpathFor($xml, $ns) {
@@ -272,12 +285,14 @@ function caldavRegistrableDomain($host) {
 }
 
 // Credentials may go to the configured CalDAV host, or to a host under its
-// registrable domain (iCloud moves from caldav.icloud.com to pNN-caldav.icloud.com).
+// registrable domain (iCloud moves from caldav.icloud.com to pNN-caldav.icloud.com),
+// unless $caldavExactHost asks for the exact host only (B41).
 function caldavHostAllowed($host, $configuredHost) {
     $host = strtolower(rtrim((string)$host, '.'));
     $conf = strtolower(rtrim((string)$configuredHost, '.'));
     if ($host === '' || $conf === '') return false;
     if ($host === $conf) return true;
+    if (($GLOBALS['caldavExactHost'] ?? false) === true) return false;
     if (filter_var($conf, FILTER_VALIDATE_IP) || filter_var(trim($conf, '[]'), FILTER_VALIDATE_IP)) return false;
     $suffix = '.' . caldavRegistrableDomain($conf);
     return strlen($host) > strlen($suffix) && substr($host, -strlen($suffix)) === $suffix;
@@ -368,18 +383,8 @@ function pushCaldav($url, $user, $pass, $ical) {
 
 // One POST to Google's token endpoint. Split out so a test can stand in for it.
 function googleTokenRequest($jwt) {
-    $ch = curl_init('https://oauth2.googleapis.com/token');
-    curl_setopt_array($ch, [
-        CURLOPT_POST           => true,
-        CURLOPT_POSTFIELDS     => http_build_query(['grant_type'=>'urn:ietf:params:oauth:grant-type:jwt-bearer','assertion'=>$jwt]),
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT        => 15,
-    ]);
-    $body = curl_exec($ch);
-    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $err  = curl_error($ch);
-    curl_close($ch);
-    return ['body'=>$body, 'code'=>$code, 'error'=>$err];
+    return hp_curl('POST', 'https://oauth2.googleapis.com/token', [],
+        http_build_query(['grant_type'=>'urn:ietf:params:oauth:grant-type:jwt-bearer','assertion'=>$jwt]), 15);
 }
 
 // Returns ['token' => ...] or ['error' => the reason Google (or curl) gave].
@@ -459,18 +464,8 @@ function pushGoogle($saJson, $calId, $booking) {
     $event = googleEventBody($booking);
 
     $url = 'https://www.googleapis.com/calendar/v3/calendars/' . urlencode($calId ?: 'primary') . '/events';
-    $ch  = curl_init($url);
-    curl_setopt_array($ch, [
-        CURLOPT_POST           => true,
-        CURLOPT_POSTFIELDS     => json_encode($event),
-        CURLOPT_HTTPHEADER     => ["Authorization: Bearer {$token}", 'Content-Type: application/json'],
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT        => 15,
-    ]);
-    $resp = curl_exec($ch);
-    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $err  = curl_error($ch);
-    curl_close($ch);
+    ['code' => $code, 'body' => $resp, 'error' => $err] = hp_curl('POST', $url,
+        ["Authorization: Bearer {$token}", 'Content-Type: application/json'], json_encode($event), 15);
     if ($err)  return ['ok'=>false,'error'=>$err];
     if ($code !== 200 && $code !== 201) {
         $msg = json_decode($resp, true)['error']['message'] ?? "HTTP $code";
@@ -511,10 +506,12 @@ function applyCalendarSecrets($cal, $secrets) {
 // ── Router ─────────────────────────────────────────────────────────────────────
 
 if (!is_array($cal)) $cal = [];
+$caldavExactHost = ($cal['caldavExactHost'] ?? false) === true;
 $secrets = loadCalendarSecrets(calendarSecretsFile());
 if ($secrets !== null) {
-    if (isset($secrets['error'])) { echo json_encode(['ok'=>false,'error'=>$secrets['error']]); exit; }
+    if (isset($secrets['error'])) hp_json(['ok'=>false,'error'=>$secrets['error']]);
     $cal = applyCalendarSecrets($cal, $secrets);
+    if (($secrets['caldavExactHost'] ?? false) === true) $caldavExactHost = true;   // B41: the file can turn it on, never off
     $noCaldavLogin = 'No CalDAV username or password in the server calendar file. While that file exists, logins typed in Settings are ignored.';
     // A CalDAV address set in the file pins where the password can go: the request
     // may only name a host under the same domain (or leave the address out).
@@ -527,8 +524,7 @@ if ($secrets !== null) {
         $req = (string)($cal['caldavUrl'] ?? '');
         if ($req === '') $cal['caldavUrl'] = $fixed;
         elseif (!caldavHostAllowed(parse_url($req, PHP_URL_HOST), parse_url($fixed, PHP_URL_HOST))) {
-            echo json_encode(['ok'=>false,'error'=>'That CalDAV address is not on the host set in the server calendar file.']);
-            exit;
+            hp_json(['ok'=>false,'error'=>'That CalDAV address is not on the host set in the server calendar file.']);
         }
     }
 }
@@ -538,24 +534,21 @@ $booking  = withSiteZone($booking, $siteZone);
 
 $ical = makeIcal($booking, $siteZone);
 
+// hp_json() sends the reply and ends the request, so the cases need no break.
 switch ($method) {
     case 'email':
         $to = calPushRecipient($secrets, $adminToken);
-        echo json_encode($to === null ? ['ok'=>false,'error'=>'Could not read the saved settings. Try again in a moment.'] : pushEmail($to, $booking, $ical));
-        break;
+        hp_json($to === null ? ['ok'=>false,'error'=>'Could not read the saved settings. Try again in a moment.'] : pushEmail($to, $booking, $ical));
 
     case 'caldav':
-        echo json_encode(pushCaldav($cal['caldavUrl'] ?? '', $cal['caldavUser'] ?? '', $cal['caldavPass'] ?? '', $ical));
-        break;
+        hp_json(pushCaldav($cal['caldavUrl'] ?? '', $cal['caldavUser'] ?? '', $cal['caldavPass'] ?? '', $ical));
 
     case 'caldav_discover':
-        echo json_encode(discoverCaldav($cal['caldavUrl'] ?? 'https://caldav.icloud.com/', $cal['caldavUser'] ?? '', $cal['caldavPass'] ?? ''));
-        break;
+        hp_json(discoverCaldav($cal['caldavUrl'] ?? 'https://caldav.icloud.com/', $cal['caldavUser'] ?? '', $cal['caldavPass'] ?? ''));
 
     case 'google':
-        echo json_encode(pushGoogle($cal['googleJson'] ?? '', $cal['googleCalId'] ?? 'primary', $booking));
-        break;
+        hp_json(pushGoogle($cal['googleJson'] ?? '', $cal['googleCalId'] ?? 'primary', $booking));
 
     default:
-        echo json_encode(['ok'=>true,'skipped'=>true]);
+        hp_json(['ok'=>true,'skipped'=>true]);
 }

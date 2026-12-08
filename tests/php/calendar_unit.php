@@ -26,7 +26,7 @@ load("$root/hp-lib.php", ['GM_ICAL_MAX_BYTES', 'GM_ICAL_MAX_REDIRECTS', 'gm_chec
 load("$root/cal-push.php", ['CALDAV_MAX_BYTES', 'CALDAV_MAX_REDIRECTS', 'caldavRegistrableDomain', 'caldavHostAllowed', 'absoluteUrl', 'loadCalendarSecrets', 'applyCalendarSecrets',
     'icalText', 'icalFold', 'bookingEnd', 'repeatRule', 'bookingSpan', 'makeIcal', 'withSiteZone', 'googleEventBody', 'b64url', 'getGoogleToken', 'xpathFor', 'xpathQuery', 'caldavStepError', 'discoverCaldav', 'discoverCaldavSteps',
     'pushCaldav', 'pushGoogle']);
-load("$root/hp-lib.php", ['gm_day_parts', 'gm_ip_is_public', 'gm_resolve_host', 'hp_one_line', 'hp_multi_line', 'hp_fs_value', 'hp_fs_fields']);
+load("$root/hp-lib.php", ['gm_day_parts', 'gm_ip_is_public', 'gm_resolve_host', 'hp_one_line', 'hp_multi_line', 'hp_fs_value', 'hp_fs_fields', 'hp_curl', 'hp_http']);
 function hp_mail_from() { return 'noreply@example.test'; }   // makeIcal reads it; the real one lives in hp-lib.php
 
 // ── L2: address checks ─────────────────────────────────────────────────────────
@@ -46,6 +46,11 @@ t('refuses the cloud metadata address', !gm_check_url('https://169.254.169.254/l
 t('refuses http://', !gm_check_url('http://93.184.216.34/')['ok']);
 t('refuses a login in the URL', !gm_check_url('https://user:pw@93.184.216.34/')['ok']);
 t('allows a public literal address', gm_check_url('https://93.184.216.34/a.ics')['ok']);
+// B45 (php-6): ical-proxy.php leaves the https check to gm_check_url, so its answer must be the friendly one
+foreach (['http://93.184.216.34/a.ics', 'not a url', 'https:/93.184.216.34/', 'file:///etc/passwd', 'ftp://93.184.216.34/'] as $u) {
+    $c = gm_check_url($u);
+    t("B45: gm_check_url answers '$u' with 400 and the https wording", $c['ok'] === false && $c['status'] === 400 && $c['error'] === 'Please use an https:// calendar link.');
+}
 
 // ── L2: redirect hops ──────────────────────────────────────────────────────────
 t('redirect: relative path',        gm_redirect_target('https://93.184.216.34/a/b.ics', 'c.ics') === 'https://93.184.216.34/a/c.ics');
@@ -408,6 +413,19 @@ t('co.uk: x.evil.co.uk is refused for dav.example.co.uk', !caldavHostAllowed('x.
 t('co.uk: cal.example.co.uk is allowed for dav.example.co.uk', caldavHostAllowed('cal.example.co.uk', 'dav.example.co.uk'));
 t('icloud: p42-caldav.icloud.com is allowed for caldav.icloud.com', caldavHostAllowed('p42-caldav.icloud.com', 'caldav.icloud.com'));
 
+// B41: caldavExactHost allows the configured host only
+$caldavExactHost = true;
+t('B41: exact host: a sibling is refused', !caldavHostAllowed('you.provider.example', 'me.provider.example'));
+t('B41: exact host: the same host is allowed, case and trailing dot ignored', caldavHostAllowed('ME.Provider.example.', 'me.provider.example'));
+t('B41: exact host: a deeper host is refused', !caldavHostAllowed('a.me.provider.example', 'me.provider.example'));
+try { absoluteUrl('https://you.provider.example/dav/', 'https://me.provider.example/'); t('B41: exact host: absoluteUrl refuses a sibling href', false); }
+catch (RuntimeException $e) { t('B41: exact host: absoluteUrl refuses a sibling href', true); }
+t('B41: exact host: absoluteUrl keeps a path on the same host', absoluteUrl('/dav/cal/', 'https://me.provider.example/') === 'https://me.provider.example/dav/cal/');
+$caldavExactHost = 1;
+t('B41: only a real true turns it on', caldavHostAllowed('you.provider.example', 'me.provider.example'));
+$caldavExactHost = false;
+t('B41: off again: a sibling is allowed', caldavHostAllowed('you.provider.example', 'me.provider.example'));
+
 // calpush-3: CalDAV requests never go to a private address
 // the real caldavRequest, loaded under another name (the e2 checks above replace it with a stub)
 load("$root/cal-push.php", ['caldavRequest'], ['caldavRequest' => 'caldavRequestReal']);
@@ -419,6 +437,42 @@ $r = caldavRequestReal('PUT', 'https://[::1]:9/x', 'u', 'p', 'body');
 t('caldavRequest refuses an IPv6 loopback literal', $r['code'] === 0 && strpos($r['error'], 'private or internal') !== false);
 $r = caldavRequestReal('PROPFIND', 'http://93.184.216.34/', 'u', 'p');
 t('caldavRequest still refuses http://', strpos($r['error'], 'https://') !== false);
+
+// B42: caldavRequest follows a redirect itself and sends the same method, headers, login
+// and body again (caldavHop() stands in for the one curl request; libcurl never follows)
+$hops = []; $hopReplies = [];
+function caldavHop($method, $url, $p, $ip, $headers, $user, $pass, $body) {
+    global $hops, $hopReplies;
+    $hops[] = compact('method', 'url', 'ip', 'headers', 'user', 'pass', 'body');
+    return array_shift($hopReplies);
+}
+$hopR = function ($code, $loc = '', $over = []) { return array_merge(['code' => $code, 'body' => '', 'location' => $loc, 'toobig' => false, 'error' => ''], $over); };
+$put = function () { return caldavRequestReal('PUT', 'https://93.184.216.34/cal/hp-1.ics', 'u', 'p', 'BEGIN:VCALENDAR', ['Content-Type: text/calendar; charset=utf-8']); };
+foreach ([301, 302, 303, 307, 308] as $c) {
+    $hops = []; $hopReplies = [$hopR($c, '/cal2/hp-1.ics'), $hopR(201)];
+    $r = $put();
+    t("B42: a $c on a PUT is followed to a 201", $r['code'] === 201 && $r['error'] === '' && count($hops) === 2);
+    t("B42: $c: the second hop is a PUT to the new address", $hops[1]['method'] === 'PUT' && $hops[1]['url'] === 'https://93.184.216.34/cal2/hp-1.ics');
+    t("B42: $c: ...with the same body, headers and login", $hops[1]['body'] === 'BEGIN:VCALENDAR' && $hops[1]['headers'] === $hops[0]['headers']
+        && in_array('Content-Length: 15', $hops[1]['headers'], true) && $hops[1]['user'] === 'u' && $hops[1]['pass'] === 'p');
+}
+t('B42: each hop is pinned to the checked address', $hops[0]['ip'] === '93.184.216.34' && $hops[1]['ip'] === '93.184.216.34');
+$hops = []; $hopReplies = [$hopR(307, 'https://8.8.8.8/x')];
+$r = $put();
+t('B42: a redirect to another host is refused before a second hop', strpos($r['error'], 'different host') !== false && count($hops) === 1);
+$hops = []; $hopReplies = [$hopR(307, '/a'), $hopR(307, '/b'), $hopR(307, '/c'), $hopR(307, '/d'), $hopR(201)];
+$r = $put();
+t('B42: a fourth redirect is refused', strpos($r['error'], 'too many') !== false && count($hops) === 4);
+$hops = []; $hopReplies = [$hopR(304)];
+$r = $put();
+t('B42: a 3xx without a Location is the answer', $r['code'] === 304 && count($hops) === 1);
+$hops = []; $hopReplies = [$hopR(200, '', ['toobig' => true])];
+t('B42: an oversize reply is an error', strpos($put()['error'], 'larger than 1 MB') !== false);
+$hops = []; $hopReplies = [$hopR(0, '', ['error' => 'timed out'])];
+t('B42: a transport error comes back', $put()['error'] === 'timed out');
+$hops = []; $hopReplies = [$hopR(207, '', ['body' => '<x/>'])];
+$r = caldavRequestReal('PROPFIND', 'https://93.184.216.34/', 'u', 'p', '<q/>', ['Depth: 0']);
+t('B42: a PROPFIND gets the XML content type and its body back', $r['body'] === '<x/>' && in_array('Content-Type: application/xml; charset=utf-8', $hops[0]['headers'], true) && in_array('Depth: 0', $hops[0]['headers'], true));
 
 // B20: the email push recipient never comes from the request
 load("$root/cal-push.php", ['calPushRecipient']);
@@ -531,6 +585,11 @@ t('B32d: a Google afternoon event runs 13:00-17:00 in the zone', $ev['start'] ==
     && $ev['end'] === ['dateTime' => '2026-11-07T17:00:00', 'timeZone' => 'America/Denver']);
 t('B32d: a Google event with a time keeps two hours', googleEventBody(['time' => '15:00', 'timezone' => 'UTC'] + $pm)['end']['dateTime'] === '2026-11-07T17:00:00');
 t('B32d: a Google event with bad hours is all day', googleEventBody(['partHours' => ['17:00', '13:00']] + $pm)['start'] === ['date' => '2026-11-07']);
+
+// B45 (php-10): hp_curl() is https only and reports curl's reason; hp_http() keeps its [code, body] reply
+$r = hp_curl('GET', 'http://127.0.0.1:9/');
+t('B45: hp_curl refuses http:// with code 0, an empty body and a reason', $r['code'] === 0 && $r['body'] === '' && is_string($r['error']) && $r['error'] !== '');
+t('B45: hp_http gives [0, \'\'] for the same request', hp_http('GET', 'http://127.0.0.1:9/') === [0, '']);
 
 echo "unit pass $pass fail $fail\n";
 exit($fail ? 1 : 0);

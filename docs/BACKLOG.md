@@ -76,9 +76,9 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B37 | Bot check: unify the two clocks the 3-second check reads in `index.html`, in step with the PHP `elapsed` check | fi index-13, st | S | 1 | done |
 | B38 | Merge the near-identical qa and rates submit handlers in `index.html` (both error paths covered by tests first) | fi index-12, st | S | 1 | done |
 | B39 | Tooling dedupe: one `groveminder-demo:` storage prefix constant, one inline-script regex shared by `csp-hashes.mjs` and `coverage.mjs` | fi tooling-8, tooling-10, st | S | 1 | done |
-| B40 | Demo dead code: the placeholder that does nothing and the `addBanner` `DOMContentLoaded` fallback that never runs | fi shared-9, shared-13 | S | 1 | todo |
-| B41 | CalDAV host check: an option to require the exact host rather than any host under one registrable domain (shared-hosting subdomains) | fi phase 4 residual, st | S | 1 | todo |
-| B42 | Check libcurl's PUT-body behaviour when a CalDAV server redirects; fix and test if the body is lost | fi phase 2 hunters' note | S | 1 | todo |
+| B40 | Demo dead code: the placeholder that does nothing and the `addBanner` `DOMContentLoaded` fallback that never runs | fi shared-9, shared-13 | S | 1 | done 2026-12-07 |
+| B41 | CalDAV host check: an option to require the exact host rather than any host under one registrable domain (shared-hosting subdomains) | fi phase 4 residual, st | S | 1 | done 2026-12-07 |
+| B42 | Check libcurl's PUT-body behaviour when a CalDAV server redirects; fix and test if the body is lost | fi phase 2 hunters' note | S | 1 | done 2026-12-07 |
 | B43 | Remove the `DEFAULTS` scalar keys in `index.html` that `loadConfig()` always overwrites (kept today as shape documentation; replace with a comment) | fi index-11, st | S | 1 | todo |
 | B44 | Share the duplicated page helpers (`esc`/`escHtml`, `localIso`, `DEFAULTS`, `publicService` in the demo seed) through `site-core.js`; CSP review | fi shared-1..4, st | M | 1 | todo |
 | B45 | PHP dedupe: URL checked twice in `ical-proxy.php`, contact lines built three times in `mailer.php`, JSON and curl setup repeated; leave php-7 (the `cal-push.php` IP helpers) unless the SSRF path is re-reviewed | fi php-6, php-8..10, st | M | 1 | todo |
@@ -275,9 +275,23 @@ building" list stays out.
   `demo-firebase.js`, and the tests use it; a test pins it at `groveminder-demo:` (visitors' saved data). `coverage.mjs` imports
   `INLINE_SCRIPT` from `tools/csp-hashes.mjs`. Mutation for a renamed prefix (killed).
 
-Next: B40-B43 (small cleanups), B44, B45, B46a, B47. Suites on `master` after B39: pages 482, PHP 508 (plus 312
-calendar, 65 reminder and 58 busy unit checks; PHP untouched since B36), rules 87 (untouched since B33c), CSP ok; setup/tools
-12 pass, 1 skipped. `tests/mutations.json` has 259 entries; the five new ones were run and killed, the full set was not re-run.
-`run.sh` takes over 10 minutes here: run PHP mutations with `$env:MUT_TIMEOUT = 2400`. Still open from B14c: `ok:false` with
-`reminderQueued:true` when `mail()` fails on confirm. Left open by the B33 design: a quote made from scratch, and reopening an
-accepted quote.
+- **B40** (2026-12-07, `ab1cf9d`, merge `3340597`). The demo's `onAuthStateChanged` returns an unsubscribe that removes
+  its listener (was a no-op); `addBanner()` runs directly, since both pages load `demo-firebase.js` at the end of `<body>`
+  (the `DOMContentLoaded` fallback never ran). One test, one mutation (killed).
+
+- **B41** (2026-12-07, `0f518f7` and `1c9b064`, merge `4631dc4`). Optional `caldavExactHost`: the admin checkbox "Send my
+  password only to this exact host" (saved in `private/calendar`, sent with push and discovery) or `'caldavExactHost' => true` in
+  the server calendar file; either turns it on, the request cannot turn the file's off. `caldavHostAllowed()` then refuses siblings
+  under the domain. Unit, `run.sh` and page tests; six mutations (killed). Also fixed `run.sh`'s stale B37 check (`sinceLoad()`).
+
+- **B42** (2026-12-07, `437428d`, merge `4577ac9`). Probe on loopback: with libcurl's own `FOLLOWLOCATION` a redirected PUT
+  re-sends our `Content-Length` without the body and hangs; the manual follow re-sends method, headers, login and body on every
+  hop, so nothing was lost. `caldavHop()` (the one curl request, guards unchanged) is split out of `caldavRequest()` so unit checks
+  cover each hop for 301/302/303/307/308. Two mutations (killed).
+
+Next: B43, B44, B45, B46a, B47. Suites on `master` after B42: pages 484, PHP 512 (plus 341 calendar, 65 reminder and 58
+busy unit checks), rules 87 (untouched since B33c), CSP ok; setup/tools untouched (12 pass, 1 skipped). `tests/mutations.json`
+has 268 entries; the nine new ones were run and killed, the full set was not re-run. `run.sh` takes over 10 minutes here: run PHP
+mutations with `$env:MUT_TIMEOUT = 2400`; two PHP runs can share the machine in separate worktrees with distinct ports. Still open
+from B14c: `ok:false` with `reminderQueued:true` when `mail()` fails on confirm. Left open by the B33 design: a quote made from
+scratch, and reopening an accepted quote.

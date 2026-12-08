@@ -54,6 +54,9 @@ check 'cal-push refuses GET' 'HTTP405' "$(curl -s -w ' HTTP%{http_code}' $U/cal-
 
 # ical-proxy input checks (admin check skipped in this copy)
 check 'ical-proxy refuses http://' 'HTTP400' "$(post -d '{"url":"http://127.0.0.1:$PORT/"}' "$A/ical-proxy.php")"
+check 'B45: ...and says to use https' 'Please use an https:// calendar link. HTTP400' "$(post -d '{"url":"http://127.0.0.1:9/"}' "$A/ical-proxy.php")"
+check 'B45: text that is not a URL gets the same answer' 'Please use an https:// calendar link. HTTP400' "$(post -d '{"url":"not a url"}' "$A/ical-proxy.php")"
+check 'B45: a blank url is Missing url' 'Missing url HTTP400' "$(post -d '{"url":"  "}' "$A/ical-proxy.php")"
 check 'ical-proxy refuses file://' 'HTTP400' "$(post -d '{"url":"file:///etc/passwd"}' "$A/ical-proxy.php")"
 check 'icalproxy-1: ical-proxy refuses GET with 405' 'HTTP405' "$(curl -s -w ' HTTP%{http_code}' "$A/ical-proxy.php?url=https://example.test/a.ics")"
 check 'icalproxy-1: ical-proxy ignores a url in the query string' 'HTTP405' "$(curl -s -w ' HTTP%{http_code}' "$A/ical-proxy.php?url=https://93.184.216.34/")"
@@ -89,6 +92,14 @@ printf '<?php return ["caldavUser" => "srv", "caldavPass" => "pw", "caldavUrl" =
 check 'with a server file, its login is used' 'must start with https' "$(dis '{"caldavUrl":"http://127.0.0.1:9/","caldavUser":"u","caldavPass":"p"}')"
 printf '<?php return ["caldavUser" => "srv", "caldavPass" => "pw", "caldavUrl" => "https://caldav.icloud.com/"];' > "$SEC"
 check 'a CalDAV host outside the file address is refused' 'not on the host set' "$(dis '{"caldavUrl":"https://evil.example/"}')"
+# B41: the file's caldavExactHost refuses a sibling under the same domain; the request cannot turn it off
+printf '<?php return ["caldavUser" => "srv", "caldavPass" => "pw", "caldavUrl" => "https://127.0.0.1:9/", "caldavExactHost" => true];' > "$SEC"
+check 'B41: exact host in the file: the file host itself is still used' 'private or internal' "$(dis '{"caldavUrl":"https://127.0.0.1:9/x/"}')"
+printf '<?php return ["caldavUser" => "srv", "caldavPass" => "pw", "caldavUrl" => "https://me.dav.example.test/", "caldavExactHost" => true];' > "$SEC"
+check 'B41: exact host in the file: a sibling host is refused' 'not on the host set' "$(dis '{"caldavUrl":"https://you.dav.example.test/","caldavExactHost":false}')"
+printf '<?php return ["caldavUser" => "srv", "caldavPass" => "pw", "caldavUrl" => "https://me.dav.example.test/"];' > "$SEC"
+refute 'B41: without it, a sibling host passes the file check' 'not on the host set' "$(dis '{"caldavUrl":"https://you.dav.example.test/"}')"
+check 'B41: the request alone can turn it on' 'not on the host set' "$(dis '{"caldavUrl":"https://you.dav.example.test/","caldavExactHost":true}')"
 printf '<?php return "nope";' > "$SEC"
 check 'a broken server file is an error, not a fallback' 'must return an array' "$(dis '{"caldavUser":"u","caldavPass":"p"}')"
 rm -rf "$WORK/groveminder-secrets"
@@ -123,7 +134,7 @@ fresh
 check 'a real visitor (website empty, elapsed 3000) is let through' '"ok":true' "$(post -d '{"form":"booking","website":"","elapsed":3000,"vars":{"email":"real@example.test"}}' $A/mailer.php)"
 sleep 1; check '  …and the admin notification arrives' 'RCPT TO:<admin@example.test>' "$(cat "$MAIL")"
 check 'index.html notify() sends the honeypot value' 'website: trap ? trap.value' "$(grep -n 'JSON.stringify({ form, vars' "$ROOT/index.html")"
-check 'index.html notify() sends the elapsed time' 'elapsed: Math.round(performance.now())' "$(grep -n 'JSON.stringify({ form, vars' "$ROOT/index.html")"
+check 'index.html notify() sends the elapsed time (B37: sinceLoad)' 'elapsed: sinceLoad()' "$(grep -n 'JSON.stringify({ form, vars' "$ROOT/index.html")"
 check 'each of the 4 hidden inputs is tied to its form' '4' "$(grep -c 'name="website" data-notify="\(booking\|reference\|question\|rates\)"' "$ROOT/index.html")"
 
 # M2: a visitor copy has none of the visitor's words in it
@@ -636,6 +647,9 @@ rm -rf "$WORK/groveminder-secrets"
 # calpush-4: 60 pushes a day site-wide, counted after the admin check
 CPB="$(RL "$WORK/admin" file cal-push '*')"; rm -f "$CPB"
 check 'calpush-4: a push under the cap is answered' 'HTTP200' "$(post -d '{"method":"none"}' $A/cal-push.php)"
+curl -s -D "$WORK/cp.hdr" -o "$WORK/cp.body" -X POST -H 'Content-Type: application/json' -d '{"method":"none"}' $A/cal-push.php
+check 'B45: cal-push answers through hp_json, as JSON' 'Content-Type: application/json' "$(cat "$WORK/cp.hdr")"
+check '  ...with the same body' '{"ok":true,"skipped":true}' "$(cat "$WORK/cp.body")"
 python -I -c "import time,json;print(json.dumps([int(time.time())]*60))" > "$CPB"
 check 'calpush-4: the 61st push in a day is 429' 'HTTP429' "$(post -d '{"method":"none"}' $A/cal-push.php)"
 check 'calpush-4: ...and says why' 'Too many calendar pushes' "$(post -d '{"method":"none"}' $A/cal-push.php)"

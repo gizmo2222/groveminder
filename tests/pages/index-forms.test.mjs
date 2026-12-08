@@ -157,9 +157,9 @@ test('booking date field gets min = today and max = two years on', async () => {
 
 // ── esc ─────────────────────────────────────────────────────────
 
-test('esc escapes the five HTML characters and tolerates null', async () => {
+test('escHtml escapes the five HTML characters and tolerates null', async () => {
     const page = await load();
-    const { esc } = page.window;
+    const { escHtml: esc } = page.window;
     assert.equal(esc(`<a href="x" t='y'>&</a>`), '&lt;a href=&quot;x&quot; t=&#39;y&#39;&gt;&amp;&lt;/a&gt;');
     assert.equal(esc(null), '');
     assert.equal(esc(undefined), '');
@@ -238,6 +238,20 @@ test('missing handles hide their buttons; no email keeps the footer link hidden'
     const page = await load({ email: '' });
     for (const id of ['#venmoLink', '#cashappLink', '#zelleBtn']) assert.equal(page.$(id).style.display, 'none', id);
     assert.equal(page.$('#footerEmailWrap').hidden, true);
+    page.close();
+});
+
+// B43: DEFAULTS holds only the lists, so a site with no config/settings yet must still render.
+test('no saved settings: defaults render, pay buttons and footer email hidden, no open days', async () => {
+    const page = await loadPage('index.html', { now: NOW, seed: { config: {} } });
+    assert.deepEqual(page.errors, []);
+    assert.equal(page.eval('JSON.stringify(Object.keys(DEFAULTS))'), '["services","testimonials","faq"]');
+    for (const id of ['#venmoLink', '#cashappLink', '#zelleBtn']) assert.equal(page.$(id).style.display, 'none', id);
+    assert.equal(page.$('#footerEmailWrap').hidden, true);
+    assert.equal(page.$$('.cal-day.available').length, 0);
+    assert.equal(page.eval('AVAILABLE_DATES.length'), 0);
+    assert.equal(page.eval('JSON.stringify(AVAILABLE_PARTS)'), '{}');
+    assert.ok(page.$$('#servicesGrid > *').length > 0, 'default services shown');
     page.close();
 });
 
