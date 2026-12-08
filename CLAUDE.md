@@ -6,7 +6,7 @@ password-protected admin panel where the operator manages it all. Static HTML/CS
 step, Firebase (Firestore + Auth) behind the admin panel, and four small PHP endpoints for email,
 calendar push and iCal sync. A real site is a small "theme" repo (`site-config.js` plus images) laid
 over this product at deploy time; this repo itself deploys the demo ("Wren's Garden Care") to
-metacrystal.com/groveminder. Released as tags `v1.0.0` and `v1.2.0`.
+metacrystal.com/groveminder. Released as annotated tags up to `v1.4.0` (2026-12-08, merge `8686a45`).
 
 The user works in **Windows PowerShell 5.1**, never bash or WSL. Commands in docs use that syntax
 (no `&&`, no `export`, no `~/`). The only exception is the PHP test runner, which is a bash script
@@ -36,7 +36,7 @@ Preview a theme repo laid over the product, or this folder's own `site-config.js
 
 PHP is never run in the preview, so emails and calendar sync do not work there.
 
-### Tests (all pass on `master` after B37-B39, 2026-12-07)
+### Tests (all pass on `master` at `v1.4.0`, 2026-12-08)
 
 | Suite | Command (repo root) | Needs | Covers |
 |---|---|---|---|
@@ -44,7 +44,7 @@ PHP is never run in the preview, so emails and calendar sync do not work there.
 | CSP hashes | `Set-Location tests; npm run test:csp; Set-Location ..` | Node | The sha256 hash list in each page's CSP `<meta>` matches its inline `<script>` blocks |
 | Firestore rules (89) | `Set-Location tests; npm run test:rules; Set-Location ..` | Node, Firebase CLI, a JDK | Every rule in `firestore.rules` under the emulator, a pass and a fail case each, plus empty-string and wrong-type optional fields |
 | Pages (503) | `Set-Location tests; npm run test:pages; Set-Location ..` | Node | `index.html` and `admin.html` in jsdom, demo mode, no network; a `todo` test would mark a known bug not yet fixed (none left since phase 10) |
-| Tools (9 setup, 4 mutation runner) | `Set-Location tests; npm run test:setup; Set-Location ..` | Node, Windows PowerShell, Git Bash | `tools/setup.ps1` on scratch theme folders with a fake `firebase.cmd` (skipped off Windows); `tests/mutate.mjs` restores files and kills the whole check tree on a timeout (B22; the SIGTERM case is skipped on Windows) |
+| Tools (15: setup and mutation runner, 1 skipped on Windows) | `Set-Location tests; npm run test:setup; Set-Location ..` | Node, Windows PowerShell, Git Bash | `tools/setup.ps1` on scratch theme folders with a fake `firebase.cmd` (skipped off Windows); `tests/mutate.mjs` restores files and kills the whole check tree on a timeout (B22; the SIGTERM case is skipped on Windows) |
 
 Page function coverage: `npm run coverage:pages` in `tests` (lists functions no test reaches).
 Mutation check: `npm run test:mutations` in `tests` applies each entry of `tests/mutations.json`
@@ -238,7 +238,7 @@ exists), `bookings` (optional `answers` map, B29; optional `repeat`, B31; option
 | `.github/workflows/deploy.yml` | 1-33 | Demo deploy on push to `master` |
 | `theme-template/accessibility.html` | 1-62 | Accessibility statement template (B24), same shape as `privacy.html`; README → Accessibility |
 | `theme-template/privacy.html` | 1-89 | Privacy notice template for a theme repo (B17): no scripts, `default-src 'none'` CSP, `[bracketed]` placeholders, README → Privacy; B46c text-reminder lines (Twilio as processor), in the "keep only if" comments |
-| `theme-template/deploy.yml` | 1-49 | Deploy workflow for a theme repo (four `CHANGE` values; the product pin at 35 is still the tag `v1.0.0`, see repo-1 in the findings file) |
+| `theme-template/deploy.yml` | 1-49 | Deploy workflow for a theme repo (three `CHANGE` values; the product pin at 35 is the `v1.4.0` commit SHA with a `# v1.4.0` comment, B8) |
 
 ### Docs
 

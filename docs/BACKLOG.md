@@ -321,6 +321,9 @@ building" list stays out.
   `8686a45d8387a9c49c5294374d82e457ddf239f4  # v1.4.0` (was the tag `v1.0.0`); its comments say v1.4.0 and three CHANGE values.
   `setup.test.mjs` now expects a fresh template copy to pass the SHA pin check. Release v1.4.0: tag on merge `8686a45`.
 
+Release v1.4.0 (2026-12-08): annotated tag on `8686a45`, README "Upgrading a live site" has a v1.4.0 section. B10: holly-poppins
+commit `25f7b25` pins v1.4.0 on its `main`, not pushed yet (waits for Nick's yes, with his 3 unpushed README commits).
+
 Next: no todo rows left after B47 (B8-B10 wait for the release). Suites on `master` after B46c: pages 503, PHP 571 (plus 348 calendar, 68 reminder, 58 busy and 96 sms unit checks),
 rules 89, CSP ok; setup/tools untouched. `tests/mutations.json` has 290 entries; the B46 ones were run and killed, the full set
 was not re-run (B46b counted 11 older entries in page/rules files whose `find` no longer matches once: recheck them in B47).
