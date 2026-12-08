@@ -50,10 +50,10 @@
  },
  {
   "file": "index.html",
-  "find": "        renderCalendar();",
-  "replace": "",
+  "find": "        bookingId = ref.id;\n        form.reset();\n        renderQuestions();\n        renderCalendar();",
+  "replace": "        bookingId = ref.id;\n        form.reset();\n        renderQuestions();",
   "run": "pages/index-calendar.test.mjs",
-  "why": "a5: saved-booking path leaves highlight (8-space-indented line, occurs once)"
+  "why": "a5: saved-booking path leaves highlight"
  },
  {
   "file": "index.html",
@@ -525,7 +525,7 @@
   "why": "limit(0)"
  },
  {
-  "file": "demo-firebase.js",
+  "file": "site-core.js",
   "find": "if (!s.rate || s.rate.public) return s;",
   "replace": "return s;",
   "run": "pages/demo-core.test.mjs",
@@ -645,10 +645,10 @@
  },
  {
   "file": "firestore.rules",
-  "find": "isText(request.resource.data.email, 200)",
-  "replace": "isText(request.resource.data.email, 2000)",
+  "find": "&& hasText(request.resource.data.name, 100)\n        && isText(request.resource.data.email, 200)",
+  "replace": "&& hasText(request.resource.data.name, 100)\n        && isText(request.resource.data.email, 2000)",
   "run": "rules",
-  "why": "email size limit"
+  "why": "email size limit (bookings)"
  },
  {
   "file": "firestore.rules",
@@ -729,8 +729,8 @@
  },
  {
   "file": "index.html",
-  "find": ".then(() => flash('✓ Copied!'), failed);",
-  "replace": ".then(() => flash('✓ Copied!'));",
+  "find": ".then(() => flash(siteCopy('zelleCopied')), failed);",
+  "replace": ".then(() => flash(siteCopy('zelleCopied')));",
   "run": "pages/index-forms.test.mjs",
   "why": "a4: a rejected clipboard write must show the handle"
  },
@@ -778,8 +778,8 @@
  },
  {
   "file": "admin.html",
-  "find": "db.collection('bookings').where('status', '==', 'pending').get(),",
-  "replace": "db.collection('bookings').orderBy('createdAt', 'desc').limit(100).get(),",
+  "find": "db.collection('bookings').where('status', '==', 'pending').limit(lim).get(),",
+  "replace": "db.collection('bookings').orderBy('createdAt', 'desc').limit(lim).get(),",
   "run": "pages/admin-bookings.test.mjs",
   "why": "c8: pending requests outside the 100 newest must still load"
  },
@@ -1100,8 +1100,8 @@
  },
  {
   "file": "admin.html",
-  "find": "history.replaceState(null, '', location.pathname + location.search);",
-  "replace": "",
+  "find": "pendingBookingId = null;\n    history.replaceState(null, '', location.pathname + location.search);",
+  "replace": "pendingBookingId = null;",
   "run": "pages/admin-bookings.test.mjs",
   "why": "B13b: the hash is not cleared after handling"
  },
@@ -1121,8 +1121,8 @@
  },
  {
   "file": "admin.html",
-  "find": "loadConfig().then(loadCalConfig).then(openBookingLink);",
-  "replace": "loadConfig().then(loadCalConfig);",
+  "find": "loadConfig().then(loadCalConfig).then(openBookingLink).then(openQuoteLink);",
+  "replace": "loadConfig().then(loadCalConfig).then(openQuoteLink);",
   "run": "pages/admin-bookings.test.mjs",
   "why": "B13b: a link is not handled after sign-in"
  },
@@ -1191,8 +1191,8 @@
  },
  {
   "file": "admin.html",
-  "find": "sendMail('booking_confirmed', buildVars(booking), { id: booking.id })",
-  "replace": "sendMail('booking_confirmed', buildVars(booking))",
+  "find": "sendMail('booking_confirmed', buildVars(booking), { id: booking.id, ",
+  "replace": "sendMail('booking_confirmed', buildVars(booking), { ",
   "run": "pages/admin-bookings.test.mjs",
   "why": "B14c: Confirm no longer sends the booking id, so no reminder is queued"
  },
@@ -1268,8 +1268,8 @@
  },
  {
   "file": "index.html",
-  "find": "/^\\/?[\\w-]+(\\.html?)?$/.test(privacy)",
-  "replace": "/./.test(privacy)",
+  "find": "|| /^\\/?[\\w-]+(\\.html?)?$/.test(url)",
+  "replace": "|| /./.test(url)",
   "run": "pages/index-privacy.test.mjs",
   "why": "B17: a javascript: or other-site address becomes the footer privacy link"
  },
@@ -1282,15 +1282,15 @@
  },
  {
   "file": "index.html",
-  "find": "$('footerPrivacyWrap').hidden = false;",
+  "find": "$(id + 'Wrap').hidden = false;",
   "replace": "",
   "run": "pages/index-privacy.test.mjs",
   "why": "B17: a valid privacyUrl never shows the footer link"
  },
  {
   "file": "index.html",
-  "find": "SITE_CONFIG.privacyUrl.trim() : ''",
-  "replace": "SITE_CONFIG.privacyUrl : ''",
+  "find": "SITE_CONFIG[key].trim() : ''",
+  "replace": "SITE_CONFIG[key] : ''",
   "run": "pages/index-privacy.test.mjs",
   "why": "B17: a privacyUrl with stray spaces shows no link"
  },
@@ -1485,8 +1485,8 @@
  },
  {
   "file": "admin.html",
-  "find": "if (e.key === 'Escape') { e.stopPropagation(); restore(); }",
-  "replace": "if (e.key === 'Enter') { e.stopPropagation(); restore(); }",
+  "find": "if (e.key === 'Escape') { e.stopPropagation(); restore(); } });\n    yes.addEventListener('click', () => deleteBooking(",
+  "replace": "if (e.key === 'Enter') { e.stopPropagation(); restore(); } });\n    yes.addEventListener('click', () => deleteBooking(",
   "run": "pages/admin-bookings.test.mjs",
   "why": "B26: Escape no longer cancels the confirm row"
  },
@@ -1702,8 +1702,8 @@
  },
  {
   "file": "index.html",
-  "find": "...(repeat ? { repeat } : {}), ...(part ? { part } : {}), status: 'pending',",
-  "replace": "...(repeat ? { repeat } : {}), part, status: 'pending',",
+  "find": "...(repeat ? { repeat } : {}), ...(part ? { part } : {}), ...(sms ? { smsOptIn: true } : {}), status: 'pending',",
+  "replace": "...(repeat ? { repeat } : {}), part, ...(sms ? { smsOptIn: true } : {}), status: 'pending',",
   "run": "pages/parts.test.mjs",
   "why": "B32c: \"Any time\" saves an empty part instead of leaving it out"
  },

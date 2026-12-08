@@ -2,6 +2,8 @@
 //
 //   node mutate.mjs mutations.json            run every mutation
 //   node mutate.mjs mutations.json pages      only those whose run starts with "pages"
+//   node mutate.mjs mutations.json --check    run nothing: list the entries whose find
+//                                             does not occur exactly once (exit 1 if any)
 //
 // A mutation is { file, find, replace, run, why }. `find` must occur exactly
 // once in `file` (repo-relative); "\n" in find/replace matches the file's own
@@ -32,8 +34,10 @@ const PAGE_FILES = ['index.html', 'admin.html', 'site-config.demo.js', 'site-cor
 const JOBS = Math.max(1, +process.env.MUT_JOBS || 4);
 const TIMEOUT = 1000 * (+process.env.MUT_TIMEOUT || 600);
 
-const [listFile, only] = process.argv.slice(2);
-if (!listFile) { console.error('usage: node mutate.mjs <mutations.json> [pages|rules|php]'); process.exit(2); }
+const args = process.argv.slice(2);
+const CHECK = args.includes('--check');
+const [listFile, only] = args.filter(a => a !== '--check');
+if (!listFile) { console.error('usage: node mutate.mjs <mutations.json> [pages|rules|php] [--check]'); process.exit(2); }
 const all = JSON.parse(readFileSync(path.resolve(listFile), 'utf8'));
 const muts = only ? all.filter(m => m.run.startsWith(only)) : all;
 
@@ -89,13 +93,21 @@ function runTests(m, root) {
     return Promise.resolve(null);
 }
 
+// "\n" in find/replace becomes the file's own line ending.
+function localise(original, str) {
+    return str.replace(/\r?\n/g, original.includes('\r\n') ? '\r\n' : '\n');
+}
+
+// How many times m.find occurs in `original`.
+function occurrences(original, m) {
+    return original.split(localise(original, m.find)).length - 1;
+}
+
 // Apply m to `original`; null when find does not occur exactly once.
 function mutate(original, m) {
-    const eol = original.includes('\r\n') ? '\r\n' : '\n';
-    const find = m.find.replace(/\r?\n/g, eol);
-    const replace = m.replace.replace(/\r?\n/g, eol);
-    if (original.split(find).length - 1 !== 1) return null;
-    return original.replace(find, () => replace);
+    if (occurrences(original, m) !== 1) return null;
+    const replace = localise(original, m.replace);
+    return original.replace(localise(original, m.find), () => replace);
 }
 
 const counts = { killed: 0, survived: 0, broken: 0 };
@@ -137,6 +149,18 @@ async function runInPlace(m) {
     let status;
     try { status = await runTests(m, ROOT); } finally { restore(); }
     report(m, status);
+}
+
+// --check: count each find in its file and stop; nothing is edited or run.
+if (CHECK) {
+    let stale = 0;
+    for (const m of muts) {
+        const text = readFileSync(path.join(ROOT, m.file), 'utf8');
+        const n = occurrences(text, m);
+        if (n !== 1) { stale++; console.log(`STALE    ${m.file}: ${m.why || m.find}`.slice(0, 110) + ` (${n} matches)`); }
+    }
+    console.log(`\n${stale} of ${muts.length} entries do not match exactly once`);
+    process.exit(stale ? 1 : 0);
 }
 
 const pages = muts.filter(m => m.run.startsWith('pages'));
