@@ -328,6 +328,9 @@ Nick: B9 (console), and publishing the rules to holly-poppins' project (`.\tools
 (`firebase login --reauth`); in Chrome, the account that owns holly-poppins (`/u/1`) is held at Firebase's "turn on MFA"
 page, the other has no projects; admin.html needs his password. holly-poppins has no `appCheckSiteKey`, so M3 starts at
 README step 8 (reCAPTCHA key, register, watch a few days, then enforce). The demo has no Firebase project: B9 is holly-poppins only.
+Later 2026-12-08: holly-poppins `copy.replyWindow` "within two days" (`256ebfb`, deploy ok); `firestore.rules` published to
+holly-poppins from the CLI. Its nine saved templates are the untouched v1.2.0 defaults: the six changed ones should become
+the v1.4.0 defaults through admin Save (needs Nick's sign-in). B9 still blocked: Google Cloud wants 2SV on that account.
 
 Next: no todo rows left after B47 (B8-B10 wait for the release). Suites on `master` after B46c: pages 503, PHP 571 (plus 348 calendar, 68 reminder, 58 busy and 96 sms unit checks),
 rules 89, CSP ok; setup/tools untouched. `tests/mutations.json` has 290 entries; the B46 ones were run and killed, the full set
