@@ -78,7 +78,7 @@ A site lives in its own small repo, a **theme**. It holds only what is specific 
 | Images, e.g. `logo.png` | Optional. The deploy uploads the `heroImage` named in `site-config.js` automatically. List any other image in `THEME_FILES` in the workflow |
 | `privacy.html` | Optional. The privacy notice, from [`theme-template/privacy.html`](theme-template/privacy.html). List it in `THEME_FILES` and set `privacyUrl` (see [Privacy](#privacy)) |
 | `accessibility.html` | Optional. The accessibility statement, from [`theme-template/accessibility.html`](theme-template/accessibility.html). List it in `THEME_FILES` and set `accessibilityUrl` (see [Accessibility](#accessibility)) |
-| `.github/workflows/deploy.yml` | A copy of [`theme-template/deploy.yml`](theme-template/deploy.yml) with the four values marked `CHANGE` set |
+| `.github/workflows/deploy.yml` | A copy of [`theme-template/deploy.yml`](theme-template/deploy.yml) with the three values marked `CHANGE` set |
 | `.github/known_hosts` | Your server's SSH host keys (below) |
 
 With this repo and the new one side by side (here `my-site`, hosted at `example.com`), run these commands:

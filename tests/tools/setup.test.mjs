@@ -34,7 +34,7 @@ function makeTheme({ config, workflow, knownHosts = 'example-host ssh-ed25519 AA
   if (writeConfig) fs.writeFileSync(path.join(dir, 'site-config.js'), cfg);
   let wf = fs.readFileSync(path.join(repo, 'theme-template', 'deploy.yml'), 'utf8')
     .replaceAll('example.com', 'hollys.test')
-    .replace(/ref: v1\.0\.0/, 'ref: ' + (workflow?.ref ?? SHA));
+    .replace(/ref: [0-9a-f]{40}/, 'ref: ' + (workflow?.ref ?? SHA));
   if (workflow?.raw) wf = workflow.raw;
   fs.writeFileSync(path.join(dir, '.github', 'workflows', 'deploy.yml'), wf);
   if (knownHosts !== null) fs.writeFileSync(path.join(dir, '.github', 'known_hosts'), knownHosts);
@@ -65,9 +65,11 @@ test('placeholders: exit 1 naming each todo', { skip }, () => {
   assert.equal(r.code, 1, r.out);
   for (const re of [/\[todo\] firebase\.apiKey/, /\[todo\] firebase\.projectId/, /\[todo\] firebase\.appId/,
     /\[todo\] siteName/, /\[todo\] mailDomain/, /\[todo\] appCheckSiteKey.*step 8/,
-    /\[todo\] deploy\.yml still has the template value: DEPLOY_HOST: example\.com/, /\[todo\] deploy\.yml pins/]) {
+    /\[todo\] deploy\.yml still has the template value: DEPLOY_HOST: example\.com/]) {
     assert.match(r.out, re);
   }
+  // B8: the template pins a release SHA, so a fresh copy passes the pin check
+  assert.match(r.out, /\[ok\] deploy\.yml pins the product at a commit SHA/);
 });
 
 test('tag pin: exit 1', { skip }, () => {

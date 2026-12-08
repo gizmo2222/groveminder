@@ -35,7 +35,7 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B5 | Cancellation policy and deposit note: optional `copy` text shown on the booking form and in the confirmation mail, optional "deposit requested" line using the payment handles | re 4, su 8 | S | 3 | done |
 | B6 | Optional payment link per service (e.g. Stripe Payment Link URL) set in admin services, shown after a booking is confirmed; rules accept the new field (design first). Design in `docs/backlog-designs.md`: `services[].payLink` in `config/settings`, checked in `mailer.php` and sent as `{payLink}` in the confirmation only. Approved 2026-12-04 as recommended: public settings, any https host | re 5, su 8 | S | 3 | done 2026-12-04 |
 | B7 | `LocalBusiness`/`Service` JSON-LD built from `SITE_CONFIG` in `index.html` (check `csp-hashes.mjs` skips `application/ld+json`), plus a README step for the Google Business Profile appointment link with UTM tags | re 6, su 9 | S | 3 | done 2026-12-04 |
-| B8 | Pin `theme-template/deploy.yml:35` to a commit SHA instead of the movable tag `v1.0.0`. Recommend: pin the SHA of the release cut after this backlog (or `v1.3.0`, `d4673904cc69af5ddde0a93adfd8825aaa78c88c`, if that comes first). Deploy file: needs Nick's yes | fi repo-1, su 1, st | S | 3 | needs-decision |
+| B8 | Pin `theme-template/deploy.yml:35` to a commit SHA instead of the movable tag `v1.0.0`. Recommend: pin the SHA of the release cut after this backlog (or `v1.3.0`, `d4673904cc69af5ddde0a93adfd8825aaa78c88c`, if that comes first). Deploy file: needs Nick's yes | fi repo-1, su 1, st | S | 3 | done 2026-12-08 |
 | B9 | Turn on M3 (App Check enforcement) and L11 (API key restriction) in the Firebase / Google Cloud console for the demo and holly-poppins. Console work only Nick can do; B2 documents the steps | fi M3/L11, su 2, st | S | 3 | needs-decision |
 | B10 | Bump holly-poppins' product pin from `b8fb94f` (v1.2.0) to the latest release SHA and let its deploy run. Separate repo and a live deploy: needs Nick's yes. Recommend: do it once, after the release that follows this backlog | st | S | 3 | needs-decision |
 | B11 | Post-job review request: optional `googleReviewUrl` in `SITE_CONFIG`, a "job done" button on confirmed bookings, a new template and `FORMS` entry; sent to every client, no screening by sentiment | re 3, su 7 | M | 3 | done 2026-12-04 |
@@ -317,6 +317,9 @@ building" list stays out.
 - **B47** (2026-12-08, `e11103b`, merge `9b4f201`). 13 stale `tests/mutations.json` entries retargeted (not 7: a5, a4, c8, the
   three B17, B13b x2, B14c, B26, B32c, the bookings email size rule, and the private-rate one now in `site-core.js`); all 13
   killed. `mutate.mjs --check` (`npm run check:mutations`) lists entries whose `find` no longer matches once; 0 of 290 now.
+- **B8** (2026-12-08, Nick's yes to "Cut a v1.4.0 release, then pin it"). `theme-template/deploy.yml` pins `ref:` at
+  `8686a45d8387a9c49c5294374d82e457ddf239f4  # v1.4.0` (was the tag `v1.0.0`); its comments say v1.4.0 and three CHANGE values.
+  `setup.test.mjs` now expects a fresh template copy to pass the SHA pin check. Release v1.4.0: tag on merge `8686a45`.
 
 Next: no todo rows left after B47 (B8-B10 wait for the release). Suites on `master` after B46c: pages 503, PHP 571 (plus 348 calendar, 68 reminder, 58 busy and 96 sms unit checks),
 rules 89, CSP ok; setup/tools untouched. `tests/mutations.json` has 290 entries; the B46 ones were run and killed, the full set

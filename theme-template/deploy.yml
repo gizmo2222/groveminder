@@ -1,6 +1,6 @@
 # Deploy workflow for a site built on GroveMinder (a "theme").
 # Copy this file to .github/workflows/deploy.yml in the theme repo and change
-# the four values marked CHANGE. See the GroveMinder README → "Making a theme".
+# the three values marked CHANGE. See the GroveMinder README → "Making a theme".
 #
 # The theme repo holds only its own files (site-config.js, images,
 # .github/known_hosts). Every deploy fetches the GroveMinder product at the
@@ -27,12 +27,12 @@ jobs:
           path: theme
 
       # To take a newer GroveMinder, set `ref` to the commit SHA of its release tag
-      # (in groveminder: git rev-parse v1.1.0^{commit}) and push. A tag can be moved; a SHA cannot.
+      # (in groveminder: git rev-parse v1.4.0^{commit}) and push. A tag can be moved; a SHA cannot.
       - name: Checkout GroveMinder at the pinned version
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
         with:
           repository: gizmo2222/groveminder
-          ref: v1.0.0                      # CHANGE when you upgrade
+          ref: 8686a45d8387a9c49c5294374d82e457ddf239f4  # v1.4.0
           path: groveminder
 
       - name: Upload via SFTP
