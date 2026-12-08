@@ -79,9 +79,9 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B40 | Demo dead code: the placeholder that does nothing and the `addBanner` `DOMContentLoaded` fallback that never runs | fi shared-9, shared-13 | S | 1 | done 2026-12-07 |
 | B41 | CalDAV host check: an option to require the exact host rather than any host under one registrable domain (shared-hosting subdomains) | fi phase 4 residual, st | S | 1 | done 2026-12-07 |
 | B42 | Check libcurl's PUT-body behaviour when a CalDAV server redirects; fix and test if the body is lost | fi phase 2 hunters' note | S | 1 | done 2026-12-07 |
-| B43 | Remove the `DEFAULTS` scalar keys in `index.html` that `loadConfig()` always overwrites (kept today as shape documentation; replace with a comment) | fi index-11, st | S | 1 | todo |
-| B44 | Share the duplicated page helpers (`esc`/`escHtml`, `localIso`, `DEFAULTS`, `publicService` in the demo seed) through `site-core.js`; CSP review | fi shared-1..4, st | M | 1 | todo |
-| B45 | PHP dedupe: URL checked twice in `ical-proxy.php`, contact lines built three times in `mailer.php`, JSON and curl setup repeated; leave php-7 (the `cal-push.php` IP helpers) unless the SSRF path is re-reviewed | fi php-6, php-8..10, st | M | 1 | todo |
+| B43 | Remove the `DEFAULTS` scalar keys in `index.html` that `loadConfig()` always overwrites (kept today as shape documentation; replace with a comment) | fi index-11, st | S | 1 | done 2026-12-07 |
+| B44 | Share the duplicated page helpers (`esc`/`escHtml`, `localIso`, `DEFAULTS`, `publicService` in the demo seed) through `site-core.js`; CSP review | fi shared-1..4, st | M | 1 | done 2026-12-07 |
+| B45 | PHP dedupe: URL checked twice in `ical-proxy.php`, contact lines built three times in `mailer.php`, JSON and curl setup repeated; leave php-7 (the `cal-push.php` IP helpers) unless the SSRF path is re-reviewed | fi php-6, php-8..10, st | M | 1 | done 2026-12-07 |
 | B46a | SMS reminders through the operator's own Twilio (or similar) account, off by default, step 1: design the provider settings in the secrets file and the opt-in on the booking form | re 17 | S | 1 | todo |
 | B46b | SMS, step 2: send path in PHP behind B14's timer, with tests | re 17 | M | 1 | todo |
 | B46c | SMS, step 3: admin setting and README; off by default | re 17 | S | 1 | blocked: waits for B46b |
@@ -289,9 +289,22 @@ building" list stays out.
   hop, so nothing was lost. `caldavHop()` (the one curl request, guards unchanged) is split out of `caldavRequest()` so unit checks
   cover each hop for 301/302/303/307/308. Two mutations (killed).
 
-Next: B43, B44, B45, B46a, B47. Suites on `master` after B42: pages 484, PHP 512 (plus 341 calendar, 65 reminder and 58
-busy unit checks), rules 87 (untouched since B33c), CSP ok; setup/tools untouched (12 pass, 1 skipped). `tests/mutations.json`
-has 268 entries; the nine new ones were run and killed, the full set was not re-run. `run.sh` takes over 10 minutes here: run PHP
-mutations with `$env:MUT_TIMEOUT = 2400`; two PHP runs can share the machine in separate worktrees with distinct ports. Still open
-from B14c: `ok:false` with `reminderQueued:true` when `mail()` fails on confirm. Left open by the B33 design: a quote made from
-scratch, and reopening an accepted quote.
+- **B43** (2026-12-07, `1802f00`, merge `9632669`). `index.html` `DEFAULTS` keeps only `services`, `testimonials` and `faq`;
+  a comment names the settings that come from `config/settings`, which `applyConfig()` already treats as empty when missing.
+  Test for a site with no saved settings; two mutations (killed).
+
+- **B44** (2026-12-07, `17b552f` and `eabfab7`, merge `4db753e`). `site-core.js` "Shared page helpers": `escHtml()` (index's
+  `esc()` calls renamed), `localIso()`, `publicService()` and `siteDefaultLists()`; both pages and the demo seed use them. CSP:
+  same-origin under `script-src 'self'`, only the inline hashes changed. Four tests, three mutations (killed), two retargeted.
+
+- **B45** (2026-12-07, `268af4f` and `bee0045`, merge `c367f41`). php-6: `ical-proxy.php` leaves the https check to
+  `gm_check_url()` (same 400 text). php-8: the operator link lines go through `gm_link_line()` (the original "contact lines" no
+  longer exist). php-9: every `cal-push.php` reply goes through `hp_json()` (adds `Cache-Control: no-store` to successes). php-10:
+  `hp_curl()` in `hp-lib.php`, used by `hp_http()` and the two Google calls; php-7 paths untouched. Three mutations (killed).
+
+Next: B46a, B47. Suites on `master` after B45: pages 489, PHP 517 (plus 348 calendar, 68 reminder and 58 busy unit checks),
+rules 87 (untouched since B33c), CSP ok; setup/tools untouched (12 pass, 1 skipped). `tests/mutations.json` has 276 entries; the
+eight new and three retargeted ones were run and killed, the full set was not re-run. `run.sh` takes over 10 minutes: run PHP
+mutations with `$env:MUT_TIMEOUT = 2400`. Two PHP runs can share the machine, but `run.sh` also uses PORT+1, so keep the ports at
+least 2 apart (8311/2611 and 8331/2631 worked). Still open from B14c: `ok:false` with `reminderQueued:true` when `mail()` fails on
+confirm. Left open by the B33 design: a quote made from scratch, and reopening an accepted quote.
