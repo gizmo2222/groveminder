@@ -26,7 +26,7 @@ load("$root/hp-lib.php", ['GM_ICAL_MAX_BYTES', 'GM_ICAL_MAX_REDIRECTS', 'gm_chec
 load("$root/cal-push.php", ['CALDAV_MAX_BYTES', 'CALDAV_MAX_REDIRECTS', 'caldavRegistrableDomain', 'caldavHostAllowed', 'absoluteUrl', 'loadCalendarSecrets', 'applyCalendarSecrets',
     'icalText', 'icalFold', 'bookingEnd', 'repeatRule', 'bookingSpan', 'makeIcal', 'withSiteZone', 'googleEventBody', 'b64url', 'getGoogleToken', 'xpathFor', 'xpathQuery', 'caldavStepError', 'discoverCaldav', 'discoverCaldavSteps',
     'pushCaldav', 'pushGoogle']);
-load("$root/hp-lib.php", ['gm_day_parts', 'gm_ip_is_public', 'gm_resolve_host', 'hp_one_line', 'hp_multi_line', 'hp_fs_value', 'hp_fs_fields']);
+load("$root/hp-lib.php", ['gm_day_parts', 'gm_ip_is_public', 'gm_resolve_host', 'hp_one_line', 'hp_multi_line', 'hp_fs_value', 'hp_fs_fields', 'hp_curl', 'hp_http']);
 function hp_mail_from() { return 'noreply@example.test'; }   // makeIcal reads it; the real one lives in hp-lib.php
 
 // ── L2: address checks ─────────────────────────────────────────────────────────
@@ -46,6 +46,11 @@ t('refuses the cloud metadata address', !gm_check_url('https://169.254.169.254/l
 t('refuses http://', !gm_check_url('http://93.184.216.34/')['ok']);
 t('refuses a login in the URL', !gm_check_url('https://user:pw@93.184.216.34/')['ok']);
 t('allows a public literal address', gm_check_url('https://93.184.216.34/a.ics')['ok']);
+// B45 (php-6): ical-proxy.php leaves the https check to gm_check_url, so its answer must be the friendly one
+foreach (['http://93.184.216.34/a.ics', 'not a url', 'https:/93.184.216.34/', 'file:///etc/passwd', 'ftp://93.184.216.34/'] as $u) {
+    $c = gm_check_url($u);
+    t("B45: gm_check_url answers '$u' with 400 and the https wording", $c['ok'] === false && $c['status'] === 400 && $c['error'] === 'Please use an https:// calendar link.');
+}
 
 // ── L2: redirect hops ──────────────────────────────────────────────────────────
 t('redirect: relative path',        gm_redirect_target('https://93.184.216.34/a/b.ics', 'c.ics') === 'https://93.184.216.34/a/c.ics');
@@ -580,6 +585,11 @@ t('B32d: a Google afternoon event runs 13:00-17:00 in the zone', $ev['start'] ==
     && $ev['end'] === ['dateTime' => '2026-11-07T17:00:00', 'timeZone' => 'America/Denver']);
 t('B32d: a Google event with a time keeps two hours', googleEventBody(['time' => '15:00', 'timezone' => 'UTC'] + $pm)['end']['dateTime'] === '2026-11-07T17:00:00');
 t('B32d: a Google event with bad hours is all day', googleEventBody(['partHours' => ['17:00', '13:00']] + $pm)['start'] === ['date' => '2026-11-07']);
+
+// B45 (php-10): hp_curl() is https only and reports curl's reason; hp_http() keeps its [code, body] reply
+$r = hp_curl('GET', 'http://127.0.0.1:9/');
+t('B45: hp_curl refuses http:// with code 0, an empty body and a reason', $r['code'] === 0 && $r['body'] === '' && is_string($r['error']) && $r['error'] !== '');
+t('B45: hp_http gives [0, \'\'] for the same request', hp_http('GET', 'http://127.0.0.1:9/') === [0, '']);
 
 echo "unit pass $pass fail $fail\n";
 exit($fail ? 1 : 0);

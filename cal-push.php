@@ -9,7 +9,6 @@ require __DIR__ . '/hp-lib.php';
 hp_require_post();
 hp_require_admin();
 if (!hp_rate_limit('cal-push', 60, 86400, false)) hp_json(['ok'=>false,'error'=>'Too many calendar pushes today.'], 429);
-header('Content-Type: application/json');
 $input = hp_input();
 
 $method  = $input['method']  ?? 'none';
@@ -384,18 +383,8 @@ function pushCaldav($url, $user, $pass, $ical) {
 
 // One POST to Google's token endpoint. Split out so a test can stand in for it.
 function googleTokenRequest($jwt) {
-    $ch = curl_init('https://oauth2.googleapis.com/token');
-    curl_setopt_array($ch, [
-        CURLOPT_POST           => true,
-        CURLOPT_POSTFIELDS     => http_build_query(['grant_type'=>'urn:ietf:params:oauth:grant-type:jwt-bearer','assertion'=>$jwt]),
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT        => 15,
-    ]);
-    $body = curl_exec($ch);
-    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $err  = curl_error($ch);
-    curl_close($ch);
-    return ['body'=>$body, 'code'=>$code, 'error'=>$err];
+    return hp_curl('POST', 'https://oauth2.googleapis.com/token', [],
+        http_build_query(['grant_type'=>'urn:ietf:params:oauth:grant-type:jwt-bearer','assertion'=>$jwt]), 15);
 }
 
 // Returns ['token' => ...] or ['error' => the reason Google (or curl) gave].
@@ -475,18 +464,8 @@ function pushGoogle($saJson, $calId, $booking) {
     $event = googleEventBody($booking);
 
     $url = 'https://www.googleapis.com/calendar/v3/calendars/' . urlencode($calId ?: 'primary') . '/events';
-    $ch  = curl_init($url);
-    curl_setopt_array($ch, [
-        CURLOPT_POST           => true,
-        CURLOPT_POSTFIELDS     => json_encode($event),
-        CURLOPT_HTTPHEADER     => ["Authorization: Bearer {$token}", 'Content-Type: application/json'],
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT        => 15,
-    ]);
-    $resp = curl_exec($ch);
-    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $err  = curl_error($ch);
-    curl_close($ch);
+    ['code' => $code, 'body' => $resp, 'error' => $err] = hp_curl('POST', $url,
+        ["Authorization: Bearer {$token}", 'Content-Type: application/json'], json_encode($event), 15);
     if ($err)  return ['ok'=>false,'error'=>$err];
     if ($code !== 200 && $code !== 201) {
         $msg = json_decode($resp, true)['error']['message'] ?? "HTTP $code";
@@ -530,7 +509,7 @@ if (!is_array($cal)) $cal = [];
 $caldavExactHost = ($cal['caldavExactHost'] ?? false) === true;
 $secrets = loadCalendarSecrets(calendarSecretsFile());
 if ($secrets !== null) {
-    if (isset($secrets['error'])) { echo json_encode(['ok'=>false,'error'=>$secrets['error']]); exit; }
+    if (isset($secrets['error'])) hp_json(['ok'=>false,'error'=>$secrets['error']]);
     $cal = applyCalendarSecrets($cal, $secrets);
     if (($secrets['caldavExactHost'] ?? false) === true) $caldavExactHost = true;   // B41: the file can turn it on, never off
     $noCaldavLogin = 'No CalDAV username or password in the server calendar file. While that file exists, logins typed in Settings are ignored.';
@@ -545,8 +524,7 @@ if ($secrets !== null) {
         $req = (string)($cal['caldavUrl'] ?? '');
         if ($req === '') $cal['caldavUrl'] = $fixed;
         elseif (!caldavHostAllowed(parse_url($req, PHP_URL_HOST), parse_url($fixed, PHP_URL_HOST))) {
-            echo json_encode(['ok'=>false,'error'=>'That CalDAV address is not on the host set in the server calendar file.']);
-            exit;
+            hp_json(['ok'=>false,'error'=>'That CalDAV address is not on the host set in the server calendar file.']);
         }
     }
 }
@@ -556,24 +534,21 @@ $booking  = withSiteZone($booking, $siteZone);
 
 $ical = makeIcal($booking, $siteZone);
 
+// hp_json() sends the reply and ends the request, so the cases need no break.
 switch ($method) {
     case 'email':
         $to = calPushRecipient($secrets, $adminToken);
-        echo json_encode($to === null ? ['ok'=>false,'error'=>'Could not read the saved settings. Try again in a moment.'] : pushEmail($to, $booking, $ical));
-        break;
+        hp_json($to === null ? ['ok'=>false,'error'=>'Could not read the saved settings. Try again in a moment.'] : pushEmail($to, $booking, $ical));
 
     case 'caldav':
-        echo json_encode(pushCaldav($cal['caldavUrl'] ?? '', $cal['caldavUser'] ?? '', $cal['caldavPass'] ?? '', $ical));
-        break;
+        hp_json(pushCaldav($cal['caldavUrl'] ?? '', $cal['caldavUser'] ?? '', $cal['caldavPass'] ?? '', $ical));
 
     case 'caldav_discover':
-        echo json_encode(discoverCaldav($cal['caldavUrl'] ?? 'https://caldav.icloud.com/', $cal['caldavUser'] ?? '', $cal['caldavPass'] ?? ''));
-        break;
+        hp_json(discoverCaldav($cal['caldavUrl'] ?? 'https://caldav.icloud.com/', $cal['caldavUser'] ?? '', $cal['caldavPass'] ?? ''));
 
     case 'google':
-        echo json_encode(pushGoogle($cal['googleJson'] ?? '', $cal['googleCalId'] ?? 'primary', $booking));
-        break;
+        hp_json(pushGoogle($cal['googleJson'] ?? '', $cal['googleCalId'] ?? 'primary', $booking));
 
     default:
-        echo json_encode(['ok'=>true,'skipped'=>true]);
+        hp_json(['ok'=>true,'skipped'=>true]);
 }

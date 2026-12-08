@@ -101,7 +101,10 @@ function hp_mail_from() {
 }
 
 // ── HTTP ──────────────────────────────────────────────────────────────────────
-function hp_http($method, $url, $headers = [], $body = null, $timeout = 10) {
+// One https request (B45: shared by hp_http() and the Google calls in cal-push.php).
+// Returns ['code' => HTTP status or 0, 'body' => text ('' on failure), 'error' => curl's reason or ''].
+// Not for the IP-pinned fetches (gm_curl_fetch, caldavHop), which set their own options.
+function hp_curl($method, $url, $headers = [], $body = null, $timeout = 10) {
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_CUSTOMREQUEST  => $method,
@@ -112,9 +115,15 @@ function hp_http($method, $url, $headers = [], $body = null, $timeout = 10) {
     ]);
     if ($body !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
     $resp = curl_exec($ch);
-    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err  = curl_error($ch);
     curl_close($ch);
-    return [$code, $resp === false ? '' : $resp];
+    return ['code' => $code, 'body' => $resp === false ? '' : $resp, 'error' => $err];
+}
+
+function hp_http($method, $url, $headers = [], $body = null, $timeout = 10) {
+    $r = hp_curl($method, $url, $headers, $body, $timeout);
+    return [$r['code'], $r['body']];
 }
 
 // ── Firestore (REST) ──────────────────────────────────────────────────────────

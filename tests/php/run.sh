@@ -54,6 +54,9 @@ check 'cal-push refuses GET' 'HTTP405' "$(curl -s -w ' HTTP%{http_code}' $U/cal-
 
 # ical-proxy input checks (admin check skipped in this copy)
 check 'ical-proxy refuses http://' 'HTTP400' "$(post -d '{"url":"http://127.0.0.1:$PORT/"}' "$A/ical-proxy.php")"
+check 'B45: ...and says to use https' 'Please use an https:// calendar link. HTTP400' "$(post -d '{"url":"http://127.0.0.1:9/"}' "$A/ical-proxy.php")"
+check 'B45: text that is not a URL gets the same answer' 'Please use an https:// calendar link. HTTP400' "$(post -d '{"url":"not a url"}' "$A/ical-proxy.php")"
+check 'B45: a blank url is Missing url' 'Missing url HTTP400' "$(post -d '{"url":"  "}' "$A/ical-proxy.php")"
 check 'ical-proxy refuses file://' 'HTTP400' "$(post -d '{"url":"file:///etc/passwd"}' "$A/ical-proxy.php")"
 check 'icalproxy-1: ical-proxy refuses GET with 405' 'HTTP405' "$(curl -s -w ' HTTP%{http_code}' "$A/ical-proxy.php?url=https://example.test/a.ics")"
 check 'icalproxy-1: ical-proxy ignores a url in the query string' 'HTTP405' "$(curl -s -w ' HTTP%{http_code}' "$A/ical-proxy.php?url=https://93.184.216.34/")"
@@ -644,6 +647,9 @@ rm -rf "$WORK/groveminder-secrets"
 # calpush-4: 60 pushes a day site-wide, counted after the admin check
 CPB="$(RL "$WORK/admin" file cal-push '*')"; rm -f "$CPB"
 check 'calpush-4: a push under the cap is answered' 'HTTP200' "$(post -d '{"method":"none"}' $A/cal-push.php)"
+curl -s -D "$WORK/cp.hdr" -o "$WORK/cp.body" -X POST -H 'Content-Type: application/json' -d '{"method":"none"}' $A/cal-push.php
+check 'B45: cal-push answers through hp_json, as JSON' 'Content-Type: application/json' "$(cat "$WORK/cp.hdr")"
+check '  ...with the same body' '{"ok":true,"skipped":true}' "$(cat "$WORK/cp.body")"
 python -I -c "import time,json;print(json.dumps([int(time.time())]*60))" > "$CPB"
 check 'calpush-4: the 61st push in a day is 429' 'HTTP429' "$(post -d '{"method":"none"}' $A/cal-push.php)"
 check 'calpush-4: ...and says why' 'Too many calendar pushes' "$(post -d '{"method":"none"}' $A/cal-push.php)"

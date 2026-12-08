@@ -1128,8 +1128,8 @@
  },
  {
   "file": "mailer.php",
-  "find": "{20}$/D', $bookingId",
-  "replace": "{1,40}$/D', $bookingId",
+  "find": "($siteUrl !== '' && gm_valid_id($id)) ?",
+  "replace": "($siteUrl !== '' && is_string($id) && $id !== '') ?",
   "run": "php",
   "why": "B13c: booking id length not checked"
  },
