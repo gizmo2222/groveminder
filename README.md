@@ -18,13 +18,13 @@ The demo has no backend:
 
 - `site-config.demo.js` is the demo's settings (fictional business, sample services, FAQ and testimonials) with `demo: true`. The deploy uploads it **as `site-config.js`**.
 - Both pages load `demo-firebase.js`. It does nothing unless `demo: true`. In demo mode it stands in for Firebase:
-  - It seeds sample bookings, availability and a pending testimonial into the own browser of the visitor (`localStorage`, keys that start `groveminder-demo:`).
+  - It seeds sample bookings, availability and a pending testimonial into the visitor's own browser (`localStorage`, keys that start `groveminder-demo:`).
   - It signs the visitor straight into the admin panel.
   - It shows a note. It does not send emails or calendar updates.
 - A bar at the top says that it is a demo and offers **Reset demo**, which restores the sample data.
 - The deploy does not deploy the PHP endpoints with the demo (it removes them from the server), so the public demo cannot send email.
 
-Everything a visitor changes (bookings, settings, theme, testimonials) stays in the browser of the visitor and affects nobody else.
+Everything a visitor changes (bookings, settings, theme, testimonials) stays in the visitor's browser and affects nobody else.
 
 To run the demo locally, run this command. It needs Python. It serves a temporary copy on `http://localhost:8080/`:
 
@@ -48,7 +48,7 @@ When you have a theme folder, `tools\setup.ps1` checks it against steps 1-8 belo
 2. Add a **Web app**. Copy the config object.
 3. Enable **Firestore** (start in production mode)
 4. Enable **Authentication → Email/Password**
-5. **Turn off public sign-ups:** Authentication → Settings → User actions → uncheck **Enable create (sign-up)**. Otherwise, anyone can create an account with the public API key of the site.
+5. **Turn off public sign-ups:** Authentication → Settings → User actions → uncheck **Enable create (sign-up)**. Otherwise, anyone can create an account with the site's public API key.
 6. Create the admin user under Authentication → Users. Copy the **User UID** of that user.
 7. Add your domain to **Authentication → Settings → Authorized domains**
 
@@ -152,19 +152,19 @@ const SITE_CONFIG = {
 };
 ```
 
-You can also switch themes at runtime from the admin panel. Firestore saves that choice, and it overrides the default in the file. The `colors` overrides stay on top of whichever theme is active. With `themePicker: false`, the theme in this file always wins and the Appearance section of the admin is hidden.
+You can also switch themes at runtime from the admin panel. Firestore saves that choice, and it overrides the default in the file. The `colors` overrides stay on top of whichever theme is active. With `themePicker: false`, the theme in this file always wins and the admin's Appearance section is hidden.
 
 The PHP endpoints also read `projectId` and `siteName` from this file, so you do not need to configure anything on the server. Keep those two values in double quotes.
 
 A theme only adds files. The deploy refuses a theme file with the same name as a product file. So the pages and PHP on a site are always exactly those of this repo at the pinned version.
 
-**Preview** the theme over this product before you push (run it from the folder of this repo. It needs Python). The preview does not run PHP, so it sends no emails. But the pages do talk to the real Firebase project of the theme:
+**Preview** the theme over this product before you push (run it from the folder of this repo. It needs Python). The preview does not run PHP, so it sends no emails. But the pages do talk to the theme's real Firebase project:
 
 ```powershell
 .\tools\preview.ps1 -Theme ..\my-site
 ```
 
-**Upgrading** a site to a newer GroveMinder: change `ref` in the `deploy.yml` of the theme to the commit SHA of the new release. Push the theme. Use the SHA, not the tag name, because a tag can move and a SHA cannot. To find the SHA, run `git rev-parse vX.Y.Z^{commit}` in a clone of this repo.
+**Upgrading** a site to a newer GroveMinder: change `ref` in the theme's `deploy.yml` to the commit SHA of the new release. Push the theme. Use the SHA, not the tag name, because a tag can move and a SHA cannot. To find the SHA, run `git rev-parse vX.Y.Z^{commit}` in a clone of this repo.
 
 Until you approve the first testimonial, the Testimonials section shows a short note, "kind words … will be shared here soon". This note holds the space and does not invent reviews.
 
@@ -190,7 +190,7 @@ The deploy signs in to the server with an SSH key, not a password.
    ```
 4. Push (or use **Run workflow** on the Actions tab). When the key works, the deploy log says "Deploy key: accepted by the server". Then delete the `SFTP_PASSWORD` secret.
 
-The `.github/known_hosts` file in the repo pins the host keys of the server (the file of this repo is [here](.github/known_hosts)). So the deploy refuses to upload anywhere else. If your host changes its keys, refresh that file with `ssh-keyscan` as in step 4.
+The `.github/known_hosts` file in the repo pins the server's host keys (the file of this repo is [here](.github/known_hosts)). So the deploy refuses to upload anywhere else. If your host changes its keys, refresh that file with `ssh-keyscan` as in step 4.
 
 ### 6. GitHub secrets
 
@@ -202,7 +202,7 @@ Set these on the theme repo:
 | `SSH_PRIVATE_KEY` | The deploy key from step 5 |
 | `SFTP_PASSWORD` | Optional. The deploy uses it only if the server refuses the key. Delete it when the key works |
 
-`DEPLOY_HOST` and `DEPLOY_DEST` in the `deploy.yml` of the theme set where the site goes. All requests use relative paths, so the site works from a subfolder.
+`DEPLOY_HOST` and `DEPLOY_DEST` in the theme's `deploy.yml` set where the site goes. All requests use relative paths, so the site works from a subfolder.
 
 ### 7. Push to deploy
 
@@ -212,42 +212,42 @@ In the theme repo:
 git push
 ```
 
-GitHub Actions checks out the theme and GroveMinder at the pinned version. Then [`tools/deploy.sh`](tools/deploy.sh) uploads the pages and PHP of the product, the `site-config.js` of the theme and its images. The admin panel is at `admin.html` in the same folder.
+GitHub Actions checks out the theme and GroveMinder at the pinned version. Then [`tools/deploy.sh`](tools/deploy.sh) uploads the product's pages and PHP, the theme's `site-config.js` and its images. The admin panel is at `admin.html` in the same folder.
 
 **Note:** a push of *this* repo publishes the **demo** to `metacrystal.com/groveminder/` (see [Demo](#demo)) through the same script in demo mode. It does not change any site built on it. A site moves to a newer version only when you change the pinned `ref` of its theme.
 
 ### 8. Lock down the live project (console only)
 
-The code cannot do these two steps. They are settings in the Firebase and Google Cloud consoles. Without them, anyone can use the public API key of the site from their own script (security review M3 and L11).
+The code cannot do these two steps. They are settings in the Firebase and Google Cloud consoles. Without them, anyone can use the site's public API key from their own script (security review M3 and L11).
 
 1. **Restrict the web API key to your site.** Open the **Browser key** that Firebase created for the project. It is in Google Cloud console → APIs and Services → Credentials. Its value is `apiKey` in `site-config.js`.
-   - Under **Application restrictions**, choose **Websites** and add the address of the site with `/*`, for example `https://hollypoppins.com/*` and `https://www.hollypoppins.com/*`.
+   - Under **Application restrictions**, choose **Websites** and add the site's address with `/*`, for example `https://hollypoppins.com/*` and `https://www.hollypoppins.com/*`.
    - Also add the sign-in domain, `https://<project-id>.firebaseapp.com/*` (the `authDomain` in `site-config.js`). If you do not, the admin login stops working.
    - If you preview the theme against the live project (`.\tools\preview.ps1 -Theme ..\my-site`), add `http://localhost:8080/*` too. Or leave it out and preview only the demo.
    - Click **Save** and wait five minutes. Then check that the public site loads its calendar and the admin panel signs in.
    - Make sure that public sign-ups are still off (step 1.5).
 2. **Turn on App Check and enforce it for Firestore.** Then scripts that skip the page cannot bulk-write bookings and testimonials.
-   1. Create a reCAPTCHA v3 key at [google.com/recaptcha/admin](https://www.google.com/recaptcha/admin/create) for the domain of the site. It gives a site key and a secret key.
+   1. Create a reCAPTCHA v3 key at [google.com/recaptcha/admin](https://www.google.com/recaptcha/admin/create) for the site's domain. It gives a site key and a secret key.
    2. In the Firebase console → App Check → Apps, register the web app with reCAPTCHA. Paste the **secret** key.
-   3. In the `site-config.js` of the theme repo, set `appCheckSiteKey` to the **site** key. Then commit and push to deploy:
+   3. In the theme's `site-config.js` repo, set `appCheckSiteKey` to the **site** key. Then commit and push to deploy:
 
       ```powershell
       git commit -am "Turn on App Check"; if ($?) { git push }
       ```
 
-   4. Wait a few days, then open App Check → APIs → Cloud Firestore. Nearly all requests must show as verified. Make sure that a booking from the site still emails you. Make sure that the calendar sync and push of the admin still work.
+   4. Wait a few days, then open App Check → APIs → Cloud Firestore. Nearly all requests must show as verified. Make sure that a booking from the site still emails you. Make sure that the admin's calendar sync and push still work.
    5. Click **Enforce** for Cloud Firestore. A visitor who has a page from before App Check gets errors until the visitor reloads it.
 
-   A site whose `authDomain` is its own domain must also add that domain to `frame-src` in the CSP of `admin.html` (see the v1.2.0 notes).
+   A site whose `authDomain` is its own domain must also add that domain to `frame-src` in `admin.html`'s CSP (see the v1.2.0 notes).
 
 ### 9. Search and Google Business Profile (optional)
 
 The public page describes the site to search engines as a schema.org `LocalBusiness`. This is a JSON-LD block built from `siteName`, `heroDesc`, `heroImage`, the saved contact email and the active services. To add more to a search result, set `business` in `site-config.js` (`type`, `url`, `areaServed`, `telephone`, `address`, `priceRange`). Set `business: false` to leave the block out. After the deploy, check it with the [Rich Results Test](https://search.google.com/test/rich-results) of Google.
 
-If the business has a [Google Business Profile](https://business.google.com/), point its booking button at the booking section of the site. Tag the address so that analytics can tell the visits apart:
+If the business has a [Google Business Profile](https://business.google.com/), point its booking button at the site's booking section. Tag the address so that analytics can tell the visits apart:
 
 1. In the profile, open **Edit profile** → **Contact** → **Appointment links** (or **Bookings**, depending on the business type).
-2. Add the address of the site with `#book` on the end and UTM tags before it, for example:
+2. Add the site's address with `#book` on the end and UTM tags before it, for example:
 
    ```text
    https://example.com/?utm_source=google&utm_medium=organic&utm_campaign=gbp_booking#book
@@ -273,7 +273,7 @@ The site can email a visitor the day before a confirmed booking. That needs a ti
    php /home/you/public_html/mailer.php cron
    ```
 
-2. **Only if the cron of the host can call a URL but not run a command**, use the URL form. Send a POST to `https://your-site/mailer.php` with the body `{"form":"cron"}` and the header `X-Cron-Key` set to a key. Never put the key in the URL. The key lives on the server only:
+2. **Only if the host's cron can call a URL but not run a command**, use the URL form. Send a POST to `https://your-site/mailer.php` with the body `{"form":"cron"}` and the header `X-Cron-Key` set to a key. Never put the key in the URL. The key lives on the server only:
    1. Make a key in PowerShell:
 
       ```powershell
@@ -288,12 +288,12 @@ The site can email a visitor the day before a confirmed booking. That needs a ti
 
    From then on, a confirmed booking with an email address and a date after today queues a reminder. Its card shows "Reminder queued". If you decline the booking, the server drops the reminder. The "Day-before reminder" email under Settings → Email templates sets the wording.
 
-4. **Check the status line** under the switch. It shows the last run of the timer:
+4. **Check the status line** under the switch. It shows the timer's last run:
    - "Last run: 20 minutes ago." The timer works. With an hourly cron line, it must never say more than approximately an hour.
    - "The timer has not run yet: see the README, Day-before reminders." No run has reached `mailer.php`. Check the cron line and its path (or the key, for the URL form).
    - "Couldn't check the reminder timer." The page could not ask the server (offline, or the sign-in expired). Reload the page.
 
-Each run sends the reminders for the bookings of tomorrow, but only after 09:00 in the `timezone` of the site (from `site-config.js`). If `timezone` is empty, the server uses its own zone. A run sends at most 50 reminders. The server tries again on the next run for a message that it could not send, three tries in all. The server sends nothing for a booking made for the same day.
+Each run sends the reminders for tomorrow's bookings, but only after 09:00 in the site's `timezone` (from `site-config.js`). If `timezone` is empty, the server uses its own zone. A run sends at most 50 reminders. The server tries again on the next run for a message that it could not send, three tries in all. The server sends nothing for a booking made for the same day.
 
 **If the timer does not run**, no reminders go out and nothing else breaks. Bookings, emails and the admin panel work as before, and the status line says when the last run was. Queued reminders wait until their booking date passes. Then the next run that does happen deletes them unsent.
 
@@ -342,18 +342,18 @@ The same hourly cron line from step 10 can also keep the booking calendar clear 
 - **Reminders**: a switch in Settings, "Email a reminder the day before" (off by default), with a line that shows when the server timer last ran. It needs the cron line from step 10 of the setup. Confirmed bookings show "Reminder queued" when the server queued a reminder.
 - **Calendar**: click-to-toggle availability, import from Google/Apple/Outlook, and booking requests (with an optional "ask for a review" email when a job is done). The import expands recurring events into their dates for the coming year and removes `EXDATE` exceptions. If the import cannot read a rule, such as hourly, it keeps the first date. The result says how many events it did not expand.
 - **Services**: toggle on/off, edit icon, name, description, and an optional payment link (an `https://` Stripe, Square or PayPal link). The "Booking confirmed" email adds the link as a "Pay online:" line for that service. The link is saved in the public `config/settings`, so use a link that you are happy for anyone to see. A saved "Booking confirmed" template needs `{payLink}` in its body. Add it by hand. The default template has it.
-- **Booking link in the new-booking email**: set `siteUrl` in `site-config.js` (for example `"https://example.com/"`, `https://` only, never read from the request). The "New booking request" email to you then ends with "Review it: <siteUrl>admin.html#booking=<id>". The server adds the line only if `siteUrl` is valid and the page sent a real booking id. The server never puts the line in the copy of the visitor. A saved "New booking request" template needs `{bookingLink}` in its body. Add it by hand. The default template has it.
+- **Booking link in the new-booking email**: set `siteUrl` in `site-config.js` (for example `"https://example.com/"`, `https://` only, never read from the request). The "New booking request" email to you then ends with "Review it: <siteUrl>admin.html#booking=<id>". The server adds the line only if `siteUrl` is valid and the page sent a real booking id. The server never puts the line in the visitor's copy. A saved "New booking request" template needs `{bookingLink}` in its body. Add it by hand. The default template has it.
 - **Delete as spam**: pending and declined booking cards have a quiet "Delete as spam" button. It asks "Delete this request for good?" in the card (Escape cancels) and removes the request, with no email. Confirmed bookings are declined first.
 - **Paging**: the booking lists and the pending testimonials load the newest 100. They show "Show older bookings" / "Show more submissions" when there can be more. Each click adds 100. A reload after Confirm keeps the added items. The CSV backup is not paged.
 - **Intake questions**: each service can have up to five one-line questions ("Intake questions (optional)" under its payment link), each with a "Required" box.
   - When a visitor picks that service on the booking form, the form shows the questions.
   - The site saves the answers (up to 300 characters each) with the booking and shows them on its card under the notes.
-  - The site adds the answers to the "New booking request" email to you as "question: answer" lines. The bookings CSV exports them in the `answers` column. The copy of the visitor never includes them.
+  - The site adds the answers to the "New booking request" email to you as "question: answer" lines. The bookings CSV exports them in the `answers` column. The visitor's copy never includes them.
   - The questions are saved in the public `config/settings`.
   - A saved "New booking request" template needs `{answers}` in its body. Add it by hand (after `{notes}`). The default template has it.
   - Bookings with answers need the current `firestore.rules` published (see the v1.3.0 notes).
 - **Repeat visits**: tick "Offer repeat visits" on a service. Its booking form then asks "How often?" (once only, every week, every two weeks, every month). The `repeatLabel`, `repeatOnce`, `repeatWeekly`, `repeatFortnightly` and `repeatMonthly` copy keys set the wording.
-  - The site saves the choice with the booking and shows it as a badge on its card ("Every week"). The bookings CSV exports it in the `repeat` column. The emails name it as a "Repeats: every week" line (the copy of the visitor too, because the wording is fixed).
+  - The site saves the choice with the booking and shows it as a badge on its card ("Every week"). The bookings CSV exports it in the `repeat` column. The emails name it as a "Repeats: every week" line (the visitor's copy too, because the wording is fixed).
   - A confirmed repeat booking goes into your calendar as a repeating event (`RRULE`, by email `.ics`, CalDAV or Google). The series has no end. End it in your calendar when the arrangement stops.
   - A monthly booking on the 29th, 30th or 31st skips months without that day, as calendars do.
   - The day-before reminder goes out for the first visit only. The site does not check later visits against your availability.
@@ -391,7 +391,7 @@ The same hourly cron line from step 10 can also keep the booking calendar clear 
 
 ## Language
 
-`locale` in `site-config.js` is an optional BCP 47 tag such as `de-DE` or `fr-CA`. It sets the month and weekday names in the public booking calendar and in the availability grid of the admin. It also sets the short dates in the admin. If it is empty, missing or a tag that the browser does not know, the language is English, as before. Dates in Firestore and in emails stay in ISO form (`2026-03-05`).
+`locale` in `site-config.js` is an optional BCP 47 tag such as `de-DE` or `fr-CA`. It sets the month and weekday names in the public booking calendar and in the admin's availability grid. It also sets the short dates in the admin. If it is empty, missing or a tag that the browser does not know, the language is English, as before. Dates in Firestore and in emails stay in ISO form (`2026-03-05`).
 
 Every sentence that the scripts write for a visitor is a key in the `copy` block. See `COPY_DEFAULTS` in `site-core.js` and the commented list in `site-config.js`. The keys cover form checks, the send error and the "Sending..." button text. They also cover the first and last options of the service dropdown, the calendar tooltip and the Zelle button.
 
@@ -405,7 +405,7 @@ A site that takes names and email addresses must say what it does with them. [`t
 
 1. Copy it into the theme repo.
 2. Replace every highlighted `[bracketed]` part. Delete the paragraphs that do not apply (each says when it applies).
-3. Add `privacy.html` to `THEME_FILES` in the deploy workflow of the theme.
+3. Add `privacy.html` to `THEME_FILES` in the theme's deploy workflow.
 4. Set `privacyUrl: "privacy.html"` in `site-config.js`.
 
 The footer then shows a "Privacy" link (the wording is `copy.privacyLink`). `privacyUrl` takes a page name next to `index.html` or an `https://` address. With anything else, or empty, the footer shows no link.
@@ -422,14 +422,14 @@ The footer then shows a "Privacy" link (the wording is `copy.privacyLink`). `pri
 | Spam counters per internet address and per visitor email | `groveminder-data`, filed under a hash of the address | Only the last hour or day is counted |
 | Confirmed bookings, when auto-add to calendar is on | Your calendar | Your choice |
 
-**The visitor's browser.** The public page sets no cookie of its own and has no analytics. Three things still reach the browser of the visitor or Google:
-- Google Fonts: the fonts load from Google, which sees the internet address of the visitor.
+**The visitor's browser.** The public page sets no cookie of its own and has no analytics. Three things still reach the visitor's browser or Google:
+- Google Fonts: the fonts load from Google, which sees the visitor's internet address.
 - Firebase: its code keeps a small record in IndexedDB (`firebase-heartbeat-database`) of the days it ran. It reports the record to Google with its requests.
-- Only with `appCheckSiteKey` set: reCAPTCHA v3. Its documentation says that it sets a necessary cookie, `_GRECAPTCHA`, for its risk analysis. App Check caches its token in IndexedDB (`firebase-app-check-database`). The reCAPTCHA terms of Google require the site to tell visitors that it uses reCAPTCHA. The template has that sentence.
+- Only with `appCheckSiteKey` set: reCAPTCHA v3. Its documentation says that it sets a necessary cookie, `_GRECAPTCHA`, for its risk analysis. App Check caches its token in IndexedDB (`firebase-app-check-database`). Google's reCAPTCHA terms require the site to tell visitors that it uses reCAPTCHA. The template has that sentence.
 
-**Cookie banner.** Under the UK and EU rules, storage that a service strictly needs does not need consent when the visitor asked for the service. The site has no advertising or analytics cookies, and the cookie of reCAPTCHA keeps spam out of the forms. Therefore the recommendation is no consent banner, with all three items listed in the notice (the template does this). The Firebase record is the least clear-cut of the three. If you or your clients want to be stricter, leave App Check off. This is guidance, not legal advice.
+**Cookie banner.** Under the UK and EU rules, storage that a service strictly needs does not need consent when the visitor asked for the service. The site has no advertising or analytics cookies, and reCAPTCHA's cookie keeps spam out of the forms. Therefore the recommendation is no consent banner, with all three items listed in the notice (the template does this). The Firebase record is the least clear-cut of the three. If you or your clients want to be stricter, leave App Check off. This is guidance, not legal advice.
 
-**Answering a data request.** Anyone can ask what you hold about them, ask for a correction, or ask for deletion. Under the UK and EU rules you have one month to answer, and it is free. Reply from the email address that you use for the site. Reply only to the address that the person used with you, so that you do not give the details of someone to a stranger.
+**Answering a data request.** Anyone can ask what you hold about them, ask for a correction, or ask for deletion. Under the UK and EU rules you have one month to answer, and it is free. Reply from the email address that you use for the site. Reply only to the address that the person used with you, so that you do not give someone's details to a stranger.
 1. Find their details in these places:
    - The admin panel: Calendar → booking requests, and Testimonials (pending and approved).
    - Your mailbox: search for their email address.
@@ -465,7 +465,7 @@ Replace the highlighted `[bracketed]` parts. Add `accessibility.html` to `THEME_
 - **Hidden rates are private.** The site saves a rate with **Show rate publicly** unticked to `private/rates`, so only the admin can read it.
 - **Admins only.** The admin panel signs out any account that has no entry in `admins`.
 - **Locked-down scripts.** The Firebase scripts carry Subresource Integrity hashes. Both pages set a Content-Security-Policy that allows only this site, Firebase, Google sign-in and reCAPTCHA, and Google Fonts. The policy allows inline scripts by hash (see Tests).
-- **App Check (optional).** With `appCheckSiteKey` set in `site-config.js`, the pages run Firebase App Check with reCAPTCHA v3. When you enforce it for Firestore, Firestore refuses scripts that use the public API key directly. The steps are in setup step 8, together with the restriction of the API key to the domains of the site.
+- **App Check (optional).** With `appCheckSiteKey` set in `site-config.js`, the pages run Firebase App Check with reCAPTCHA v3. When you enforce it for Firestore, Firestore refuses scripts that use the public API key directly. The steps are in setup step 8, together with the restriction of the API key to the site's domains.
 
 The latest review, with the open findings, is [docs/security-review-2026-11-06.md](docs/security-review-2026-11-06.md).
 
@@ -513,15 +513,15 @@ v1.1.0 moves the iCal address out of the public settings. Before v1.1.0, anyone 
    git commit -am "Use GroveMinder v1.1.0"; if ($?) { git push }
    ```
 
-3. When the deploy is complete, open the admin panel of the site and click **Save** once in Settings. This moves the iCal address into `private/calendar` and removes it from the public settings.
-4. Publish the new [`firestore.rules`](firestore.rules). Paste them into Firestore → Rules and click **Publish**. Or run this command from this repo (after `firebase login`), with the project id of the site:
+3. When the deploy is complete, open the site's admin panel and click **Save** once in Settings. This moves the iCal address into `private/calendar` and removes it from the public settings.
+4. Publish the new [`firestore.rules`](firestore.rules). Paste them into Firestore → Rules and click **Publish**. Or run this command from this repo (after `firebase login`), with the site's project id:
 
    ```powershell
    firebase deploy --only firestore:rules --project holly-poppins
    ```
 
 5. Reset the secret address. In Google Calendar, open the calendar's **Settings and sharing → Integrate calendar → Secret address in iCal format** and click **Reset**. Paste the new address into the iCal URL field of the admin panel and click **Save**. Anything else that used the old address (another calendar app, for example) needs the new address too.
-6. Recommended: restrict the browser API key of the site to the HTTP referrers of its domain (for example `https://hollypoppins.com/*`). Do this in Google Cloud console → APIs and Services → Credentials. Make sure that sign-ups are still off (setup step 1.5).
+6. Recommended: restrict the site's browser API key to the HTTP referrers of its domain (for example `https://hollypoppins.com/*`). Do this in Google Cloud console → APIs and Services → Credentials. Make sure that sign-ups are still off (setup step 1.5).
 
 #### v1.2.0
 
@@ -535,7 +535,7 @@ v1.2.0 fixes the medium and low findings of the review:
 - Firebase App Check is available as an option.
 - The calendar endpoints refuse internal addresses and keep logins on their own host.
 
-The Firestore rules do not change. Each theme must set `mailDomain`. If it does not, its mail comes from the name of the server.
+The Firestore rules do not change. Each theme must set `mailDomain`. If it does not, its mail comes from the server's name.
 
 1. In this repo, merge the fix and tag the release. A push of `master` also deploys the demo.
 
@@ -555,7 +555,7 @@ The Firestore rules do not change. Each theme must set `mailDomain`. If it does 
    git push origin master v1.2.0
    ```
 
-2. In this repo, note the commit SHA of the release. Then go to the theme repo (for example `F:\dev\holly-poppins`):
+2. In this repo, note the release's commit SHA. Then go to the theme repo (for example `F:\dev\holly-poppins`):
 
    ```powershell
    $sha = git rev-parse "v1.2.0^{commit}"
@@ -565,7 +565,7 @@ The Firestore rules do not change. Each theme must set `mailDomain`. If it does 
    Set-Location F:\dev\holly-poppins
    ```
 
-3. Set `mailDomain` to the domain that the mail of the site must come from, without `www.` (for example `hollypoppins.com`). This command adds the line above `heroDesc` in `site-config.js`:
+3. Set `mailDomain` to the domain that the site's mail must come from, without `www.` (for example `hollypoppins.com`). This command adds the line above `heroDesc` in `site-config.js`:
 
    ```powershell
    $f = "$PWD\site-config.js"; $t = [System.IO.File]::ReadAllText($f); $t = $t -replace '(?m)^([ \t]*)heroDesc:', ('$1mailDomain: "hollypoppins.com",' + "`r`n" + '$1heroDesc:'); [System.IO.File]::WriteAllText($f, $t)
@@ -589,7 +589,7 @@ The Firestore rules do not change. Each theme must set `mailDomain`. If it does 
    git commit -am "Use GroveMinder v1.2.0 and set mailDomain"; if ($?) { git push }
    ```
 
-5. When the deploy is complete, open the admin panel of the site and click **Save** once. This copies every rate into `private/rates` and removes the hidden rates from the public settings. To check, open Firestore → Data in the Firebase console. In `config/settings`, the hidden services have no `rate`.
+5. When the deploy is complete, open the site's admin panel and click **Save** once. This copies every rate into `private/rates` and removes the hidden rates from the public settings. To check, open Firestore → Data in the Firebase console. In `config/settings`, the hidden services have no `rate`.
 6. Check these items:
    - **A `groveminder-data` folder** appears next to the site's folder on the host (outside the web root) the first time a visitor submits a form.
      - It holds the rate-limit counters. Deploys neither upload nor delete it.
@@ -605,9 +605,9 @@ The Firestore rules do not change. Each theme must set `mailDomain`. If it does 
      - Your notifications have their own quota of 100 a day. Visitor copies cannot use it up.
    - **A hard refresh** of the public site in any browser that had it open. A page that loaded before the upgrade does not send the new bot-check fields, so the server answers "sent" and sends nothing.
 7. Recommended: turn on App Check, against spam in bookings and testimonials.
-   1. Create a reCAPTCHA v3 key at [google.com/recaptcha/admin](https://www.google.com/recaptcha/admin/create) for the domain of the site (for example `hollypoppins.com`). It gives a site key and a secret key.
+   1. Create a reCAPTCHA v3 key at [google.com/recaptcha/admin](https://www.google.com/recaptcha/admin/create) for the site's domain (for example `hollypoppins.com`). It gives a site key and a secret key.
    2. In the Firebase console → App Check → Apps, register the web app with reCAPTCHA and paste the **secret** key.
-   3. In the `site-config.js` of the theme repo, set `appCheckSiteKey` to the **site** key. Then commit and push to deploy:
+   3. In the theme's `site-config.js` repo, set `appCheckSiteKey` to the **site** key. Then commit and push to deploy:
 
       ```powershell
       git commit -am "Turn on App Check"; if ($?) { git push }
@@ -615,7 +615,7 @@ The Firestore rules do not change. Each theme must set `mailDomain`. If it does 
 
    4. Wait a few days, then check App Check → APIs → Cloud Firestore. Nearly all requests must show as verified.
       - Make sure that a booking from the site still emails you.
-      - Make sure that the calendar sync and push of the admin still work. The PHP endpoints pass the App Check token of the page on to Firestore.
+      - Make sure that the admin's calendar sync and push still work. The PHP endpoints pass the page's App Check token on to Firestore.
    5. Click **Enforce** for Cloud Firestore. A visitor who has a page from before App Check gets errors until the visitor reloads it.
 
    The CSP of the admin page allows the Firebase sign-in frame only from `*.firebaseapp.com` and `*.web.app`. If the `authDomain` of a site is its own domain, add that domain to `frame-src` in `admin.html`.
@@ -638,7 +638,7 @@ v1.2.0 also makes `ical-proxy.php` refuse private and internal addresses and fee
 
    Save it as UTF-8 without a BOM. For Google, paste the whole service-account JSON between the quotes of `googleJson`. Write any `'` as `\'`.
 
-2. Upload it by SFTP to a `groveminder-secrets` folder **next to** the web folder of the site, not inside it. If the site is in `/home/you/public_html`, the file goes to `/home/you/groveminder-secrets/calendar.php`. Use the SFTP host name and login of your host:
+2. Upload it by SFTP to a `groveminder-secrets` folder **next to** the site's web folder, not inside it. If the site is in `/home/you/public_html`, the file goes to `/home/you/groveminder-secrets/calendar.php`. Use the SFTP host name and login of your host:
 
    ```powershell
    "mkdir groveminder-secrets`nput $HOME\calendar.php groveminder-secrets/calendar.php`nchmod 600 groveminder-secrets/calendar.php" | sftp you@sftp.example.com
@@ -652,7 +652,7 @@ v1.2.0 also makes `ical-proxy.php` refuse private and internal addresses and fee
    Remove-Item $HOME\calendar.php
    ```
 
-4. Open the admin panel of the site → Settings → Auto-add to Calendar. Press **Find my calendars** (CalDAV) or add a test booking to check that the push works. The file wins as soon as it exists: the server ignores whatever is in the login fields.
+4. Open the site's admin panel → Settings → Auto-add to Calendar. Press **Find my calendars** (CalDAV) or add a test booking to check that the push works. The file wins as soon as it exists: the server ignores whatever is in the login fields.
 5. Clear the logins from Settings (the Google JSON box, or the CalDAV username and password). Keep the method selected and click **Save**. This removes the logins from Firestore.
 6. If the key or password was ever in Firestore, rotate it. Create a new Google service-account key (and delete the old key in Google Cloud console → IAM → Service Accounts → Keys). Or make a new app-specific password at appleid.apple.com. Put the new value in `calendar.php`.
 
@@ -676,7 +676,7 @@ You do not change the theme: no new `site-config.js` key is required. Some chang
 - The rules also check the acceptance of a quote (B33c). The booking and the update that accepts the quote must be written together. The quote must be open and not expired. The booking must carry the name, email, service and price of the quote. If you published the rules for B33b only, publish the current rules again. Until then, **Accept quote** fails for a visitor and the page says so.
 - The two new emails, "Quote accepted" (to you) and "Quote accepted (visitor)", use their defaults until you edit them.
 
-1. In this repo, note the commit SHA of the release. Then go to the theme repo (for example `F:\dev\holly-poppins`):
+1. In this repo, note the release's commit SHA. Then go to the theme repo (for example `F:\dev\holly-poppins`):
 
    ```powershell
    $sha = git rev-parse "v1.3.0^{commit}"
@@ -700,7 +700,7 @@ You do not change the theme: no new `site-config.js` key is required. Some chang
    git commit -am "Use GroveMinder v1.3.0"; if ($?) { git push }
    ```
 
-3. Publish the new [`firestore.rules`](firestore.rules). Paste them into Firestore → Rules and click **Publish**. Or run this command from this repo (after `firebase login`), with the project id of the site:
+3. Publish the new [`firestore.rules`](firestore.rules). Paste them into Firestore → Rules and click **Publish**. Or run this command from this repo (after `firebase login`), with the site's project id:
 
    ```powershell
    firebase deploy --only firestore:rules --project holly-poppins
