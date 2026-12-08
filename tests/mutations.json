@@ -1874,5 +1874,19 @@
   "replace": "$method = 'GET'; continue;",
   "run": "php",
   "why": "B42: a redirected PUT turns into a GET"
+ },
+ {
+  "file": "index.html",
+  "find": "if (cfg.venmoHandle)   {",
+  "replace": "if (cfg.venmoHandle !== '')   {",
+  "run": "pages/index-forms.test.mjs",
+  "why": "B43: a missing venmoHandle (no longer in DEFAULTS) shows the Venmo button"
+ },
+ {
+  "file": "index.html",
+  "find": "CONTACT_EMAIL = typeof cfg.email === 'string' ? cfg.email : '';",
+  "replace": "CONTACT_EMAIL = String(cfg.email);",
+  "run": "pages/index-forms.test.mjs",
+  "why": "B43: a missing email (no longer in DEFAULTS) becomes the text undefined"
  }
 ]

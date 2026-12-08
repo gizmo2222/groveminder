@@ -241,6 +241,20 @@ test('missing handles hide their buttons; no email keeps the footer link hidden'
     page.close();
 });
 
+// B43: DEFAULTS holds only the lists, so a site with no config/settings yet must still render.
+test('no saved settings: defaults render, pay buttons and footer email hidden, no open days', async () => {
+    const page = await loadPage('index.html', { now: NOW, seed: { config: {} } });
+    assert.deepEqual(page.errors, []);
+    assert.equal(page.eval('JSON.stringify(Object.keys(DEFAULTS))'), '["services","testimonials","faq"]');
+    for (const id of ['#venmoLink', '#cashappLink', '#zelleBtn']) assert.equal(page.$(id).style.display, 'none', id);
+    assert.equal(page.$('#footerEmailWrap').hidden, true);
+    assert.equal(page.$$('.cal-day.available').length, 0);
+    assert.equal(page.eval('AVAILABLE_DATES.length'), 0);
+    assert.equal(page.eval('JSON.stringify(AVAILABLE_PARTS)'), '{}');
+    assert.ok(page.$$('#servicesGrid > *').length > 0, 'default services shown');
+    page.close();
+});
+
 test('a saved theme is applied to the page', async () => {
     const page = await load({ theme: 'coastal' });
     const root = page.document.documentElement.style;
