@@ -324,6 +324,10 @@ building" list stays out.
 Release v1.4.0 (2026-12-08): annotated tag on `8686a45`, README "Upgrading a live site" has a v1.4.0 section. B10 done: holly-poppins
 `25f7b25` pins v1.4.0; pushed on Nick's yes with his 3 README commits, deploy run 48149207243 succeeded. Left for
 Nick: B9 (console), and publishing the rules to holly-poppins' project (`.\tools\setup.ps1 -Theme ... -DeployRules`) to use the new features.
+2026-12-08, after B10 (Nick: "just do all those things"): blocked on his sign-in. Firebase CLI credentials expired
+(`firebase login --reauth`); in Chrome, the account that owns holly-poppins (`/u/1`) is held at Firebase's "turn on MFA"
+page, the other has no projects; admin.html needs his password. holly-poppins has no `appCheckSiteKey`, so M3 starts at
+README step 8 (reCAPTCHA key, register, watch a few days, then enforce). The demo has no Firebase project: B9 is holly-poppins only.
 
 Next: no todo rows left after B47 (B8-B10 wait for the release). Suites on `master` after B46c: pages 503, PHP 571 (plus 348 calendar, 68 reminder, 58 busy and 96 sms unit checks),
 rules 89, CSP ok; setup/tools untouched. `tests/mutations.json` has 290 entries; the B46 ones were run and killed, the full set
