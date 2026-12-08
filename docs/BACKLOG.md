@@ -82,9 +82,9 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B43 | Remove the `DEFAULTS` scalar keys in `index.html` that `loadConfig()` always overwrites (kept today as shape documentation; replace with a comment) | fi index-11, st | S | 1 | done 2026-12-07 |
 | B44 | Share the duplicated page helpers (`esc`/`escHtml`, `localIso`, `DEFAULTS`, `publicService` in the demo seed) through `site-core.js`; CSP review | fi shared-1..4, st | M | 1 | done 2026-12-07 |
 | B45 | PHP dedupe: URL checked twice in `ical-proxy.php`, contact lines built three times in `mailer.php`, JSON and curl setup repeated; leave php-7 (the `cal-push.php` IP helpers) unless the SSRF path is re-reviewed | fi php-6, php-8..10, st | M | 1 | done 2026-12-07 |
-| B46a | SMS reminders through the operator's own Twilio (or similar) account, off by default, step 1: design the provider settings in the secrets file and the opt-in on the booking form | re 17 | S | 1 | todo |
-| B46b | SMS, step 2: send path in PHP behind B14's timer, with tests | re 17 | M | 1 | todo |
-| B46c | SMS, step 3: admin setting and README; off by default | re 17 | S | 1 | blocked: waits for B46b |
+| B46a | SMS reminders through the operator's own Twilio (or similar) account, off by default, step 1: design the provider settings in the secrets file and the opt-in on the booking form | re 17 | S | 1 | done 2026-12-08 |
+| B46b | SMS, step 2: send path in PHP behind B14's timer, with tests | re 17 | M | 1 | done 2026-12-08 |
+| B46c | SMS, step 3: admin setting and README; off by default | re 17 | S | 1 | done 2026-12-08 |
 | B47 | Retarget the 7 `tests/mutations.json` entries whose `find` no longer matches once (stale before 2026-12-06): a5 saved-booking (2 matches), a4, c8, the three B17 entries, B23 (2 matches); `mutate.mjs` reports them as not applied | batch B32 | S | 1 | todo |
 
 Not carried over, as decided in the findings: shared-5 (`document.title` in `site-core.js`, theme repos
@@ -302,9 +302,22 @@ building" list stays out.
   longer exist). php-9: every `cal-push.php` reply goes through `hp_json()` (adds `Cache-Control: no-store` to successes). php-10:
   `hp_curl()` in `hp-lib.php`, used by `hp_http()` and the two Google calls; php-7 paths untouched. Three mutations (killed).
 
-Next: B46a, B47. Suites on `master` after B45: pages 489, PHP 517 (plus 348 calendar, 68 reminder and 58 busy unit checks),
-rules 87 (untouched since B33c), CSP ok; setup/tools untouched (12 pass, 1 skipped). `tests/mutations.json` has 276 entries; the
-eight new and three retargeted ones were run and killed, the full set was not re-run. `run.sh` takes over 10 minutes: run PHP
-mutations with `$env:MUT_TIMEOUT = 2400`. Two PHP runs can share the machine, but `run.sh` also uses PORT+1, so keep the ports at
-least 2 apart (8311/2611 and 8331/2631 worked). Still open from B14c: `ok:false` with `reminderQueued:true` when `mail()` fails on
-confirm. Left open by the B33 design: a quote made from scratch, and reopening an accepted quote.
+- **B46a** (2026-12-08, `d3e61f8`, merge `3e7e002`). Design under "B46" in `docs/backlog-designs.md`: Twilio credentials only in
+  `../groveminder-secrets/sms.php`, booking field `smsOptIn` (true, with a phone), `config/settings.smsReminders` switch, text
+  queued at Confirm into B14's queue entry, sent by the same timer. Taken as approved under the standing decision.
+
+- **B46b** (2026-12-08, `3689998`, merge `41f1d8f`). `mailer.php`: `gm_sms_settings()`, `gm_sms_number()`, `gm_sms_text()`,
+  `gm_send_sms()` (fixed Twilio host via `hp_curl()`, `GM_SMS_LOG_FILE` on the CLI only), queue at Confirm (`smsQueued`), timer
+  with a shared 50-a-run cap, `cron_status.sms`; `sms.php.example`, `booking_reminder_sms`, rules `smsOptIn`; 8 mutations killed.
+
+- **B46c** (2026-12-08, `3ee4283`, merge `31a83bb`). Public checkbox `#b-sms` (shown only with `smsReminders`, phone then
+  required), admin switch `#cfg-sms`, status line, `sms: true` on Confirm, "Text queued", body-only editor entry, CSV `smsOptIn`,
+  `{sms}` in `booking_admin`, demo answers, privacy.html and README step 11 "Text reminders"; 6 mutations killed.
+
+Next: B47. Suites on `master` after B46c: pages 503, PHP 571 (plus 348 calendar, 68 reminder, 58 busy and 96 sms unit checks),
+rules 89, CSP ok; setup/tools untouched. `tests/mutations.json` has 290 entries; the B46 ones were run and killed, the full set
+was not re-run (B46b counted 11 older entries in page/rules files whose `find` no longer matches once: recheck them in B47).
+`run.sh` takes over 10 minutes: run PHP mutations with `$env:MUT_TIMEOUT = 2400`, ports at least 2 apart. Still open from B14c:
+`ok:false` with `reminderQueued:true` when `mail()` fails on confirm. Left open by the B33 design: a quote made from scratch, and
+reopening an accepted quote. Workers need a harness-made worktree (Agent isolation): a hand-made one under `.claude/worktrees`
+trips the app's write guard.
