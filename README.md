@@ -369,14 +369,14 @@ The same hourly cron line from step 10 can also keep the booking calendar clear 
   - The site adds the answers to the "New booking request" email to you as "question: answer" lines. The bookings CSV exports them in the `answers` column. The visitor's copy never includes them.
   - The questions are saved in the public `config/settings`.
   - A saved "New booking request" template needs `{answers}` in its body. Add it by hand (after `{notes}`). The default template has it.
-  - Bookings with answers need the current `firestore.rules` published (see the v1.3.0 notes).
+  - Bookings with answers need the current `firestore.rules` published (see the v1.4.0 notes).
 - **Repeat visits**: tick "Offer repeat visits" on a service. Its booking form then asks "How often?" (once only, every week, every two weeks, every month). The `repeatLabel`, `repeatOnce`, `repeatWeekly`, `repeatFortnightly` and `repeatMonthly` copy keys set the wording.
   - The site saves the choice with the booking and shows it as a badge on its card ("Every week"). The bookings CSV exports it in the `repeat` column. The emails name it as a "Repeats: every week" line (the visitor's copy too, because the wording is fixed).
   - A confirmed repeat booking goes into your calendar as a repeating event (`RRULE`, by email `.ics`, CalDAV or Google). The series has no end. End it in your calendar when the arrangement stops.
   - A monthly booking on the 29th, 30th or 31st skips months without that day, as calendars do.
   - The day-before reminder goes out for the first visit only. The site does not check later visits against your availability.
   - Saved "New booking request", "Booking request received" and "Booking confirmed" templates need `{repeat}` in their body. Add it by hand (after the date line). The defaults have it.
-  - Repeat bookings need the current `firestore.rules` published (see the v1.3.0 notes).
+  - Repeat bookings need the current `firestore.rules` published (see the v1.4.0 notes).
 - **Part-of-day availability**: a click on a day in the availability calendar cycles it through closed, all day, morning and afternoon.
   - Both calendars draw a morning or afternoon day half filled, with the part in its title.
   - When a visitor picks a day on the booking form, the form shows "Time of day". For an all-day day, the options are "Any time", "Morning" and "Afternoon". For a part-day, the only option is that part.
@@ -389,7 +389,7 @@ The same hourly cron line from step 10 can also keep the booking calendar clear 
   - Open quotes show "Expired" after their date. Accepted quotes link to the booking.
   - **Delete** removes a request or quote for good (for spam).
   - The "Rate info request" email to you ends with "Answer it with a quote: <siteUrl>admin.html#quote=<id>". This link opens the tab at that request. A saved "Rate info request" template needs `{requestLink}` in its body. Add it by hand. The default has it.
-  - Quotes need the current `firestore.rules` published (see the v1.3.0 notes). Until then, the tab says so and the site only emails rate requests, as before.
+  - Quotes need the current `firestore.rules` published (see the v1.4.0 notes). Until then, the tab says so and the site only emails rate requests, as before.
   - The quote link (`#quote=<id>` on the public page) shows the service, price, note and the date that the quote is good until.
     - While the quote is open, the visitor picks one of the next 60 open days and presses **Accept quote**. The list leaves out busy days. On a morning or afternoon day, that part goes on the booking.
     - The site saves a pending booking with the quoted price and marks the quote accepted. It sends "Quote accepted" to you (with a link to the booking) and to the visitor.
@@ -683,19 +683,7 @@ If your CalDAV server is on a subdomain that your web host gives each customer (
 
 v1.3.0 is the overhaul release. It has approximately 40 bug fixes across both pages and the PHP endpoints. It has 16 security fixes in `mailer.php`, `hp-lib.php`, `cal-push.php` and `ical-proxy.php`. It has a keyboard star picker on the reference form, fixes for contrast, focus and mobile layout, and the test suites.
 
-You do not change the theme: no new `site-config.js` key is required. Some changes are outside the pin:
-
-- The Firestore rules accept an optional `answers` field on a booking (the intake questions, B29). Publish the new rules (step 3). If you do not, the rules refuse a booking when its service has questions and the visitor answered them. Bookings without answers work with either set of rules.
-- A saved "New booking request" template needs `{answers}` in its body. Add it by hand, after `{notes}`. The default template has it. Without it, the email to you does not show the intake answers. The booking card still shows them.
-- The Firestore rules accept an optional `repeat` field on a booking (`weekly`, `fortnightly` or `monthly`, B31). Only a site that ticks "Offer repeat visits" on a service must publish the new rules. A site that does not tick it never sends the field.
-- Saved "New booking request", "Booking request received" and "Booking confirmed" templates need `{repeat}` in their body. Add it by hand, after the date line. The default templates have it. Without it, the emails do not say how often. The booking card still says it.
-- The Firestore rules accept an optional `part` field on a booking (`am` or `pm`, B32c). Publish the new rules before you mark any day as morning only or afternoon only. Until then, a visitor who picks a part cannot send the booking. A site that keeps every day whole never sends the field.
-- Saved "New booking request", "Booking request received" and "Booking confirmed" templates need `{part}` in their body. Add it by hand, after `{repeat}`. The default templates have it. Without it, the emails do not say morning or afternoon. The booking card still says it.
-- A public page older than this release shows a morning or afternoon day as open all day.
-- The Firestore rules add a `quotes` collection (B33). A visitor can save a rate request. Anyone who holds the id of a quote can read that quote. Only the admin can list, price or delete quotes. Publish the new rules before you use the Quotes tab. Until then, the site only emails rate requests, as before.
-- A saved "Rate info request" template needs `{requestLink}` at the end. Add it by hand. The default template has it. The new "Quote" email uses its default until you edit it.
-- The rules also check the acceptance of a quote (B33c). The booking and the update that accepts the quote must be written together. The quote must be open and not expired. The booking must carry the name, email, service and price of the quote. If you published the rules for B33b only, publish the current rules again. Until then, **Accept quote** fails for a visitor and the page says so.
-- The two new emails, "Quote accepted" (to you) and "Quote accepted (visitor)", use their defaults until you edit them.
+You do not change the theme, the Firestore rules or the email templates: no new `site-config.js` key is required. A site that goes from v1.2.0 straight to v1.4.0 can skip the pin here (steps 1 and 2) and pin v1.4.0 instead. Do step 4 either way.
 
 1. In this repo, note the release's commit SHA. Then go to the theme repo (for example `F:\dev\holly-poppins`):
 
@@ -721,14 +709,94 @@ You do not change the theme: no new `site-config.js` key is required. Some chang
    git commit -am "Use GroveMinder v1.3.0"; if ($?) { git push }
    ```
 
-3. Publish the new [`firestore.rules`](firestore.rules). Paste them into Firestore → Rules and click **Publish**. Or run this command from this repo (after `firebase login`), with the site's project id:
+3. When the deploy is complete, do a hard refresh of the public site and the admin panel. Then send a test booking and confirm it from the admin panel. Make sure that both emails arrive (and the calendar push, if you use one).
+4. If the site did not do them yet, do the two console steps in [setup step 8](#8-lock-down-the-live-project-console-only). Restrict the API key. Enforce App Check.
+
+#### v1.4.0
+
+v1.4.0 is the backlog release. It adds features that each stay off until you turn them on: intake questions, repeat visits, morning and afternoon days, quotes, day-before reminders by email and by text, a busy calendar, a review request, payment links, CSV backup, "Delete as spam", a privacy and an accessibility template, and a date language (`locale`). It also fixes the colour contrast of all five themes (WCAG 2.2 AA) and pages the long admin lists.
+
+**A site with none of the new settings keeps working.** You must do only steps 1, 2 and 5: pin the release, push, and check a test booking. Everything else below is optional. Do it when you want that feature. Three things do change on their own:
+
+- The booking, question and rates forms (and their visitor emails) now promise a reply "within 24 hours". Set `copy.replyWindow` in `site-config.js` to your own promise (for example `"within two days"`).
+- The public page now describes the business to search engines (a `LocalBusiness` JSON-LD block built from `site-config.js`, see [setup step 9](#9-search-and-google-business-profile-optional)). Set `business: false` to leave it out.
+- The theme colours are a little different where they failed WCAG contrast (accent text on dark sections, the Grove `accentLight`, the error and success colours). If the theme sets `colors` overrides, check them against [Accessibility](#accessibility).
+
+**Firestore rules (optional, but needed for five features).** The new [`firestore.rules`](firestore.rules) accept these optional booking fields and one new collection. They still accept everything that an older page sends, so you can publish them before or after the pin. Publish them before you turn on any of these:
+
+- `answers` (intake questions, B29). Without the new rules, a booking fails when its service has questions and the visitor answers them.
+- `repeat` (`weekly`, `fortnightly` or `monthly`, B31), sent only when a service has "Offer repeat visits" ticked.
+- `part` (`am` or `pm`, B32), sent only when you mark a day as morning only or afternoon only. Until the rules are published, a visitor who picks a part cannot send the booking.
+- `smsOptIn` (only `true`, and only with a phone number, B46), sent only when text reminders are on.
+- The `quotes` collection (B33). A visitor can save a rate request. Anyone who holds the id of a quote can read that quote. Only the admin can list, price or delete quotes. Accepting a quote writes the booking (with `quoteId` and `price`) and the quote's update in one batch, which the rules check together: the quote must be open and not expired, and the booking must carry its name, email, service and price. Until the rules are published, the Quotes tab says so, the site only emails rate requests, as before, and **Accept quote** fails for a visitor.
+
+**Saved email templates (optional).** If you ever clicked **Save** in Settings (the v1.1.0 and v1.2.0 steps both ask you to), the admin panel saved a copy of every template that it showed, and those copies win over the new defaults. Add the new placeholders to them by hand, in Settings → Email templates. Each placeholder except `{replyWindow}` (a few words, such as "within 24 hours") starts its own line, so put it straight after the text, with no line break. Without a placeholder, that email leaves the line out. The booking card in the admin panel still shows everything. The defaults in [`email-templates.json`](email-templates.json) show where each one goes.
+
+| Template | Add | What it shows |
+|---|---|---|
+| New booking notification | `{repeat}{part}{sms}` right after `{date}{time}`; `{answers}{bookingLink}` right after `{notes}` | Intake answers, how often, morning or afternoon, "Text reminder: yes", and a link to the booking (needs `siteUrl`) |
+| Booking request received | `{repeat}{part}` after the first sentence; `{replyWindow}` in the reply promise | How often, morning or afternoon, your reply promise |
+| Booking confirmed | `{repeat}{part}` right after `{date}{time}`; `{policy}{deposit}{payLink}` after the "reschedule" sentence | How often, morning or afternoon, the cancellation policy and deposit note (`copy.cancellationPolicy`, `copy.depositNote`), the service's payment link |
+| Question received, Rate info request received | `{replyWindow}` | Your reply promise |
+| Rate info request | `{requestLink}` at the end | A link to answer it with a quote (needs `siteUrl`) |
+
+Six templates are new and use their defaults until you edit them: "Review request", "Day-before reminder", "Day-before text" (one line, body only), "Quote", "Quote accepted" and "Quote accepted (visitor)".
+
+**New `site-config.js` keys (all optional).** Leave any of them out and the site behaves as before (except `copy.replyWindow`, above).
+
+| Key | What it does | Where |
+|---|---|---|
+| `copy.replyWindow`, `copy.cancellationPolicy`, `copy.depositNote` | The reply promise; a policy and a deposit note under the booking form and in the confirmation | [Making a theme](#4-making-a-theme) |
+| `business` | Search-engine details, or `false` for none | [Setup step 9](#9-search-and-google-business-profile-optional) |
+| `googleReviewUrl` | A "Job done, ask for a review" button on confirmed bookings | [Setup step 9](#9-search-and-google-business-profile-optional) |
+| `siteUrl` | Links into the admin panel in your emails, and the quote link in the "Quote" email | [Admin panel](#admin-features) |
+| `timezone` | The zone of calendar events and of the reminder timer | [Admin panel](#admin-features) |
+| `locale` | Month and weekday names and short dates | [Language](#language) |
+| `privacyUrl`, `accessibilityUrl` | Footer links to the two new templates | [Privacy](#privacy), [Accessibility](#accessibility) |
+| `dayParts` | The hours of a morning and an afternoon in calendar events (09-12 and 13-17 by default) | [Admin panel](#admin-features) |
+
+**Server files (optional).** `tools/deploy.sh` uploads the new PHP. It never uploads, changes or deletes anything in `groveminder-data` or `groveminder-secrets`.
+
+- **Day-before reminders** (B14): a cron line that runs `php mailer.php cron` once an hour, then the switch in Settings → Reminders. Only if the host's cron can call a URL but not run a command, also a `groveminder-secrets/cron.php` with a key (from [`cron.php.example`](groveminder-secrets/cron.php.example)). See [setup step 10](#10-day-before-reminders-optional). Without the cron line, no reminders go out and nothing else changes.
+- **Busy calendar** (B30): the same cron line, then the secret iCal address of your calendar in Settings → **Block busy dates automatically**. The server keeps the address in `groveminder-data`, never in Firestore. See [setup step 12](#12-busy-calendar-optional). Without it, the public calendar offers exactly the days that you mark.
+- **Text reminders** (B46): the same cron line, a Twilio account, a `groveminder-secrets/sms.php` (from [`sms.php.example`](groveminder-secrets/sms.php.example)), the published rules (`smsOptIn`) and the second switch in Settings → Reminders. See [setup step 11](#11-text-reminders-optional). Without the file and the switch, the booking form shows no text option and the server sends no text.
+- If the site is in a subfolder of another site, `groveminder-secrets` is inside the web root of the parent site. Keep the `.htaccess` with `Require all denied` in it (see the v1.2.0 calendar steps).
+
+The email calendar push now sends the `.ics` only to the address in the server calendar file, or the one saved in Settings → Auto-add to Calendar, or the contact email. It never sends it to an address from the page. This needs no step.
+
+1. In this repo, note the release's commit SHA. Then go to the theme repo (for example `F:\dev\holly-poppins`):
 
    ```powershell
-   firebase deploy --only firestore:rules --project holly-poppins
+   $sha = git rev-parse "v1.4.0^{commit}"
    ```
 
-4. When the deploy is complete, do a hard refresh of the public site and the admin panel. Then send a test booking and confirm it from the admin panel. Make sure that both emails arrive (and the calendar push, if you use one).
-5. If the site did not do them yet, do the two console steps in [setup step 8](#8-lock-down-the-live-project-console-only). Restrict the API key. Enforce App Check.
+   ```powershell
+   Set-Location F:\dev\holly-poppins
+   ```
+
+2. Pin the new release by its commit SHA. Then push to deploy:
+
+   ```powershell
+   $f = "$PWD\.github\workflows\deploy.yml"; $t = [System.IO.File]::ReadAllText($f); $t = $t -replace 'ref: [0-9a-f]{40}[^\r\n]*', "ref: $sha  # v1.4.0"; [System.IO.File]::WriteAllText($f, $t)
+   ```
+
+   ```powershell
+   Select-String -Path .github\workflows\deploy.yml -Pattern 'ref:'
+   ```
+
+   ```powershell
+   git commit -am "Use GroveMinder v1.4.0"; if ($?) { git push }
+   ```
+
+3. Optional: publish the new [`firestore.rules`](firestore.rules), needed for the five features above. Paste them into Firestore → Rules and click **Publish**. Or, from this repo (after `firebase login`), let the setup checklist run the deploy with the project id from the theme's `site-config.js` (add `-WhatIf` first to see what it would do):
+
+   ```powershell
+   .\tools\setup.ps1 -Theme F:\dev\holly-poppins -DeployRules
+   ```
+
+4. Optional: add the new placeholders to the saved email templates (the table above), and set any new `site-config.js` key that you want. At least set `copy.replyWindow` if "within 24 hours" is not your promise. Commit and push the theme again.
+5. When the deploy is complete, do a hard refresh of the public site and the admin panel. A public page older than this release shows a morning or afternoon day as open all day. Then send a test booking and confirm it from the admin panel. Make sure that both emails arrive (and the calendar push, if you use one).
+6. Optional: set up reminders, texts or the busy calendar (server files above).
 
 ## Tests
 
