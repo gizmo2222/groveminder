@@ -9,7 +9,8 @@
     "test:pages": "node --test \"pages/*.test.mjs\"",
     "coverage:pages": "node pages/coverage.mjs --list",
     "test:setup": "node --test \"tools/*.test.mjs\"",
-    "test:mutations": "node mutate.mjs mutations.json"
+    "test:mutations": "node mutate.mjs mutations.json",
+    "check:mutations": "node mutate.mjs mutations.json --check"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",

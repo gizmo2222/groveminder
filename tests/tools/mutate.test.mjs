@@ -35,8 +35,8 @@ function scratch(runSh, finds = ['hello']) {
     return dir;
 }
 
-function startMutate(dir, env = {}) {
-    const child = spawn(process.execPath, [MUTATE, path.join(dir, 'muts.json')], {
+function startMutate(dir, env = {}, extra = []) {
+    const child = spawn(process.execPath, [MUTATE, path.join(dir, 'muts.json'), ...extra], {
         cwd: dir, stdio: ['ignore', 'pipe', 'pipe'],
         env: { ...process.env, MUT_ROOT: dir, GM_NODE: process.execPath, ...env },
     });
@@ -76,6 +76,29 @@ test('a check that fails is reported killed, exit 0, file restored', async () =>
         assert.equal(code, 0, out);
         assert.match(out, /killed {2}/);
         assert.equal(target(dir), ORIGINAL);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('--check lists finds that do not match exactly once and runs nothing (B47)', async () => {
+    const dir = scratch('touch ran\nexit 3\n', ['hello', 'nope', 'o']);
+    try {
+        const { code, out } = await startMutate(dir, {}, ['--check']).exited;
+        assert.equal(code, 1, out);
+        assert.match(out, /STALE .*scratch nope \(0 matches\)/);
+        assert.match(out, /STALE .*scratch o \(2 matches\)/);
+        assert.doesNotMatch(out, /scratch hello/);
+        assert.match(out, /2 of 3 entries do not match exactly once/);
+        assert.ok(!existsSync(path.join(dir, 'ran')), 'a check ran');
+        assert.equal(target(dir), ORIGINAL);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('--check exits 0 when every find matches once', async () => {
+    const dir = scratch('exit 3\n', ['hello', 'world']);
+    try {
+        const { code, out } = await startMutate(dir, {}, ['--check']).exited;
+        assert.equal(code, 0, out);
+        assert.match(out, /0 of 2 entries/);
     } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

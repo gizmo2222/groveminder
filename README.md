@@ -778,4 +778,10 @@ Set-Location tests; npm run coverage:pages; Set-Location ..
 Set-Location tests; npm run test:mutations; Set-Location ..
 ```
 
+A breakage whose `find` text no longer occurs exactly once (the code it targets was edited) is reported as `BROKEN`. To list those entries in a second, without running any suite:
+
+```powershell
+Set-Location tests; npm run check:mutations; Set-Location ..
+```
+
 If your machine uses port 8099 or 2525, set `$env:PHP_TEST_PORT` and `$env:SMTP_PORT` before you run the PHP checks.
