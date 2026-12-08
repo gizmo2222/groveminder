@@ -1,0 +1,25 @@
+<?php
+// GroveMinder text reminders (B46), sent through your own Twilio account.
+//
+// Put a copy named sms.php in the groveminder-secrets folder NEXT TO your site's web
+// folder, beside calendar.php and cron.php: if the site is in /home/you/public_html, the file
+// is /home/you/groveminder-secrets/sms.php. Create it by SFTP. tools/deploy.sh never uploads it.
+//
+// Texts go out only while this file is there and valid AND the Settings switch for text
+// reminders is on, and only to visitors who ticked "Text me a reminder the day before".
+// Removing the file stops every text at once. Nothing in it is ever shown in the admin panel,
+// sent to a browser or written to a log.
+//
+// accountSid: "AC" and 32 hex characters, from the Twilio console.
+// authToken:  the account's auth token (keep it secret).
+// from:       your Twilio number in +E.164 form (for example +15550001111), or a Messaging
+//             Service id ("MG" and 32 hex characters).
+// countryCode: optional, 1-3 digits. Lets a visitor type a ten-digit number without the +code.
+// With any value missing or malformed, text reminders stay off (the admin status line says so).
+return [
+    'provider'    => 'twilio',
+    'accountSid'  => '',
+    'authToken'   => '',
+    'from'        => '',
+    'countryCode' => '1',
+];

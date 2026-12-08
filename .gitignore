@@ -8,3 +8,4 @@ firestore-debug.log
 # Server-side calendar logins (only the .example is tracked)
 groveminder-secrets/calendar.php
 groveminder-secrets/cron.php
+groveminder-secrets/sms.php

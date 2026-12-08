@@ -398,55 +398,152 @@ function gm_drop_reminder($id, $paths = null) {
 }
 
 // The timer's job, under the queue lock:
-//   • drop every entry dated before today, so the visitor's address is kept no longer than needed
+//   • drop every entry dated before today, so the visitor's address (and number, B46) is kept no
+//     longer than needed
 //   • from 09:00 local time (gm_now()'s zone), send each unsent entry dated tomorrow; never a
 //     past or same-day booking. sentAt marks a send mail() accepted; a refusal is tried again on
 //     the next run, three tries at most. At most 50 tries a run.
+//   • B46: an entry's text (sms: {to, body}) follows the same rules on its own sentAt and tries,
+//     and the 50 a run counts emails and texts together. The email part is there only with a to.
 // Then it refreshes the busy calendar (B30) and writes the heartbeat that cron_status reads.
-// $send is the mail function and $fetch the one-request fetch (tests stub both).
-function gm_cron_run($now, $paths = null, $send = 'gm_send_mail', $fetch = 'gm_curl_fetch') {
+// $send is the mail function, $fetch the one-request fetch and $sms the text sender (tests stub them).
+function gm_cron_run($now, $paths = null, $send = 'gm_send_mail', $fetch = 'gm_curl_fetch', $sms = 'gm_send_sms') {
     $paths = $paths ?? gm_reminder_paths();
     if (!$paths) return ['ok' => false, 'error' => 'No writable data folder'];
     $today    = $now->format('Y-m-d');
     $tomorrow = $now->modify('+1 day')->format('Y-m-d');
     $due      = $now->format('H:i') >= '09:00';
     $counts   = ['sent' => 0, 'failed' => 0, 'purged' => 0, 'waiting' => 0];
-    [$saved] = gm_with_queue(function (&$q) use ($now, $today, $tomorrow, $due, $send, &$counts) {
+    $texts    = ['sent' => 0, 'failed' => 0, 'waiting' => 0];
+    [$saved] = gm_with_queue(function (&$q) use ($now, $today, $tomorrow, $due, $send, $sms, &$counts, &$texts) {
+        $room = function () use (&$counts, &$texts) { return $counts['sent'] + $counts['failed'] + $texts['sent'] + $texts['failed'] < 50; };
         foreach (array_keys($q) as $id) {
             $e = $q[$id];
             if (!is_array($e) || !gm_valid_date($e['date'] ?? null) || $e['date'] < $today) {
                 unset($q[$id]); $counts['purged']++; continue;
             }
-            if (!empty($e['sentAt'])) continue;
-            $tries = (int)($e['tries'] ?? 0);
-            $to    = is_string($e['to'] ?? null) ? $e['to'] : '';
-            if ($due && $e['date'] === $tomorrow && $tries < 3 && $counts['sent'] + $counts['failed'] < 50) {
-                $q[$id]['tries'] = ++$tries;
-                $ok = filter_var($to, FILTER_VALIDATE_EMAIL) && !preg_match('/[\s"(),:;<>\[\]\\\\]/', $to)
-                    && $send($to, (string)($e['subject'] ?? ''), (string)($e['body'] ?? ''), (string)($e['replyTo'] ?? ''), (string)($e['from'] ?? ''));
-                if ($ok) { $q[$id]['sentAt'] = $now->format(DATE_ATOM); $counts['sent']++; continue; }
-                $counts['failed']++;
+            $go = $due && $e['date'] === $tomorrow;
+            if (array_key_exists('to', $e) && empty($e['sentAt'])) {
+                $tries = (int)($e['tries'] ?? 0);
+                $to    = is_string($e['to']) ? $e['to'] : '';
+                $ok    = false;
+                if ($go && $tries < 3 && $room()) {
+                    $q[$id]['tries'] = ++$tries;
+                    $ok = filter_var($to, FILTER_VALIDATE_EMAIL) && !preg_match('/[\s"(),:;<>\[\]\\\\]/', $to)
+                        && $send($to, (string)($e['subject'] ?? ''), (string)($e['body'] ?? ''), (string)($e['replyTo'] ?? ''), (string)($e['from'] ?? ''));
+                    if ($ok) { $q[$id]['sentAt'] = $now->format(DATE_ATOM); $counts['sent']++; }
+                    else $counts['failed']++;
+                }
+                if (!$ok && $tries < 3) $counts['waiting']++;
             }
-            if ($tries < 3) $counts['waiting']++;
+            $t = $e['sms'] ?? null;
+            if (is_array($t) && empty($t['sentAt'])) {
+                $tries = (int)($t['tries'] ?? 0);
+                $ok    = false;
+                if ($go && $tries < 3 && $room()) {
+                    $q[$id]['sms']['tries'] = ++$tries;
+                    $ok = is_string($t['to'] ?? null) && is_string($t['body'] ?? null) && $sms($t['to'], $t['body']);
+                    if ($ok) { $q[$id]['sms']['sentAt'] = $now->format(DATE_ATOM); $texts['sent']++; }
+                    else $texts['failed']++;
+                }
+                if (!$ok && $tries < 3) $texts['waiting']++;
+            }
         }
     }, $paths);
     $busy = gm_busy_import($now, $paths, $fetch);
-    $beat = ['ranAt' => $now->getTimestamp(), 'ok' => $saved, 'reminders' => $counts, 'busy' => $busy];
+    $beat = ['ranAt' => $now->getTimestamp(), 'ok' => $saved, 'reminders' => $counts, 'sms' => $texts, 'busy' => $busy];
     gm_write_json($paths['beat'], $beat);
-    return $saved ? ['ok' => true, 'reminders' => $counts, 'busy' => $busy]
-                  : ['ok' => false, 'error' => 'The reminder queue could not be saved', 'reminders' => $counts, 'busy' => $busy];
+    return $saved ? ['ok' => true, 'reminders' => $counts, 'sms' => $texts, 'busy' => $busy]
+                  : ['ok' => false, 'error' => 'The reminder queue could not be saved', 'reminders' => $counts, 'sms' => $texts, 'busy' => $busy];
 }
 
 // For the admin's status line. ranAt is a Unix time and ago the seconds since, both null
 // when the timer has never run (no cron line yet). busy is read from the busy file itself,
-// so a feed saved a minute ago shows before the timer next runs.
-function gm_cron_status($paths = null) {
+// so a feed saved a minute ago shows before the timer next runs. sms (B46): whether the
+// provider file is usable, and the last run's text counts; never a value from the file.
+function gm_cron_status($paths = null, $smsFile = null) {
     $paths = $paths ?? gm_reminder_paths();
     $beat  = $paths ? gm_read_json($paths['beat']) : [];
     $ranAt = is_int($beat['ranAt'] ?? null) ? $beat['ranAt'] : null;
+    $texts = is_array($beat['sms'] ?? null) ? $beat['sms'] : [];
     return ['ok' => true, 'ranAt' => $ranAt, 'ago' => $ranAt === null ? null : max(0, time() - $ranAt),
             'reminders' => is_array($beat['reminders'] ?? null) ? $beat['reminders'] : null,
-            'busy' => gm_busy_summary(!empty($paths['busy']) ? gm_read_json($paths['busy']) : [], gm_now()->format('Y-m-d'))];
+            'busy' => gm_busy_summary(!empty($paths['busy']) ? gm_read_json($paths['busy']) : [], gm_now()->format('Y-m-d')),
+            'sms' => ['configured' => gm_sms_settings($smsFile ?? gm_sms_secrets_file()) !== null,
+                      'sent' => (int)($texts['sent'] ?? 0), 'failed' => (int)($texts['failed'] ?? 0), 'waiting' => (int)($texts['waiting'] ?? 0)]];
+}
+
+// ── Text reminders (B46) ──────────────────────────────────────────────────────
+// Through the operator's own Twilio account, behind two switches: the provider file on the
+// server (../groveminder-secrets/sms.php) and smsReminders in Settings. The visitor opts in on
+// the booking form; Confirm renders the text into the reminder's queue entry. Nothing from the
+// provider file is ever logged, returned or stored in Firestore.
+
+function gm_sms_secrets_file() {
+    return dirname(__DIR__) . '/groveminder-secrets/sms.php';
+}
+
+// The provider settings, or null when the file is missing or broken, the provider is not
+// twilio, the account SID is not AC + 32 hex, the token is empty, or from is neither an E.164
+// number nor a Messaging Service id (MG + 32 hex). countryCode (1-3 digits) is optional; any
+// other value counts as none.
+function gm_sms_settings($file) {
+    if (!is_string($file) || !is_file($file)) return null;
+    try {
+        $s = (static function ($f) { return include $f; })($file);
+    } catch (Throwable $e) {
+        return null;
+    }
+    if (!is_array($s) || ($s['provider'] ?? null) !== 'twilio') return null;
+    $sid = $s['accountSid'] ?? null; $token = $s['authToken'] ?? null; $from = $s['from'] ?? null;
+    if (!is_string($sid) || !preg_match('/^AC[0-9a-fA-F]{32}$/D', $sid)) return null;
+    if (!is_string($token) || $token === '') return null;
+    if (!is_string($from) || !preg_match('/^(\+[1-9][0-9]{7,14}|MG[0-9a-fA-F]{32})$/D', $from)) return null;
+    $cc = is_int($s['countryCode'] ?? null) ? (string)$s['countryCode'] : ($s['countryCode'] ?? '');
+    $cc = is_string($cc) && preg_match('/^[0-9]{1,3}$/D', $cc) ? $cc : '';
+    return ['provider' => 'twilio', 'accountSid' => $sid, 'authToken' => $token, 'from' => $from, 'countryCode' => $cc];
+}
+
+// The visitor's phone as +digits, or '' for no usable number. Spaces, dots, dashes and brackets
+// go; + and 8-15 digits is used as is; ten digits get + and the country code, and ten digits
+// after that code (eleven for code 1) get the +. Without a country code only + numbers work.
+function gm_sms_number($phone, $countryCode) {
+    if (!is_string($phone)) return '';
+    $p = preg_replace('/[\s.\-()]/', '', $phone);
+    if (preg_match('/^\+[0-9]{8,15}$/D', $p)) return $p;
+    $cc = is_string($countryCode) && preg_match('/^[0-9]{1,3}$/D', $countryCode) ? $countryCode : '';
+    if ($cc === '' || !preg_match('/^[0-9]+$/D', $p)) return '';
+    if (strlen($p) === 10) return '+' . $cc . $p;
+    if (strlen($p) === 10 + strlen($cc) && strpos($p, $cc) === 0) return '+' . $p;
+    return '';
+}
+
+// The text for a confirmed booking: booking_reminder_sms (saved body, or the default), filled
+// from the confirmation's visitor-safe vars, one line, at most 320 characters. '' when empty.
+function gm_sms_text($vars, $saved, $defaults) {
+    $body = is_string($saved['booking_reminder_sms']['body'] ?? null) && trim($saved['booking_reminder_sms']['body']) !== ''
+        ? $saved['booking_reminder_sms']['body'] : ($defaults['booking_reminder_sms']['body'] ?? '');
+    return hp_one_line(fill($body, $vars), 320);
+}
+
+// One text through the provider. The file is read now, so removing it stops every text at once.
+// GM_SMS_LOG_FILE (command line only, as GM_NOW) appends {to, body} to that file instead of the
+// request, after the file has been checked. Twilio answers 201 when it accepts the message.
+// The host is fixed; the token goes only in the Authorization header and is never logged.
+function gm_send_sms($to, $body, $file = null) {
+    $s = gm_sms_settings($file ?? gm_sms_secrets_file());
+    if ($s === null || !is_string($to) || !preg_match('/^\+[0-9]{8,15}$/D', $to) || !is_string($body) || $body === '') return false;
+    $log = PHP_SAPI === 'cli' ? getenv('GM_SMS_LOG_FILE') : false;
+    if ($log) return @file_put_contents($log, json_encode(['to' => $to, 'body' => $body]) . "\n", FILE_APPEND | LOCK_EX) !== false;
+    $fields = ['To' => $to, 'Body' => $body];
+    if (strpos($s['from'], 'MG') === 0) $fields['MessagingServiceSid'] = $s['from'];
+    else $fields['From'] = $s['from'];
+    $r = hp_curl('POST', 'https://api.twilio.com/2010-04-01/Accounts/' . $s['accountSid'] . '/Messages.json',
+        ['Authorization: Basic ' . base64_encode($s['accountSid'] . ':' . $s['authToken']),
+         'Content-Type: application/x-www-form-urlencoded'], http_build_query($fields), 15);
+    if (($r['code'] ?? 0) === 201) return true;
+    error_log('GroveMinder reminders: the text provider answered HTTP ' . (int)($r['code'] ?? 0) . '; it will be tried again');
+    return false;
 }
 
 // ── Busy calendar (B30) ───────────────────────────────────────────────────────
@@ -596,20 +693,37 @@ if (!empty($spec['admin']) && $adminEmail) {
 // booking's id sent by the page, it is rendered now from the confirmation's visitor-safe vars
 // and queued for the timer; a date that is not after today is not queued. Decline drops it.
 // No id (an older page): nothing is queued or dropped, and the reply says reminderQueued: false.
+// B46: the same entry may carry a text (sms: {to, body}) when the page sends sms: true (the
+// visitor opted in), the smsReminders switch is on, the provider file is usable and the phone
+// gives a number. With the email switch off the entry holds only date, queuedAt and sms.
+// The reply gains smsQueued; an older page sends no sms, so nothing changes for it.
 $reminderId = gm_valid_id($in['id'] ?? null) ? $in['id'] : '';
 $extra = [];
 if ($form === 'booking_confirmed') {
-    $queued = false;
-    if ($reminderId !== '' && ($settings['reminders'] ?? false) === true && $visitorEmail
-        && gm_valid_date($copy['date']) && $copy['date'] > gm_now()->format('Y-m-d')) {
-        $msg = render_template('booking_reminder', $copy, $saved, $defaults);
-        if ($msg) $queued = gm_queue_reminder($reminderId, [
-            'date' => $copy['date'], 'time' => $copy['time'] !== '' ? $time : '',
-            'to' => $visitorEmail, 'subject' => $msg[0], 'body' => $msg[1],
-            'replyTo' => $adminEmail, 'from' => hp_mail_from(), 'queuedAt' => gm_now()->format(DATE_ATOM),
-        ]);
+    $copy  = $copy ?? admin_copy_vars($vars, $settings, $time);
+    $later = $reminderId !== '' && gm_valid_date($copy['date']) && $copy['date'] > gm_now()->format('Y-m-d');
+    $mail  = null;
+    if ($later && ($settings['reminders'] ?? false) === true && $visitorEmail) {
+        $mail = render_template('booking_reminder', $copy, $saved, $defaults);
     }
-    $extra['reminderQueued'] = $queued;
+    $text = [];
+    if ($later && ($in['sms'] ?? null) === true && ($settings['smsReminders'] ?? false) === true) {
+        $smsCfg = gm_sms_settings(gm_sms_secrets_file());
+        $to     = $smsCfg !== null ? gm_sms_number($vars['phone'], $smsCfg['countryCode']) : '';
+        $body   = $to !== '' ? gm_sms_text($copy, $saved, $defaults) : '';
+        if ($body !== '') $text = ['to' => $to, 'body' => $body];
+    }
+    $stored = false;
+    if ($mail || $text) {
+        $entry = ['date' => $copy['date']];
+        if ($mail) $entry += ['time' => $copy['time'] !== '' ? $time : '', 'to' => $visitorEmail, 'subject' => $mail[0],
+                              'body' => $mail[1], 'replyTo' => $adminEmail, 'from' => hp_mail_from()];
+        $entry['queuedAt'] = gm_now()->format(DATE_ATOM);
+        if ($text) $entry['sms'] = $text;
+        $stored = gm_queue_reminder($reminderId, $entry);
+    }
+    $extra['reminderQueued'] = $stored && $mail;
+    $extra['smsQueued'] = $stored && $text;
 } elseif ($form === 'booking_declined' && $reminderId !== '') {
     gm_drop_reminder($reminderId);
 }

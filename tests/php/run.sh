@@ -934,6 +934,85 @@ mv "$WORK/admin/settings.bak" "$WORK/admin/settings.json"
 UNIT=$(php "$ROOT/tests/php/reminders_unit.php" "$ROOT" 2>&1); echo "$UNIT" | grep -v '^ok'
 check 'B14b reminder unit checks (queue, 09:00, tries, cap, purge, key file)' 'fail 0' "$UNIT"
 
+# ── B46b: text reminders ──────────────────────────────────────────────────────
+# Confirm on $A with sms:true queues a text only with the provider file, the smsReminders switch
+# and a usable number; the CLI timer with GM_SMS_LOG_FILE writes {to, body} instead of the request.
+cp "$WORK/admin/settings.json" "$WORK/admin/settings.b46"
+setk() { python -I -c "import json,sys;p=sys.argv[1];s=json.load(open(p));s[sys.argv[2]]=json.loads(sys.argv[3]);json.dump(s,open(p,'w'))" "$WORK/admin/settings.json" "$1" "$2"; }
+sconf() { post -d "{\"form\":\"booking_confirmed\",\"id\":\"$1\",\"sms\":$2,\"vars\":$3}" $A/mailer.php; }
+SSID=AC0a1B0a1B0a1B0a1B0a1B0a1B0a1B0a1B; STOK=zz-sms-token-zz
+SF="$WORK/groveminder-secrets/sms.php"; SL="$WORK/sms.log"
+smsfile() { mkdir -p "$WORK/groveminder-secrets"; printf '<?php return ["provider" => "twilio", "accountSid" => "%s", "authToken" => "%s", "from" => "+15550001111", "countryCode" => "1"];' "$SSID" "$STOK" > "$SF"; }
+SM1=Sm12Sm34Sm56Sm78Sm90; SM2=Sm12Sm34Sm56Sm78Sm91; SM3=Sm12Sm34Sm56Sm78Sm92
+SV='{"name":"Rue","email":"rue@example.test","phone":"(555) 010-0199","service":"Garden Tidy","date":"2030-06-10","time":"9:30","notes":"zed-notes"}'
+rm -f "$QF" "$SL"; rm -rf "$WORK/groveminder-secrets"
+setk reminders false; setk smsReminders true
+r=$(sconf $SM1 true "$SV")
+check 'B46b queue: no provider file, confirm answers ok' '"ok":true' "$r"
+check '  …with smsQueued false' '"smsQueued":false' "$r"
+smsfile
+setk smsReminders false
+check 'B46b queue: the smsReminders switch off queues no text' '"smsQueued":false' "$(sconf $SM1 true "$SV")"
+setk smsReminders '"yes"'
+check 'B46b queue: the switch must be true, not just set' '"smsQueued":false' "$(sconf $SM1 true "$SV")"
+setk smsReminders true
+check 'B46b queue: sms must be true, not "true"' '"smsQueued":false' "$(sconf $SM1 '"true"' "$SV")"
+check 'B46b queue: no sms (an older page) queues no text' '"smsQueued":false' "$(conf booking_confirmed $SM1 "$SV")"
+check 'B46b queue: a phone that is no number queues no text' '"smsQueued":false' "$(sconf $SM1 true '{"email":"rue@example.test","phone":"call me","date":"2030-06-10"}')"
+check 'B46b queue: no phone queues no text' '"smsQueued":false' "$(sconf $SM1 true '{"email":"rue@example.test","date":"2030-06-10"}')"
+check 'B46b queue: a past date queues no text' '"smsQueued":false' "$(sconf $SM1 true '{"email":"rue@example.test","phone":"5550100199","date":"2020-01-01"}')"
+check 'B46b queue: no id queues no text' '"smsQueued":false' "$(post -d "{\"form\":\"booking_confirmed\",\"sms\":true,\"vars\":$SV}" $A/mailer.php)"
+refute '  …none of them is in the queue' "$SM1" "$(cat "$QF" 2>/dev/null)"
+r=$(sconf $SM1 true "$SV")
+check 'B46b queue: file, switch, opt-in and number queue the text' '"smsQueued":true' "$r"
+check '  …and no email while the email switch is off' '"reminderQueued":false' "$r"
+q=$(cat "$QF")
+check '  …under the booking id' "\"$SM1\"" "$q"
+check '  …to the number in E.164 form' '"to":"+15550100199"' "$q"
+check '  …from the default booking_reminder_sms' 'Reply STOP to opt out.' "$q"
+check '  …with the date and time' '2030-06-10 at 9:30' "$q"
+refute '  …no email part in the entry' 'rue@example.test' "$q"
+refute '  …none of the visitor notes' 'zed-notes' "$q"
+refute '  …and never the token' "$STOK" "$q"
+setk reminders true
+check 'B46b queue: with both switches on both are queued' '"reminderQueued":true,"smsQueued":true' "$(sconf $SM2 true "$SV")"
+check '  …in one entry' 'Need to change? Just reply' "$(python -I -c "import json,sys;print(json.dumps(json.load(open(sys.argv[1]))[sys.argv[2]]))" "$QF" $SM2)"
+conf booking_declined $SM2 '{"email":"rue@example.test","date":"2030-06-10"}' >/dev/null
+refute 'B46b decline drops the entry, text included' "$SM2" "$(cat "$QF")"
+setk reminders false
+
+# The timer, from the command line, with GM_SMS_LOG_FILE for the provider
+r=$(GM_SMS_LOG_FILE="$SL" cron '2030-06-09 08:59')
+check 'B46b CLI timer: the counts gain sms' '"sms":{"sent":0,"failed":0,"waiting":1}' "$r"
+check '  …and nothing is sent before 09:00' 'none' "$([ -f "$SL" ] && echo written || echo none)"
+r=$(GM_SMS_LOG_FILE="$SL" cron '2030-06-09 09:00')
+check 'B46b CLI timer: the day before at 09:00 the text goes' '"sms":{"sent":1' "$r"
+check '  …written as {to, body}' '{"to":"+15550100199","body":"Reminder from' "$(cat "$SL" 2>/dev/null)"
+check '  …with the date and time' '2030-06-10 at 9:30' "$(cat "$SL" 2>/dev/null)"
+check '  …marked sent in the queue' 'sentAt' "$(cat "$QF")"
+r=$(GM_SMS_LOG_FILE="$SL" cron '2030-06-09 15:00')
+check 'B46b once only: a second run sends no text' '"sms":{"sent":0' "$r"
+check '  …still one text in all' '1' "$(grep -c . "$SL")"
+r=$(post -d '{"form":"cron_status"}' $A/mailer.php)
+check 'B46b cron_status: sms is configured' '"sms":{"configured":true,"sent":0,"failed":0,"waiting":0}' "$r"
+refute '  …never the token' "$STOK" "$r"
+refute '  …never the account SID' "$SSID" "$r"
+refute '  …never the from number' '5550001111' "$r"
+sconf $SM3 true "$SV" >/dev/null
+rm -f "$SF"
+check 'B46b no provider file: cron_status says not configured' '"sms":{"configured":false' "$(post -d '{"form":"cron_status"}' $A/mailer.php)"
+r=$(GM_SMS_LOG_FILE="$SL" cron '2030-06-09 16:00')
+check 'B46b no provider file: a queued text fails at send time' '"sms":{"sent":0,"failed":1' "$r"
+check '  …and nothing is written' '1' "$(grep -c . "$SL")"
+check 'B46b no provider file: confirm queues no text' '"smsQueued":false' "$(sconf $SM3 true "$SV")"
+r=$(cron '2030-06-11 08:00')
+check 'B46b purge: an entry dated before today goes, text and all' '"purged":2' "$r"
+refute '  …and the number with it' '5550100199' "$(cat "$QF")"
+rm -rf "$WORK/groveminder-secrets"; rm -f "$SL"
+mv "$WORK/admin/settings.b46" "$WORK/admin/settings.json"
+UNIT=$(php "$ROOT/tests/php/sms_unit.php" "$ROOT" 2>&1); echo "$UNIT" | grep -v '^ok'
+check 'B46b sms unit checks (provider file, numbers, text, timer, status, request)' 'fail 0' "$UNIT"
+
 # ── B30: busy calendar ────────────────────────────────────────────────────────
 # busy_feed and busy_dates on $U and $A; the CLI timer with GM_BUSY_FEED_FILE for the feed.
 BF=$(RL "$WORK/admin" busy); rm -f "$BF"
