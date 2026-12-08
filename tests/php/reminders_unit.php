@@ -22,7 +22,7 @@ function load($file, $names) {
 
 load("$root/mailer.php", ['fill', 'render_template', 'gm_now', 'gm_valid_id', 'gm_valid_date', 'gm_read_json',
     'gm_write_json', 'gm_with_queue', 'gm_queue_reminder', 'gm_drop_reminder', 'gm_cron_run', 'gm_cron_status', 'gm_cron_key',
-    'gm_busy_import', 'gm_busy_summary', 'gm_busy_upcoming', 'gm_busy_host', 'gm_link_line']);
+    'gm_busy_import', 'gm_busy_summary', 'gm_busy_upcoming', 'gm_busy_host', 'gm_link_line', 'gm_sms_settings', 'gm_sms_secrets_file']);
 load("$root/hp-lib.php", ['hp_one_line']);
 function gm_reminder_paths() { return null; }   // as on a host with no writable data folder
 
@@ -164,7 +164,7 @@ $defaults = json_decode(file_get_contents("$root/email-templates.json"), true);
 $vars = ['name' => 'Rue', 'service' => 'Garden Tidy', 'date' => '2030-06-10', 'time' => ' at 9:30', 'policy' => '',
          'siteName' => "Wren's Garden Care", 'bookingLink' => '', 'notes' => 'zed-notes'];
 $m = render_template('booking_reminder', $vars, [], $defaults);
-t('template: there are fourteen default templates (B33c quote_accepted_*)', count($defaults) === 14);
+t('template: there are fifteen default templates (B46b booking_reminder_sms)', count($defaults) === 15);
 t('template: booking_reminder says how to change', strpos($m[1], 'Need to change? Just reply to this email.') !== false);
 t('template: it names the date and time', strpos($m[1], '2030-06-10 at 9:30') !== false && strpos($m[0], '2030-06-10') !== false);
 t('template: no booking link and no notes placeholder', strpos($defaults['booking_reminder']['body'], '{bookingLink}') === false

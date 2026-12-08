@@ -27,7 +27,8 @@ load("$root/hp-lib.php", ['gm_ip_is_public', 'gm_resolve_host', 'GM_ICAL_MAX_BYT
     'gm_iso_wd', 'gm_iso_ymd', 'gm_days_in_month', 'gm_ical_dt', 'gm_ical_event_days', 'gm_ical_add_span', 'gm_ical_exdates',
     'gm_rrule_parse', 'gm_rrule_expand', 'gm_rrule_periods_before', 'gm_rrule_period', 'gm_rrule_month_days', 'gm_ical_busy_days']);
 load("$root/mailer.php", ['gm_now', 'gm_valid_date', 'gm_read_json', 'gm_write_json', 'gm_busy_upcoming', 'gm_busy_host',
-    'gm_busy_summary', 'gm_busy_fetch', 'gm_busy_refresh', 'gm_busy_import', 'gm_busy_save', 'gm_cron_status']);
+    'gm_busy_summary', 'gm_busy_fetch', 'gm_busy_refresh', 'gm_busy_import', 'gm_busy_save', 'gm_cron_status',
+    'gm_sms_settings', 'gm_sms_secrets_file']);
 function hp_site_config() { return ['timezone' => 'America/Chicago']; }
 function gm_reminder_paths() { return null; }
 

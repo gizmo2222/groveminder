@@ -1156,8 +1156,8 @@
  },
  {
   "file": "mailer.php",
-  "find": "if ($msg) $queued = gm_queue_reminder(",
-  "replace": "if (false) $queued = gm_queue_reminder(",
+  "find": "$mail = render_template('booking_reminder', $copy, $saved, $defaults);",
+  "replace": "$mail = null;",
   "run": "php",
   "why": "B14b: confirm never queues the reminder"
  },
@@ -1184,8 +1184,8 @@
  },
  {
   "file": "mailer.php",
-  "find": "if (!empty($e['sentAt'])) continue;",
-  "replace": "",
+  "find": "if (array_key_exists('to', $e) && empty($e['sentAt'])) {",
+  "replace": "if (array_key_exists('to', $e)) {",
   "run": "php",
   "why": "B14b: a sent reminder is sent again"
  },
@@ -1930,5 +1930,61 @@
   "replace": "        echo json_encode(['ok'=>true,'skipped'=>true]);",
   "run": "php",
   "why": "B45 php-9: a cal-push reply that bypasses hp_json() loses its JSON Content-Type"
+ },
+ {
+  "file": "mailer.php",
+  "find": "($settings['smsReminders'] ?? false) === true",
+  "replace": "true",
+  "run": "php",
+  "why": "B46b: a text is queued with the smsReminders switch off"
+ },
+ {
+  "file": "mailer.php",
+  "find": "($in['sms'] ?? null) === true",
+  "replace": "!empty($in['sms'])",
+  "run": "php",
+  "why": "B46b: any truthy sms (the string \"true\") counts as the opt-in"
+ },
+ {
+  "file": "mailer.php",
+  "find": "if (!is_array($s) || ($s['provider'] ?? null) !== 'twilio') return null;",
+  "replace": "if (!is_array($s)) return null;",
+  "run": "php",
+  "why": "B46b: gm_sms_settings() accepts a provider other than twilio"
+ },
+ {
+  "file": "mailer.php",
+  "find": "$log = PHP_SAPI === 'cli' ? getenv('GM_SMS_LOG_FILE') : false;",
+  "replace": "$log = getenv('GM_SMS_LOG_FILE');",
+  "run": "php",
+  "why": "B46b: GM_SMS_LOG_FILE is honoured in a web request too"
+ },
+ {
+  "file": "mailer.php",
+  "find": "|| $e['date'] < $today) {",
+  "replace": "|| ($e['date'] < $today && !isset($e['sms']))) {",
+  "run": "php",
+  "why": "B46b: a past entry with a text is never purged, so the number stays"
+ },
+ {
+  "file": "mailer.php",
+  "find": "$counts['sent'] + $counts['failed'] + $texts['sent'] + $texts['failed'] < 50",
+  "replace": "$counts['sent'] + $counts['failed'] < 50",
+  "run": "php",
+  "why": "B46b: texts do not count toward the 50 a run"
+ },
+ {
+  "file": "firestore.rules",
+  "find": "request.resource.data.smsOptIn == true",
+  "replace": "request.resource.data.smsOptIn is bool",
+  "run": "rules",
+  "why": "B46b: smsOptIn false is accepted"
+ },
+ {
+  "file": "firestore.rules",
+  "find": "request.resource.data.smsOptIn == true && hasText(request.resource.data.phone, 40)",
+  "replace": "request.resource.data.smsOptIn == true",
+  "run": "rules",
+  "why": "B46b: smsOptIn is accepted without a phone number"
  }
 ]

@@ -316,6 +316,19 @@ test('bookings: another part value, a wrong type or an empty string is rejected'
   await assertFails(addBooking(booking({ part: '' })));
   await assertFails(addBooking(booking({ part: null })));
 });
+// B46b: the visitor's opt-in to a text reminder, only true and only with a phone number
+test('bookings: smsOptIn true with a phone is accepted', async () => {
+  await assertSucceeds(addBooking(booking({ smsOptIn: true })));
+  await assertSucceeds(addBooking(booking({ smsOptIn: true, phone: '+1 555 010 0199', part: 'am', repeat: 'weekly' })));
+});
+test('bookings: smsOptIn false, a string, without a phone or with an empty phone is rejected', async () => {
+  await assertFails(addBooking(booking({ smsOptIn: false })));
+  await assertFails(addBooking(booking({ smsOptIn: 'true' })));
+  await assertFails(addBooking(booking({ smsOptIn: 1 })));
+  await assertFails(addBooking(without(booking({ smsOptIn: true }), 'phone')));
+  await assertFails(addBooking(booking({ smsOptIn: true, phone: '' })));
+  await assertFails(addBooking(booking({ smsOptIn: true, phone: 5550100199 })));
+});
 test('testimonials: required fields wrong type or empty', async () => {
   await assertFails(addTestimonial(testimonial({ name: 7 })));
   await assertFails(addTestimonial(testimonial({ name: null })));

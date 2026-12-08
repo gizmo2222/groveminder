@@ -96,7 +96,7 @@ service cloud.firestore {
 
     // ── Booking requests from the public form ──
     match /bookings/{doc} {
-      allow create: if request.resource.data.keys().hasOnly(['name', 'email', 'phone', 'service', 'date', 'time', 'notes', 'answers', 'repeat', 'part', 'quoteId', 'price', 'status', 'createdAt'])
+      allow create: if request.resource.data.keys().hasOnly(['name', 'email', 'phone', 'service', 'date', 'time', 'notes', 'answers', 'repeat', 'part', 'smsOptIn', 'quoteId', 'price', 'status', 'createdAt'])
         && request.resource.data.keys().hasAll(['name', 'email', 'service', 'date', 'status', 'createdAt'])
         && hasText(request.resource.data.name, 100)
         && isText(request.resource.data.email, 200)
@@ -109,6 +109,8 @@ service cloud.firestore {
         && (!('answers' in request.resource.data) || isAnswers(request.resource.data.answers))
         && (!('repeat' in request.resource.data) || request.resource.data.repeat in ['weekly', 'fortnightly', 'monthly'])
         && (!('part' in request.resource.data) || request.resource.data.part in ['am', 'pm'])
+        // B46: "text me a reminder", only true and only with the phone number it goes to
+        && (!('smsOptIn' in request.resource.data) || (request.resource.data.smsOptIn == true && hasText(request.resource.data.phone, 40)))
         && (!('price' in request.resource.data) || 'quoteId' in request.resource.data)
         && (!('quoteId' in request.resource.data) || isQuoteBooking(doc, request.resource.data))
         && request.resource.data.status == 'pending'
