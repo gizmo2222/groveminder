@@ -37,7 +37,7 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B7 | `LocalBusiness`/`Service` JSON-LD built from `SITE_CONFIG` in `index.html` (check `csp-hashes.mjs` skips `application/ld+json`), plus a README step for the Google Business Profile appointment link with UTM tags | re 6, su 9 | S | 3 | done 2026-12-04 |
 | B8 | Pin `theme-template/deploy.yml:35` to a commit SHA instead of the movable tag `v1.0.0`. Recommend: pin the SHA of the release cut after this backlog (or `v1.3.0`, `d4673904cc69af5ddde0a93adfd8825aaa78c88c`, if that comes first). Deploy file: needs Nick's yes | fi repo-1, su 1, st | S | 3 | done 2026-12-08 |
 | B9 | Turn on M3 (App Check enforcement) and L11 (API key restriction) in the Firebase / Google Cloud console for the demo and holly-poppins. Console work only Nick can do; B2 documents the steps | fi M3/L11, su 2, st | S | 3 | needs-decision |
-| B10 | Bump holly-poppins' product pin from `b8fb94f` (v1.2.0) to the latest release SHA and let its deploy run. Separate repo and a live deploy: needs Nick's yes. Recommend: do it once, after the release that follows this backlog | st | S | 3 | needs-decision |
+| B10 | Bump holly-poppins' product pin from `b8fb94f` (v1.2.0) to the latest release SHA and let its deploy run. Separate repo and a live deploy: needs Nick's yes. Recommend: do it once, after the release that follows this backlog | st | S | 3 | done 2026-12-08 |
 | B11 | Post-job review request: optional `googleReviewUrl` in `SITE_CONFIG`, a "job done" button on confirmed bookings, a new template and `FORMS` entry; sent to every client, no screening by sentiment | re 3, su 7 | M | 3 | done 2026-12-04 |
 | B12 | Guided setup: `tools/setup.ps1` checklist (Firebase project, rules deploy, admin uid, secrets, theme repo) with `-WhatIf` and a test, plus a first-run panel in admin that flags missing settings | re 9, su 10 | M | 3 | done 2026-12-04 |
 | B13a | One-click confirm or decline from the admin email, step 1: design and security review (token = HMAC over booking id, action and expiry with a key in the secrets folder; single use; the GET only shows a confirm page, so a mail scanner's fetch changes nothing) | re 1, su 5 | M | 3 | done 2026-12-04 |
@@ -321,8 +321,9 @@ building" list stays out.
   `8686a45d8387a9c49c5294374d82e457ddf239f4  # v1.4.0` (was the tag `v1.0.0`); its comments say v1.4.0 and three CHANGE values.
   `setup.test.mjs` now expects a fresh template copy to pass the SHA pin check. Release v1.4.0: tag on merge `8686a45`.
 
-Release v1.4.0 (2026-12-08): annotated tag on `8686a45`, README "Upgrading a live site" has a v1.4.0 section. B10: holly-poppins
-commit `25f7b25` pins v1.4.0 on its `main`, not pushed yet (waits for Nick's yes, with his 3 unpushed README commits).
+Release v1.4.0 (2026-12-08): annotated tag on `8686a45`, README "Upgrading a live site" has a v1.4.0 section. B10 done: holly-poppins
+`25f7b25` pins v1.4.0; pushed on Nick's yes with his 3 README commits, deploy run 48149207243 succeeded. Left for
+Nick: B9 (console), and publishing the rules to holly-poppins' project (`.	ools\setup.ps1 -Theme ... -DeployRules`) to use the new features.
 
 Next: no todo rows left after B47 (B8-B10 wait for the release). Suites on `master` after B46c: pages 503, PHP 571 (plus 348 calendar, 68 reminder, 58 busy and 96 sms unit checks),
 rules 89, CSP ok; setup/tools untouched. `tests/mutations.json` has 290 entries; the B46 ones were run and killed, the full set
