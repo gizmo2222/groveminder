@@ -1986,5 +1986,47 @@
   "replace": "request.resource.data.smsOptIn == true",
   "run": "rules",
   "why": "B46b: smsOptIn is accepted without a phone number"
+ },
+ {
+  "file": "index.html",
+  "find": "smsWrap.hidden = cfg.smsReminders !== true;",
+  "replace": "smsWrap.hidden = !cfg.smsReminders;",
+  "run": "pages/sms.test.mjs",
+  "why": "B46c: the text checkbox shows for any truthy smsReminders, not only true"
+ },
+ {
+  "file": "index.html",
+  "find": "...(sms ? { smsOptIn: true } : {}), status: 'pending',",
+  "replace": "smsOptIn: sms, status: 'pending',",
+  "run": "pages/sms.test.mjs",
+  "why": "B46c: smsOptIn is saved (as false) even when the box is not ticked"
+ },
+ {
+  "file": "index.html",
+  "find": "return !document.getElementById('b-sms-wrap').hidden && document.getElementById('b-sms').checked;",
+  "replace": "return document.getElementById('b-sms').checked;",
+  "run": "pages/sms.test.mjs",
+  "why": "B46c: a box ticked behind the hidden wrap still opts in"
+ },
+ {
+  "file": "index.html",
+  "find": "...(phone && !phone.required && readSms() ? [phone] : [])",
+  "replace": "...[]",
+  "run": "pages/sms.test.mjs",
+  "why": "B46c: a ticked box does not make the phone required"
+ },
+ {
+  "file": "admin.html",
+  "find": "...(booking.smsOptIn === true ? { sms: true } : {})",
+  "replace": "...(booking.smsOptIn ? { sms: true } : {})",
+  "run": "pages/sms.test.mjs",
+  "why": "B46c: Confirm sends sms: true for any truthy smsOptIn (the string \"true\")"
+ },
+ {
+  "file": "mailer.php",
+  "find": "($raw['smsOptIn'] ?? null) === true",
+  "replace": "!empty($raw['smsOptIn'])",
+  "run": "php",
+  "why": "B46c: {sms} is filled for any truthy smsOptIn, not only true"
  }
 ]

@@ -65,7 +65,7 @@ test('Backup buttons sit in Settings', async () => {
 test('bookings CSV: every booking, known columns first, BOM, CRLF, dated file name', async () => {
     const { page, state } = await open();
     const { text, file } = await download(page, state, '#exportBookingsBtn');
-    assert.ok(text.startsWith(BOM + '"id","status","createdAt","date","time","service","name","email","phone","notes"'), text.slice(0, 120));
+    assert.ok(text.startsWith(BOM + '"id","status","createdAt","date","time","service","name","email","phone","smsOptIn","notes"'), text.slice(0, 120));
     assert.ok(text.endsWith('\r\n'));
     assert.equal(file.name, "wren-s-garden-care-bookings-2026-03-15.csv");
     assert.equal(file.href, 'blob:gm-1');

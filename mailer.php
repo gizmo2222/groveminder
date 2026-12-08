@@ -151,6 +151,8 @@ $vars['repeat'] = isset(REPEAT_WORDING[$repeat]) ? "\nRepeats: " . REPEAT_WORDIN
 const PART_WORDING = ['am' => 'morning', 'pm' => 'afternoon'];
 $part = is_string($raw['part'] ?? null) ? $raw['part'] : '';
 $vars['part'] = isset(PART_WORDING[$part]) ? "\nTime of day: " . PART_WORDING[$part] : '';
+// Text reminder opt-in (B46c): fixed wording on the booking form only, for true and nothing else
+$vars['sms'] = $form === 'booking' && ($raw['smsOptIn'] ?? null) === true ? "\nText reminder: yes" : '';
 
 $visitorEmail = filter_var($vars['email'], FILTER_VALIDATE_EMAIL) ?: '';
 // FILTER_VALIDATE_EMAIL accepts quoted local parts such as "a,b@evil.test"@x.test, which a

@@ -45,7 +45,7 @@
 
 <h2>What I collect, and why</h2>
 <ul>
-    <li><strong>Booking requests:</strong> your name, email, phone number if you give it, the service, the date and time, and your notes. I use them to reply, to arrange and do the work, and to send you a confirmation<!-- Keep the next part only if reminders are on in Settings. -->, and a reminder the day before<!-- end -->.</li>
+    <li><strong>Booking requests:</strong> your name, email, phone number if you give it, the service, the date and time, and your notes. I use them to reply, to arrange and do the work, and to send you a confirmation<!-- Keep the next part only if reminders are on in Settings. -->, and a reminder the day before<!-- end --><!-- Keep the next part only if text reminders are on in Settings. -->. If you tick "Text me a reminder the day before", I use your phone number for that one text and for nothing else<!-- end -->.</li>
     <li><strong>Questions and rate requests:</strong> your name, email and what you write. These are emailed to me and not stored on the site.</li>
     <li><strong>Reviews:</strong> your name, the description you choose (such as "Client · 2 years"), the stars and your words. I publish a review only after I have read it. If you add your email, it is used once for a thank-you note and is not kept with the review.</li>
 </ul>
@@ -58,6 +58,8 @@
     <li><strong>My web host</strong> (<mark>[host]</mark>) sends those emails, and keeps its usual server logs for <mark>[period]</mark>. To stop spam, the site counts how many messages come from each internet address and go to each email address; the counts are filed under a hash of the address, not the address itself.</li>
     <!-- Keep the next item only if reminders are on. -->
     <li><strong>Reminders:</strong> when I confirm a booking, the reminder email is kept on my web host until the day after the booking, then deleted.</li>
+    <!-- Keep the next item only if text reminders are on (README, Text reminders). -->
+    <li><strong>Text reminders:</strong> only if you asked for one, the text the day before goes through <strong>Twilio</strong>, a company that sends texts for me. Twilio receives your phone number and the text (your name, the service, the date and time), and keeps its own records under <a href="https://www.twilio.com/en-us/legal/privacy">Twilio's privacy notice</a>. On my web host, the number and the text wait with the reminder until the day after the booking, then are deleted. Reply STOP to any text and you will get no more.</li>
     <!-- Keep the next item only if confirmed bookings are added to your calendar automatically. -->
     <li><strong>My calendar</strong> (<mark>[Google Calendar / iCloud / other]</mark>) gets the date, time and service of confirmed bookings, with your name and contact details.</li>
 </ul>
