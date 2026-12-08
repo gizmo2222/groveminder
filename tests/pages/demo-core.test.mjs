@@ -287,10 +287,10 @@ test('demo mode off: no firebase stand-in, no banner, nothing seeded', async () 
 // ── fetch stand-in ───────────────────────────────────────────────────────────
 test('mailer.php: answers ok and names the form in a note', async () => {
     const page = await loadPage('index.html', { now: NOW });
-    const r = await post(page, 'mailer.php', { form: 'booking_confirmed' });
+    const r = await post(page, 'mailer.php', { form: 'booking_declined' });
     assert.equal(r.status, 200);
     assert.deepEqual(await r.json(), { ok: true });
-    assert.equal(noteEl(page).textContent, 'Demo: a real site would now send the "booking confirmed" email.');
+    assert.equal(noteEl(page).textContent, 'Demo: a real site would now send the "booking declined" email.');
     page.close();
 });
 
@@ -596,9 +596,9 @@ test('favicon: no 2d context (locked-down browser) leaves the head alone and doe
 });
 
 // ── site-core: copy ──────────────────────────────────────────────────────────
-test('COPY_DEFAULTS has the fifty-two keys (privacyLink B17, accessibilityLink B24, scripted wording B25, repeat visits B31, part-days B32, quote accept B33c)', async () => {
+test('COPY_DEFAULTS has the fifty-three keys (privacyLink B17, accessibilityLink B24, scripted wording B25, repeat visits B31, part-days B32, quote accept B33c, smsOptIn B46c)', async () => {
     const page = await loadPage('index.html', { now: NOW });
-    assert.deepEqual(Object.keys(page.eval('COPY_DEFAULTS')).sort(), ['accessibilityLink', 'cancellationPolicy', 'datePick', 'dayAvailable', 'depositNote', 'emailInvalid', 'fieldRequired', 'navAsk', 'navBook', 'notesPlaceholder', 'otherOption', 'partAm', 'partAny', 'partDay', 'partPm', 'privacyLink', 'quoteAccept', 'quoteAcceptedTitle', 'quoteAlready', 'quoteClosed', 'quoteClosedTitle', 'quoteDateLabel', 'quoteDatePick', 'quoteNoDates', 'quoteNote', 'quotePrice', 'quoteRatesLink', 'quoteService', 'quoteThanks', 'quoteTitle', 'quoteUntil', 'rateDetailsPlaceholder', 'rateMinHours', 'rateNotesExample', 'ratePerHour', 'ratesIntro', 'repeatFortnightly', 'repeatLabel', 'repeatMonthly', 'repeatOnce', 'repeatWeekly', 'replyWindow', 'roleExample', 'selectOption', 'sendFailed', 'sendFailedEmail', 'sendFailedLater', 'sending', 'submitting', 'testimonialsEmpty', 'zelleCopied', 'zelleShow']);
+    assert.deepEqual(Object.keys(page.eval('COPY_DEFAULTS')).sort(), ['accessibilityLink', 'cancellationPolicy', 'datePick', 'dayAvailable', 'depositNote', 'emailInvalid', 'fieldRequired', 'navAsk', 'navBook', 'notesPlaceholder', 'otherOption', 'partAm', 'partAny', 'partDay', 'partPm', 'privacyLink', 'quoteAccept', 'quoteAcceptedTitle', 'quoteAlready', 'quoteClosed', 'quoteClosedTitle', 'quoteDateLabel', 'quoteDatePick', 'quoteNoDates', 'quoteNote', 'quotePrice', 'quoteRatesLink', 'quoteService', 'quoteThanks', 'quoteTitle', 'quoteUntil', 'rateDetailsPlaceholder', 'rateMinHours', 'rateNotesExample', 'ratePerHour', 'ratesIntro', 'repeatFortnightly', 'repeatLabel', 'repeatMonthly', 'repeatOnce', 'repeatWeekly', 'replyWindow', 'roleExample', 'selectOption', 'sendFailed', 'sendFailedEmail', 'sendFailedLater', 'sending', 'smsOptIn', 'submitting', 'testimonialsEmpty', 'zelleCopied', 'zelleShow']);
     page.close();
 });
 

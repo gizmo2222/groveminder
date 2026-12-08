@@ -322,7 +322,24 @@ Each run sends the reminders for tomorrow's bookings, but only after 09:00 in th
 | `.github/workflows/deploy.yml` | Deploys the demo on push to `master` |
 | `.github/known_hosts` | Pinned SSH host keys for the demo's server |
 
-### 11. Busy calendar (optional)
+### 11. Text reminders (optional)
+
+The site can also text a visitor the day before a confirmed booking, through your own Twilio account. It uses the same hourly cron line from step 10. Two things must be in place, and both are off by default: the provider file on the server, and the switch in Settings. Without both, the booking form shows no text option and the server queues no text.
+
+1. **Get a Twilio account and a number.** Sign up at twilio.com, buy a number that can send SMS, and note the **Account SID** (starts `AC`) and the **Auth token** from the console. In the US, Twilio delivers texts from a local number only after A2P 10DLC registration (or toll-free verification for a toll-free number). Do that in the Twilio console first.
+2. **Make the provider file.** Copy `groveminder-secrets/sms.php.example` to `sms.php`. Fill in `accountSid`, `authToken` and `from` (your Twilio number as `+15550001111`, or a Messaging Service id that starts `MG`). `countryCode` lets a visitor type a ten-digit number without the `+1`. Upload the file by SFTP to the `groveminder-secrets` folder next to the web folder, beside `cron.php`: for a site in `/home/you/public_html`, that is `/home/you/groveminder-secrets/sms.php`. `tools/deploy.sh` never uploads it. To stop all texts at once, delete the file.
+3. **Turn the switch on.** In the admin panel, open **Settings** → **Reminders**. Turn on **Text a reminder the day before, to visitors who ask for one**. Save. The booking form then shows "Text me a reminder the day before" under the phone field. A visitor who ticks it must give a phone number.
+4. **Check the status line** under the switch:
+   - "Provider file found. Last run: 0 sent, 0 failed, 0 waiting." The server can read the file.
+   - "Needs the provider file: see the README, Text reminders." The file is missing, or a value in it is not valid (for example an `accountSid` that is not `AC` and 32 hex characters).
+
+When you confirm a booking that asked for a text, the server queues the text with the reminder email. The card shows "Text queued". The timer sends it the day before, from 09:00, with the same three tries and the same 50-a-run limit (emails and texts together). If you decline the booking, the server drops the text. The "Day-before text" entry under Settings → Email templates sets the wording: one line, at most 320 characters (two text segments). Keep "Reply STOP to opt out" in it.
+
+- **Cost.** Twilio charges for each text (more for a text over 160 characters) and a monthly fee for the number. See Twilio's pricing page for your country.
+- **STOP.** Twilio handles STOP, HELP and START replies itself. After a visitor replies STOP, Twilio refuses texts to that number, and the run counts them as failed.
+- **Privacy.** The phone number and the rendered text wait in the private `groveminder-data` folder, in the same queue entry as the reminder email. The next run after the booking date deletes them. Twilio receives the number and the text, and keeps its own records. Firestore keeps only the flags `smsOptIn: true` and `smsQueued: true` on the booking. Keep the text reminder lines in your privacy notice (see [Privacy](#privacy)).
+
+### 12. Busy calendar (optional)
 
 The same hourly cron line from step 10 can also keep the booking calendar clear of the days you are busy. Give the admin panel the secret iCal address of your own calendar (Settings → **Block busy dates automatically**, then **Save busy calendar**). The server fetches it at once and then on every timer run. The public calendar stops offering any day that has an event in it. Your available dates in Firestore do not change. Remove the address (**Remove**) and the site offers those days again.
 
@@ -334,12 +351,13 @@ The same hourly cron line from step 10 can also keep the booking calendar clear 
 
 ## Admin features
 
-- **Settings**: email, Venmo, Cash App, Zelle, iCal sync URL, busy calendar (blocks busy days automatically, see setup step 11), email templates, auto-add to calendar
+- **Settings**: email, Venmo, Cash App, Zelle, iCal sync URL, busy calendar (blocks busy days automatically, see setup step 12), email templates, auto-add to calendar
 - **Emailed .ics recipient**: with the "email me an .ics" method, `cal-push.php` sends the booking to the address saved in Settings → Auto-add to calendar. If that address is blank, it sends the booking to the contact email. The server reads the address from Firestore and ignores what the page posts. An `email` in the server calendar file (`groveminder-secrets/calendar.php`) overrides both. Save the address before you confirm a booking.
 - **Calendar time zone**: set `timezone` in `site-config.js` (an IANA name such as `"America/Chicago"`). Bookings that you add to your calendar then use that zone, whichever browser you confirm from. If `timezone` is empty, Google events use the zone of the admin browser. The emailed or CalDAV `.ics` uses a floating time, which your calendar reads as its own zone. A name that PHP does not know counts as empty.
 - **Part-day events**: a confirmed booking for a morning or an afternoon (and no preferred time) goes into your calendar. The event covers the hours of that part, 09:00-12:00 or 13:00-17:00, in the same time zone as above. To change the hours, set `dayParts` in `site-config.js` (`{ am: ["08:00", "12:00"], pm: ["12:30", "17:30"] }`). A part keeps its default if it is missing, is not two `HH:MM` times, or ends before it starts. A booking with a preferred time keeps its two-hour event.
 - **Calendar push retry**: if adding a confirmed booking to your calendar fails, its card shows "Retry adding to calendar" until a try succeeds. The button needs a method set in Settings → Auto-add to Calendar. A retry sends no email.
 - **Reminders**: a switch in Settings, "Email a reminder the day before" (off by default), with a line that shows when the server timer last ran. It needs the cron line from step 10 of the setup. Confirmed bookings show "Reminder queued" when the server queued a reminder.
+- **Text reminders**: a second switch in Settings → Reminders, "Text a reminder the day before, to visitors who ask for one" (off by default), with a line that says whether the server has the provider file. It needs setup step 11. A booking card shows "Text reminder" when the visitor asked for a text, and "Text queued" after the confirm queued it. The CSV backup has an `smsOptIn` column after `phone`.
 - **Calendar**: click-to-toggle availability, import from Google/Apple/Outlook, and booking requests (with an optional "ask for a review" email when a job is done). The import expands recurring events into their dates for the coming year and removes `EXDATE` exceptions. If the import cannot read a rule, such as hourly, it keeps the first date. The result says how many events it did not expand.
 - **Services**: toggle on/off, edit icon, name, description, and an optional payment link (an `https://` Stripe, Square or PayPal link). The "Booking confirmed" email adds the link as a "Pay online:" line for that service. The link is saved in the public `config/settings`, so use a link that you are happy for anyone to see. A saved "Booking confirmed" template needs `{payLink}` in its body. Add it by hand. The default template has it.
 - **Booking link in the new-booking email**: set `siteUrl` in `site-config.js` (for example `"https://example.com/"`, `https://` only, never read from the request). The "New booking request" email to you then ends with "Review it: <siteUrl>admin.html#booking=<id>". The server adds the line only if `siteUrl` is valid and the page sent a real booking id. The server never puts the line in the visitor's copy. A saved "New booking request" template needs `{bookingLink}` in its body. Add it by hand. The default template has it.
@@ -419,6 +437,7 @@ The footer then shows a "Privacy" link (the wording is `copy.privacyLink`). `pri
 | Questions and rate requests | Your mailbox only | Your choice |
 | A copy of every form, and every email sent | Your mailbox, and the host's mail logs | Your choice. The host's log policy for the mail logs |
 | Queued reminders (step 10) | The private `groveminder-data` folder on the host | Until the day after the booking |
+| Queued texts: phone number and text (step 11, only for a visitor who ticked the box) | `groveminder-data`, then Twilio, which sends them | Until the day after the booking. Twilio's records: its own policy |
 | Spam counters per internet address and per visitor email | `groveminder-data`, filed under a hash of the address | Only the last hour or day is counted |
 | Confirmed bookings, when auto-add to calendar is on | Your calendar | Your choice |
 

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-5mENE7PHkSUh5F6M6WyYdG723KS9a+1koe2ok4/WCxs=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+OClRaujSY+P8g3kk2Q/CEmPQj8if8MsUX9YA7erFAA=' 'sha256-3ZEwWRRI9CtlSJktZpYogpFZ8GW5ef5JWhBE/GCVAbg=' https://www.gstatic.com https://www.google.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://*.firebaseapp.com https://*.web.app; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -745,7 +745,8 @@
         .booking-badge.confirmed { background: color-mix(in srgb, var(--success) 12%, transparent); color: var(--success); }
         .booking-badge.declined  { background: color-mix(in srgb, var(--danger) 10%, transparent);  color: var(--danger); }
         .booking-badge.reviewed  { background: color-mix(in srgb, var(--primary) 8%, transparent); color: var(--primary); }
-        .booking-badge.reminder  { background: var(--bg); color: var(--text-light); border: 1px solid var(--line-strong); }
+        .booking-badge.reminder,
+        .booking-badge.sms       { background: var(--bg); color: var(--text-light); border: 1px solid var(--line-strong); }
         .booking-badge.repeat,
         .booking-badge.part,
         .booking-badge.quoted    { background: var(--bg); color: var(--primary); border: 1px solid var(--line-strong); }
@@ -1086,6 +1087,15 @@
                 </div>
                 <p class="field-hint">When you confirm a booking, the visitor gets a reminder email the day before. It needs the server timer: see the README, Day-before reminders.</p>
                 <p id="cron-status" class="note mb-15" aria-live="polite"></p>
+                <div class="row-center">
+                    <label class="toggle" title="Text a reminder the day before, to visitors who ask for one">
+                        <input type="checkbox" id="cfg-sms">
+                        <span class="toggle-slider"></span>
+                    </label>
+                    <label for="cfg-sms" class="switch-label">Text a reminder the day before, to visitors who ask for one</label>
+                </div>
+                <p class="field-hint">Shows "Text me a reminder the day before" under the phone field on the booking form. Texts go through your own Twilio account, and each one costs a little: see the README, Text reminders.</p>
+                <p id="sms-status" class="note mb-15" aria-live="polite"></p>
 
                 <h2 class="section-heading">Email Templates</h2>
                 <p class="note mb-125">Customize messages sent automatically. Use <code>{name}</code>, <code>{service}</code>, <code>{date}</code>, <code>{time}</code>, <code>{email}</code>, <code>{siteName}</code> as placeholders.</p>
@@ -1241,6 +1251,7 @@ const DEFAULTS = {
     availableDates: [],
     availableParts: {},   // B32: part-days only, "am" or "pm"; a listed day not here is all day
     reminders: false,
+    smsReminders: false,  // B46c: text reminders for visitors who opt in (needs the server's provider file)
     theme:        SITE_CONFIG.theme || 'grove',
     ...siteDefaultLists()
 };
@@ -1397,6 +1408,7 @@ function populateUI() {
     document.getElementById('cfg-cashapp').value      = config.cashappHandle || '';
     document.getElementById('cfg-zelle').value        = config.zelleHandle  || '';
     document.getElementById('cfg-reminders').checked  = config.reminders === true;
+    document.getElementById('cfg-sms').checked        = config.smsReminders === true;
     renderThemePicker();
     renderAdminCalendar();
     renderServicesList();
@@ -1448,6 +1460,7 @@ function harvestUI() {
     config.cashappHandle = document.getElementById('cfg-cashapp').value.trim();
     config.zelleHandle   = document.getElementById('cfg-zelle').value.trim();
     config.reminders     = document.getElementById('cfg-reminders').checked;
+    config.smsReminders  = document.getElementById('cfg-sms').checked;
     config.services      = readServicesFromUI();
     config.testimonials  = readApprovedFromUI();
     config.faq           = readFaqFromUI();
@@ -2457,6 +2470,7 @@ function renderBookingList(container, bookings, listType) {
                 <div class="booking-details">
                     ${b.email ? `<span>✉ ${escHtml(b.email)}</span>` : ''}
                     ${b.phone ? `<span>📞 ${escHtml(b.phone)}</span>` : ''}
+                    ${b.smsOptIn === true ? '<span class="sms-optin">Text reminder</span>' : ''}
                 </div>
                 ${b.notes ? `<div class="booking-notes">${escHtml(b.notes)}</div>` : ''}
                 ${answersHtml(b.answers)}
@@ -2473,6 +2487,7 @@ function renderBookingList(container, bookings, listType) {
                 ${listType === 'confirmed' && b.reviewRequestedAt ? REVIEW_BADGE : ''}
                 ${listType === 'confirmed' && !b.reviewRequestedAt && b.email && reviewLinkSet() ? `<button class="btn-sm bk-review">Job done — ask for a review</button>` : ''}
                 ${listType === 'confirmed' && (b.reminderQueued || remindersQueued.has(b.id)) ? REMINDER_BADGE : ''}
+                ${listType === 'confirmed' && (b.smsQueued || smsQueued.has(b.id)) ? SMS_BADGE : ''}
                 ${listType === 'confirmed' && calPushFailed(b) ? CAL_RETRY_BTN : ''}
             </div>`;
         card.querySelector('.bk-confirm')?.addEventListener('click', () => confirmBooking(b, card));
@@ -2560,9 +2575,11 @@ async function confirmBooking(booking, card) {
         if (!pushed) addCalRetry(booking);
     }
     if (!booking.email) return;
-    // The id lets mailer.php queue the day-before reminder (Settings → Reminders)
-    const reply = await sendMail('booking_confirmed', buildVars(booking), { id: booking.id });
+    // The id lets mailer.php queue the day-before reminder (Settings → Reminders); sms: true
+    // (B46c) only for a visitor who ticked "Text me a reminder", so the server may queue a text
+    const reply = await sendMail('booking_confirmed', buildVars(booking), { id: booking.id, ...(booking.smsOptIn === true ? { sms: true } : {}) });
     if (reply && reply.reminderQueued === true) await noteReminderQueued(booking);
+    if (reply && reply.smsQueued === true) await noteSmsQueued(booking);
 }
 
 async function declineBooking(booking, card) {
@@ -2823,6 +2840,21 @@ async function noteReminderQueued(booking) {
     }
 }
 
+// B46c: "Text queued" on a confirmed card, kept as smsQueued on the booking, as above
+const SMS_BADGE = '<span class="booking-badge sms">Text queued</span>';
+const smsQueued = new Set();
+
+async function noteSmsQueued(booking) {
+    smsQueued.add(booking.id);
+    try {
+        await db.collection('bookings').doc(booking.id).update({ smsQueued: true });
+    } catch { /* the text is queued on the server either way */ }
+    const card = [...document.querySelectorAll('#bookings-confirmed .booking-card')].find(c => c.dataset.id === booking.id);
+    if (card && !card.querySelector('.booking-badge.sms')) {
+        card.querySelector('.booking-actions').insertAdjacentHTML('beforeend', SMS_BADGE);
+    }
+}
+
 // B18: "Retry adding to calendar" on a confirmed card whose push failed (calPushed: false).
 // The map keeps this visit's result even if the flag fails to save, or the list reload
 // started by the confirm lands after the push.
@@ -2918,7 +2950,7 @@ async function calPush(booking) {
 // ── Email Templates ───────────────────────────────────────────────
 const EMAIL_TEMPLATE_TYPES = [
     { key: 'booking_visitor',   label: 'Booking request received',  hint: 'Sent to visitor on submission. Available: {name} {email} {service} {date} {time} {phone} {notes} {repeat} (how often, for a repeat visit) {part} (morning or afternoon, if chosen) {siteName} {replyWindow}' },
-    { key: 'booking_admin',     label: 'New booking notification',   hint: 'Sent to you on submission. Available: {name} {email} {service} {date} {time} {phone} {notes} {answers} (the intake answers, if any) {repeat} (how often, for a repeat visit) {part} (morning or afternoon, if chosen) {bookingLink} (a link to the booking in this panel, when siteUrl is set)' },
+    { key: 'booking_admin',     label: 'New booking notification',   hint: 'Sent to you on submission. Available: {name} {email} {service} {date} {time} {phone} {notes} {answers} (the intake answers, if any) {repeat} (how often, for a repeat visit) {part} (morning or afternoon, if chosen) {sms} (a line when the visitor asked for a text reminder) {bookingLink} (a link to the booking in this panel, when siteUrl is set)' },
     { key: 'booking_confirmed', label: 'Booking confirmed',          hint: 'Sent to visitor when you confirm. Available: {name} {email} {service} {date} {time} {repeat} {part} {siteName} {policy} {deposit} {payLink}' },
     { key: 'booking_declined',  label: 'Booking declined',           hint: 'Sent to visitor when you decline. Available: {name} {email} {service} {date} {siteName}' },
     { key: 'reference_visitor', label: 'Reference received',         hint: 'Sent to visitor after submitting a reference. Available: {name} {siteName}' },
@@ -2928,6 +2960,7 @@ const EMAIL_TEMPLATE_TYPES = [
     { key: 'rates_admin',       label: 'Rate info request',          hint: 'Sent to you when someone requests rate info. Available: {name} {email} {service} {details} {requestLink} (a link to answer it with a quote in this panel, when siteUrl is set)' },
     { key: 'review_request',    label: 'Review request',             hint: 'Sent to the client when you press "Job done — ask for a review". Available: {name} {service} {date} {time} {siteName} {reviewUrl}' },
     { key: 'booking_reminder',  label: 'Day-before reminder',        hint: 'Sent to the visitor the day before a confirmed booking, when Reminders is on. Available: {name} {service} {date} {time} {siteName} {policy} {deposit} {payLink}' },
+    { key: 'booking_reminder_sms', label: 'Day-before text', bodyOnly: true, hint: 'Texted the day before a confirmed booking to a visitor who asked for it, when Text reminders is on. One line, at most 320 characters; keep "Reply STOP to opt out". Available: {name} {service} {date} {time} {siteName}' },
     { key: 'quote_offer',       label: 'Quote',                      hint: 'Sent to the visitor when you press "Send quote" or "Resend" on the Quotes tab. Available: {name} {service} {price} {quoteNote} (your note, if any) {validUntil} {quoteLink} (the link to see and accept it, when siteUrl is set) {siteName}' },
     { key: 'quote_accepted_admin',   label: 'Quote accepted',        hint: 'Sent to you when a visitor accepts a quote and picks a date. Available: {name} {email} {service} {price} {date} {bookingLink} (a link to the booking in this panel, when siteUrl is set)' },
     { key: 'quote_accepted_visitor', label: 'Quote accepted (visitor)', hint: 'Sent to the visitor when they accept a quote. Available: {name} {service} {price} {date} {siteName} {replyWindow}' },
@@ -2987,11 +3020,24 @@ async function loadCronStatus() {
             throw new Error('bad reply');
         }
         renderBusyStatus(data);
+        renderSmsStatus(data.sms);
     } catch {
         el.classList.add('error');
         el.textContent = "Couldn't check the reminder timer. Reload to try again.";
         renderBusyStatus(null);
+        renderSmsStatus(null);
     }
+}
+
+// B46c: the line under the text switch. cron_status says only whether the provider file is
+// usable and the last run's counts; nothing from the file itself. null (no reply) clears it.
+function renderSmsStatus(sms) {
+    const el = document.getElementById('sms-status');
+    if (!sms) { el.textContent = ''; return; }
+    const n = k => Number.isInteger(sms[k]) ? sms[k] : 0;
+    el.textContent = sms.configured === true
+        ? `Provider file found. Last run: ${n('sent')} sent, ${n('failed')} failed, ${n('waiting')} waiting.`
+        : 'Needs the provider file: see the README, Text reminders.';
 }
 
 // ── Busy calendar (B30) ───────────────────────────────────────────
@@ -3099,14 +3145,15 @@ function renderTemplateEditor() {
         const el = document.createElement('details');
         el.className = 'cal-instructions';
         el.style.marginBottom = '0.4rem';
+        // A text (B46c) has a body only, so no subject field
         el.innerHTML = `
             <summary>${t.label}</summary>
             <div class="cal-instructions-body">
                 <p class="tmpl-hint">${escHtml(t.hint)}</p>
-                <div class="field-group tight">
+                ${t.bodyOnly ? '' : `<div class="field-group tight">
                     <label class="tiny">Subject</label>
                     <input id="tmpl-subj-${t.key}" class="ctl tmpl" type="text" value="${escHtml(subj)}">
-                </div>
+                </div>`}
                 <div class="field-group">
                     <label class="tiny">Body</label>
                     <textarea id="tmpl-body-${t.key}" class="ctl tmpl fs-85 area pre" rows="6">${escHtml(body)}</textarea>
@@ -3121,7 +3168,8 @@ function readTemplatesFromUI() {
     EMAIL_TEMPLATE_TYPES.forEach(t => {
         const subj = document.getElementById(`tmpl-subj-${t.key}`);
         const body = document.getElementById(`tmpl-body-${t.key}`);
-        if (subj && body) tmpl[t.key] = { subject: subj.value.trim(), body: body.value.trim() };
+        if (t.bodyOnly && body) tmpl[t.key] = { body: body.value.trim() };
+        else if (subj && body) tmpl[t.key] = { subject: subj.value.trim(), body: body.value.trim() };
     });
     return tmpl;
 }
@@ -3183,7 +3231,7 @@ async function bookingRows() {
         const data = doc.data();
         rows.push({ id: doc.id, ...data, answers: bookingAnswers(data.answers).map(x => `${x.q}: ${x.a}`).join(' | '), repeat: bookingRepeat(data.repeat), part: bookingPart(data.part) });
     });
-    return { rows, first: ['id', 'status', 'createdAt', 'date', 'time', 'service', 'name', 'email', 'phone', 'notes', 'answers', 'repeat', 'part', 'price', 'quoteId'] };
+    return { rows, first: ['id', 'status', 'createdAt', 'date', 'time', 'service', 'name', 'email', 'phone', 'smsOptIn', 'notes', 'answers', 'repeat', 'part', 'price', 'quoteId'] };
 }
 
 // Approved testimonials live in the settings; pending ones in their own collection

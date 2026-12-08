@@ -748,7 +748,7 @@ sed -i 's#siteUrl: "[^"]*"#siteUrl: ""#' "$WORK/admin/site-config.js"
 fresh
 curl -s -X POST -H 'Content-Type: application/json' -H 'Host: evil.example' -d "{\"form\":\"booking\",\"website\":\"\",\"elapsed\":5000,\"id\":\"$GOODID\",\"vars\":{\"name\":\"Ada\",\"email\":\"bl@example.test\"}}" $A/mailer.php >/dev/null; sleep 1
 refute 'B13c: no siteUrl gives no link (the Host header is never used)' 'admin.html' "$(cat "$MAIL")"
-check 'B13c: index.html sends the new booking id to the mailer' "notify('booking', { name, email, phone, service, date, time, notes, ...(list.length ? { answers: list } : {}), ...(repeat ? { repeat } : {}), ...(part ? { part } : {}) }, bookingId)" "$(cat "$ROOT/index.html")"
+check 'B13c: index.html sends the new booking id to the mailer' "notify('booking', { name, email, phone, service, date, time, notes, ...(list.length ? { answers: list } : {}), ...(repeat ? { repeat } : {}), ...(part ? { part } : {}), ...(sms ? { smsOptIn: true } : {}) }, bookingId)" "$(cat "$ROOT/index.html")"
 
 # ── B29: intake answers in the operator's booking mail only ───────────────────
 cp "$WORK/admin/settings.json" "$WORK/admin/settings.b29"
@@ -827,6 +827,17 @@ refute 'B32c: any time (no part) has no Time of day line' 'Time of day' "$(cat "
 fresh
 post -d '{"form":"booking_confirmed","vars":{"name":"Fay","email":"pc@example.test","service":"S","date":"2026-12-24","part":"pm"}}' $A/mailer.php >/dev/null; sleep 1
 check 'B32c: the confirmation names the part' $'Date:    2026-12-24\nTime of day: afternoon\n' "$(mail_to pc@example.test)"
+
+# ── B46c: {sms} in the operator's booking mail, for smsOptIn true only ──
+so() { fresh; curl -s -X POST -H 'Content-Type: application/json' -d "{\"form\":\"booking\",\"website\":\"\",\"elapsed\":5000,\"vars\":{\"name\":\"Ada\",\"email\":\"$1\",\"phone\":\"555 010 0199\",\"date\":\"2026-12-20\",\"part\":\"am\",\"smsOptIn\":$2}}" $A/mailer.php >/dev/null; sleep 1; }
+so sa@example.test 'true'
+check 'B46c: an opted-in booking says so in the admin mail, after the part line' $'Time of day: morning\nText reminder: yes\nNotes:' "$(mail_to admin@example.test)"
+refute '  …and not in the visitor copy' 'Text reminder' "$(mail_to sa@example.test)"
+for bad in 'false' '"true"' '1' '["true"]' '"yes\nBcc: x@evil.test"'; do
+  so sx@example.test "$bad"
+  check "B46c: a crafted smsOptIn $bad still sends the admin mail" 'New booking request' "$(mail_to admin@example.test)"
+  refute "  …with no Text reminder line in any copy" 'Text reminder' "$(cat "$MAIL")"
+done
 mv "$WORK/admin/settings.b31" "$WORK/admin/settings.json"
 
 # ── B14b: day-before reminders ────────────────────────────────────────────────

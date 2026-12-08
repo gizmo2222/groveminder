@@ -226,7 +226,15 @@
             // The admin's reminder status line: a timer that ran an hour ago, no email
             if (form === 'cron_status') {
                 return json({ ok: true, ranAt: Math.floor(Date.now() / 1000) - 3600, ago: 3600,
-                              reminders: { sent: 0, failed: 0, purged: 0, waiting: 0 }, busy: busySummary() });
+                              reminders: { sent: 0, failed: 0, purged: 0, waiting: 0 }, busy: busySummary(),
+                              sms: { configured: true, sent: 0, failed: 0, waiting: 0 } });
+            }
+            // B46c: a confirm for a visitor who asked for a text says the text is queued
+            if (form === 'booking_confirmed') {
+                let sms = false;
+                try { sms = JSON.parse(init.body).sms === true; } catch { /* ignore */ }
+                note(`Demo: a real site would now send the "booking confirmed" email${sms ? ' and queue a text for the day before' : ''}.`);
+                return json({ ok: true, smsQueued: sms });
             }
             // B30: the busy calendar, kept in the demo store instead of the server's data folder
             if (form === 'busy_dates') return json({ ok: true, dates: busyUpcoming() });

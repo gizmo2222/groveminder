@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Content-Security-Policy. The sha256 values hash the page's inline script
          blocks: after editing one, run tools/csp-hashes.mjs (README → Tests → CSP). -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5pw5ArVbHNvcNcV6Ug1cF2ypwP5Ayep1tJtrUzaq+70=' 'sha256-psKHUKrMkOAQGKGEnpb6Luh4pwKvwyuPToCsXaJu8PM=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-eHNeBZYVMdCJxwsSw4XBw3C/LRVTrvcIWzgtYmtHG7c=' 'sha256-vtkDP3tn+Bi191Q2DuFaBfKT+Vq8o2+YmqS9KIM9i00=' https://www.gstatic.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -555,6 +555,12 @@
 
         .form-group textarea { resize: vertical; min-height: 80px; }
 
+        /* B46c: "Text me a reminder" under the phone field, shown only when the operator turned texts on */
+        .form-group .check-row { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
+        .form-group .check-row[hidden] { display: none; }
+        .form-group .check-row input { width: 24px; height: 24px; margin: 0; flex: none; accent-color: var(--accent); }
+        .form-group .check-row label { margin: 0; font-family: 'Lato', sans-serif; font-style: normal; font-size: 0.85rem; color: var(--text); }
+
         .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 
         .form-note {
@@ -1016,6 +1022,10 @@
                             <div class="form-group">
                                 <label for="b-phone">Phone</label>
                                 <input type="tel" id="b-phone" maxlength="40" name="phone" placeholder="(555) 000-0000">
+                                <div class="check-row" id="b-sms-wrap" hidden>
+                                    <input type="checkbox" id="b-sms" name="smsOptIn">
+                                    <label for="b-sms" id="b-sms-label">Text me a reminder the day before</label>
+                                </div>
                             </div>
                             <div class="form-group">
                                 <label for="b-service">Service *</label>
@@ -1262,6 +1272,7 @@
     document.querySelectorAll('.reply-window').forEach(s => { s.textContent = siteCopy('replyWindow'); });
     // Repeat visit choices (B31): option values stay fixed, only the wording is copy
     $('b-repeat-label').textContent = siteCopy('repeatLabel');
+    $('b-sms-label').textContent    = siteCopy('smsOptIn');   // B46c
     [['', 'repeatOnce'], ['weekly', 'repeatWeekly'], ['fortnightly', 'repeatFortnightly'], ['monthly', 'repeatMonthly']].forEach(([v, key]) => {
         $('b-repeat').querySelector(`option[value="${v}"]`).textContent = siteCopy(key);
     });
@@ -1398,6 +1409,11 @@ function applyConfig(cfg) {
     SERVICE_REPEAT = new Set(active.filter(s => s.repeatable === true).map(s => String(s.name ?? '').replace(/\s+/g, ' ').trim()));
     renderQuestions();
 
+    // Text reminders (B46c): the checkbox only when the operator's switch is on
+    const smsWrap = document.getElementById('b-sms-wrap');
+    smsWrap.hidden = cfg.smsReminders !== true;
+    if (smsWrap.hidden) document.getElementById('b-sms').checked = false;
+
     // Calendar
     AVAILABLE_DATES = (arr(cfg.availableDates) || []).filter(d => !BUSY_DATES.has(d));
     AVAILABLE_PARTS = keptParts(cfg.availableParts, AVAILABLE_DATES);
@@ -1520,7 +1536,10 @@ function validateForm(form) {
     form.querySelectorAll('.field-error').forEach(e => e.remove());
     form.querySelectorAll('.form-group.is-invalid').forEach(g => g.classList.remove('is-invalid'));
     let valid = true;
-    form.querySelectorAll('[required]').forEach(field => {
+    // B46c: a ticked "Text me a reminder" makes the phone number required
+    const phone = form.querySelector('#b-phone');
+    const fields = [...form.querySelectorAll('[required]'), ...(phone && !phone.required && readSms() ? [phone] : [])];
+    fields.forEach(field => {
         const group = field.closest('.form-group');
         if (!group) return;
         let msg = '';
@@ -1637,6 +1656,11 @@ function renderPart() {
     select.value = part || prev;
     wrap.hidden = !date;
 }
+// B46c: true only when the checkbox is shown and ticked
+function readSms() {
+    return !document.getElementById('b-sms-wrap').hidden && document.getElementById('b-sms').checked;
+}
+
 function readPart() {
     const value = document.getElementById('b-part').value;
     return !document.getElementById('b-part-wrap').hidden && DAY_PARTS.includes(value) ? value : '';
@@ -1725,6 +1749,7 @@ document.getElementById('bookingForm').addEventListener('submit', async e => {
     const list    = Object.keys(answers).sort().map(k => answers[k]);
     const repeat  = readRepeat();
     const part    = readPart();
+    const sms     = readSms();
     if (looksLikeBot(form)) { form.reset(); renderQuestions(); renderCalendar(); renderPart(); document.getElementById('bookSuccess').style.display = 'block'; return; }
     const label = btn.textContent;
     btn.disabled = true;
@@ -1732,7 +1757,7 @@ document.getElementById('bookingForm').addEventListener('submit', async e => {
     clearSendError(form);
     let saved = false, bookingId = '';
     try {
-        const ref = await db.collection('bookings').add({ name, email, phone, service, date, time, notes, ...(list.length ? { answers } : {}), ...(repeat ? { repeat } : {}), ...(part ? { part } : {}), status: 'pending', createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+        const ref = await db.collection('bookings').add({ name, email, phone, service, date, time, notes, ...(list.length ? { answers } : {}), ...(repeat ? { repeat } : {}), ...(part ? { part } : {}), ...(sms ? { smsOptIn: true } : {}), status: 'pending', createdAt: firebase.firestore.FieldValue.serverTimestamp() });
         saved = true;
         bookingId = ref.id;
         form.reset();
@@ -1744,7 +1769,7 @@ document.getElementById('bookingForm').addEventListener('submit', async e => {
     btn.textContent = label;
     if (!saved) { showSendError(form, 'bookSuccess'); return; }
     document.getElementById('bookSuccess').style.display = 'block';
-    notify('booking', { name, email, phone, service, date, time, notes, ...(list.length ? { answers: list } : {}), ...(repeat ? { repeat } : {}), ...(part ? { part } : {}) }, bookingId).catch(() => {});
+    notify('booking', { name, email, phone, service, date, time, notes, ...(list.length ? { answers: list } : {}), ...(repeat ? { repeat } : {}), ...(part ? { part } : {}), ...(sms ? { smsOptIn: true } : {}) }, bookingId).catch(() => {});
 });
 // The question and rates forms share one submit path: check the fields, hold the
 // button while sending, skip the send for a bot (it still sees the thanks), then thank

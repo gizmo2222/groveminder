@@ -186,6 +186,8 @@ const COPY_DEFAULTS = {
     partPm:                 "Afternoon",
     partDay:                "All day",
     partAny:                "Any time",
+    // Text reminder opt-in under the phone field (B46c), shown when Settings turns texts on
+    smsOptIn:               "Text me a reminder the day before",
     // Accepting a quote from its link, index.html#quote=<id> (B33c)
     quoteTitle:             "Your quote",
     quoteAcceptedTitle:     "Quote accepted",
