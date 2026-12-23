@@ -81,6 +81,8 @@ A site lives in its own small repo, a **theme**. It holds only what is specific 
 | `.github/workflows/deploy.yml` | A copy of [`theme-template/deploy.yml`](theme-template/deploy.yml) with the three values marked `CHANGE` set |
 | `.github/known_hosts` | Your server's SSH host keys (below) |
 
+The deploy refuses a theme file that would run on the server or hold its secrets: any name matching `*.php`, `*.php.*`, `cron.*` or `sms.*`. Those files are made by hand on the host, outside the web root.
+
 With this repo and the new one side by side (here `my-site`, hosted at `example.com`), run these commands:
 
 ```powershell

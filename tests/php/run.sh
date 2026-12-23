@@ -118,7 +118,9 @@ count() { grep -c '^### MESSAGE' <<< "$1"; }
 # A mailer request the way the page sends it: 5 seconds after load, honeypot empty
 hdr() { python -I -c "import sys;sys.stdout.reconfigure(newline='\n');print('\n\n'.join(m.split('\n\n',1)[0] for m in open(sys.argv[1],encoding='utf-8').read().split('=====END=====\n')))" "$MAIL"; }
 mp() { post -d "{\"form\":\"$2\",\"website\":\"\",\"elapsed\":5000,\"vars\":$3}" "$1/mailer.php"; }
-fresh() { rm -f "$(RL "$WORK/admin" file mail 127.0.0.1)" "$(RL "$WORK/site" file mail 127.0.0.1)"; : > "$MAIL"; }
+# The per-IP buckets of those copies (hourly and B48's daily), emptied
+rmrl() { for c in "$@"; do rm -f "$(RL "$WORK/$c" file mail 127.0.0.1)" "$(RL "$WORK/$c" file mail-day 127.0.0.1)"; done; }
+fresh() { rmrl admin site; : > "$MAIL"; }
 
 # L1: bot checks on the server. Each of these answers ok and sends nothing.
 for body in \
@@ -263,6 +265,77 @@ f=$(RL "$WORK/admin" file mail 127.0.0.1); rm -f "$f"; mkdir "$f"
 check 'an unusable per-IP bucket lets the request through (fails open)' '"ok":true' "$(mp $A booking '{"name":"g","email":"g@example.test"}')"
 rmdir "$f"
 check 'tools/deploy.sh never mentions the data folders (so never uploads or deletes them)' '0' "$(grep -c -E 'groveminder-data|/data|rl-' "$ROOT/tools/deploy.sh")"
+
+# ── Security review 2026-12-23: B48, B50, B51, B53, B54 ──
+# B48: an IPv6 address counts as its /64; IPv4, also written as ::ffff:a.b.c.d, as itself
+check 'B48: an IPv6 address is keyed on its /64' '2001:db8:1:2::/64' "$(RL "$SITE" key 2001:db8:1:2:aaaa:bbbb:cccc:1)"
+check '  …so another address in that /64 shares the bucket' '2001:db8:1:2::/64' "$(RL "$SITE" key 2001:db8:1:2::ffff)"
+check '  …a mapped IPv4 address is the IPv4 address' '203.0.113.5' "$(RL "$SITE" key ::ffff:203.0.113.5)"
+check '  …and IPv4 is unchanged' '203.0.113.5' "$(RL "$SITE" key 203.0.113.5)"
+# B48: 15 a day per address, next to 5 an hour
+fresh
+python -I -c "import time,json;print(json.dumps([int(time.time())]*15))" > "$(RL "$WORK/admin" file mail-day 127.0.0.1)"
+check 'B48: with the daily per-address cap spent a booking is refused' 'HTTP429' "$(mp $A booking '{"name":"h","email":"h@example.test"}')"
+sleep 1; check '  …and nothing is mailed' '0' "$(count "$(cat "$MAIL")")"
+fresh
+python -I -c "import time,json;print(json.dumps([int(time.time())]*14))" > "$(RL "$WORK/admin" file mail-day 127.0.0.1)"
+check '  …one short of it, the booking goes' '"ok":true' "$(mp $A booking '{"name":"h","email":"h@example.test"}')"
+fresh
+# B51: the public forms take a JSON body only
+check 'B51: a text/plain booking is refused (415)' 'HTTP415' "$(curl -s -w ' HTTP%{http_code}' -X POST -H 'Content-Type: text/plain' -d '{"form":"booking","elapsed":5000,"vars":{"email":"t@example.test"}}' $A/mailer.php)"
+check '  …and so is a form-encoded one' 'HTTP415' "$(curl -s -w ' HTTP%{http_code}' -X POST -d '{"form":"question","elapsed":5000,"vars":{"email":"t@example.test"}}' $A/mailer.php)"
+sleep 1; check '  …and nothing is mailed' '0' "$(count "$(cat "$MAIL")")"
+check '  …JSON with a charset is accepted' '"ok":true' "$(curl -s -X POST -H 'Content-Type: Application/JSON; charset=utf-8' -d '{"form":"booking","website":"","elapsed":5000,"vars":{"email":"t@example.test"}}' $A/mailer.php)"
+fresh
+# B50: the admin-only mail forms share 200 a day; ical-proxy.php and busy_feed imports share 60 a day
+MA="$(RL "$WORK/admin" file mail-admin '*')"
+python -I -c "import time,json;print(json.dumps([int(time.time())]*200))" > "$MA"
+check 'B50: with the admin mail ceiling spent a confirmation is refused' 'HTTP429' "$(post -d '{"form":"booking_confirmed","vars":{"name":"c","email":"c@example.test","service":"Garden Tidy","date":"2030-06-10"}}' $A/mailer.php)"
+sleep 1; check '  …and nothing is mailed' '0' "$(count "$(cat "$MAIL")")"
+: > "$MA"
+r=$(post -d '{"form":"booking_declined","vars":{"name":"c","email":"c@example.test","service":"Garden Tidy","date":"2030-06-10"}}' $A/mailer.php)
+check '  …below it the form is sent and counted' '1' "$(python -I -c "import json,sys;print(len(json.load(open(sys.argv[1]))))" "$MA")"
+rm -f "$MA"; fresh
+IB="$(RL "$WORK/admin" file ical '*')"
+python -I -c "import time,json;print(json.dumps([int(time.time())]*60))" > "$IB"
+check 'B50: with the calendar ceiling spent ical-proxy refuses (429)' 'Too many calendar syncs today. Try again tomorrow. HTTP429' "$(post -d '{"url":"https://93.184.216.34/a.ics"}' $A/ical-proxy.php)"
+check '  …and a busy_feed import is refused too' 'HTTP429' "$(post -d '{"form":"busy_feed","url":"https://93.184.216.34/a.ics"}' $A/mailer.php)"
+check '  …but removing the busy feed still works' '"ok":true' "$(post -d '{"form":"busy_feed","url":""}' $A/mailer.php)"
+: > "$IB"
+post -d '{"url":"not a url"}' $A/ical-proxy.php >/dev/null
+check '  …below it a sync is counted' '1' "$(python -I -c "import json,sys;print(len(json.load(open(sys.argv[1]))))" "$IB")"
+rm -f "$IB"
+# B53: a random install secret, kept once per data folder, is part of every data file name
+SEC="$WORK/groveminder-data/install-secret.php"
+check 'B53: the data folder holds an install secret in a .php file' "<?php return '" "$(cat "$SEC")"
+check '  …32 hex characters long' '32' "$(RL "$SITE" secret | tr -d '\r\n' | grep -E '^[0-9a-f]{32}$' | tr -d '\n' | wc -c | tr -d ' ')"
+mkdir -p "$WORK/fd/site"; cp "$SITE"/hp-lib.php "$WORK/fd/site/"
+p1=$(RL "$WORK/fd/site" file mail 127.0.0.1); b1=$(RL "$WORK/fd/site" busy)
+printf "<?php return '%s';\n" 0123456789abcdef0123456789abcdef > "$WORK/fd/groveminder-data/install-secret.php"
+check '  …another secret gives other rate-limit file names' 'differ' "$([ "$p1" != "$(RL "$WORK/fd/site" file mail 127.0.0.1)" ] && echo differ)"
+check '  …and other queue and busy file names' 'differ' "$([ "$b1" != "$(RL "$WORK/fd/site" busy)" ] && echo differ)"
+refute '  …which do not contain the old path-only name' "$(RL "$WORK/fd/site" oldtag)" "$(RL "$WORK/fd/site" busy)"
+printf 'garbage' > "$WORK/fd/groveminder-data/install-secret.php"
+check '  …a spoiled secret file is made again' '32' "$(RL "$WORK/fd/site" secret | tr -d '\r\n' | grep -E '^[0-9a-f]{32}$' | tr -d '\n' | wc -c | tr -d ' ')"
+mkdir -p "$WORK/fe/site"; cp "$SITE"/hp-lib.php "$WORK/fe/site/"
+check 'B53: a data folder inside the web root is logged when the secret is made' 'inside the web root' "$(DOCUMENT_ROOT="$WORK/fe" RL "$WORK/fe/site" secret 2>&1)"
+mkdir -p "$WORK/ff/site"; cp "$SITE"/hp-lib.php "$WORK/ff/site/"
+refute '  …one outside it is not' 'inside the web root' "$(DOCUMENT_ROOT="$WORK/ff/site" RL "$WORK/ff/site" secret 2>&1)"
+# B53: a busy file named the old way moves to the new name on the first read
+NB="$(RL "$WORK/site" busy)"; OB="$WORK/groveminder-data/busy-$(RL "$WORK/site" oldtag | tr -d '\r\n').json"
+rm -f "$NB"; printf '{"dates":["2099-01-01"]}' > "$OB"
+check 'B53: busy dates saved under the old name are still served' '2099-01-01' "$(post -d '{"form":"busy_dates"}' $U/mailer.php)"
+check '  …from the new name' '2099-01-01' "$(cat "$NB")"
+check '  …and the old file is gone' 'gone' "$([ -e "$OB" ] || echo gone)"
+rm -f "$NB"
+# B54: deploy.sh refuses theme files that are server code or secrets, before any upload
+mkdir -p "$WORK/theme/.github" "$WORK/dhome"; printf 'window.SITE_CONFIG = {};\n' > "$WORK/theme/site-config.js"; : > "$WORK/theme/.github/known_hosts"
+dep() { (cd "$ROOT" && HOME="$WORK/dhome" DEPLOY_HOST=deploy.invalid DEPLOY_DEST=/x SFTP_USER=u THEME_DIR="$WORK/theme" THEME_FILES="$1" bash tools/deploy.sh 2>&1; echo " EXIT$?"); }
+for f in cron.php sms.php sms.php.example cron.json extra.php calendar.php; do
+  : > "$WORK/theme/$f"
+  check "B54: deploy refuses a theme file named $f" 'EXIT1' "$(dep "$f")"
+done
+check '  …saying why' 'looks like server code or secrets' "$(dep extra.php)"
 
 # Header injection through every visitor field (the visitor copy ignores them all; the
 # admin notification carries them, so that is where an injected header would show)
@@ -559,9 +632,9 @@ mkdir -p "$WORK/fail"; cp "$WORK/admin"/* "$WORK/fail/"
 php "${PHPOPTS[@]}" -d smtp_port=$((SMTP+50)) -S 127.0.0.1:$((PORT+2)) -t "$WORK/fail" >/dev/null 2>&1 & PHPF=$!
 sleep 2
 F=http://127.0.0.1:$((PORT+2))
-rm -f "$(RL "$WORK/fail" file mail 127.0.0.1)"
+rmrl fail
 check 'a mail() that fails answers ok:false' 'mail() failed' "$(mp $F question '{"name":"Ivy","email":"ivy@example.test","question":"hi"}')"
-rm -f "$(RL "$WORK/fail" file mail 127.0.0.1)"
+rmrl fail
 mkdir -p "$WORK/groveminder-secrets"; printf '<?php return ["email"=>"admin@example.test"];' > "$WORK/groveminder-secrets/calendar.php"
 check 'cal-push by email: a mail() that fails says so' 'mail() failed' "$(post -d '{"method":"email","cal":{"email":"admin@example.test"},"booking":{"name":"Ivy","date":"2026-12-01"}}' $F/cal-push.php)"
 kill $PHPF 2>/dev/null

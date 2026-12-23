@@ -40,7 +40,7 @@ PHP is never run in the preview, so emails and calendar sync do not work there.
 
 | Suite | Command (repo root) | Needs | Covers |
 |---|---|---|---|
-| PHP checks (571, plus 348 calendar, 68 reminder, 58 busy and 96 sms unit checks; B46c) | `bash tests/php/run.sh` | PHP, Python, curl, Git Bash | All four endpoints under `php -S`, Firestore pointed at a closed port, mail to a local SMTP sink |
+| PHP checks (611 on 2026-12-23, plus 348 calendar, 68 reminder, 58 busy and 96 sms unit checks; B46c) | `bash tests/php/run.sh` | PHP, Python, curl, Git Bash | All four endpoints under `php -S`, Firestore pointed at a closed port, mail to a local SMTP sink |
 | CSP hashes | `Set-Location tests; npm run test:csp; Set-Location ..` | Node | The sha256 hash list in each page's CSP `<meta>` matches its inline `<script>` blocks |
 | Firestore rules (89) | `Set-Location tests; npm run test:rules; Set-Location ..` | Node, Firebase CLI, a JDK | Every rule in `firestore.rules` under the emulator, a pass and a fail case each, plus empty-string and wrong-type optional fields |
 | Pages (503) | `Set-Location tests; npm run test:pages; Set-Location ..` | Node | `index.html` and `admin.html` in jsdom, demo mode, no network; a `todo` test would mark a known bug not yet fixed (none left since phase 10) |

@@ -2042,5 +2042,75 @@
   "replace": "if (false) {",
   "run": "php",
   "why": "SR1: the site-wide notification quota is never checked"
+ },
+ {
+  "file": "hp-lib.php",
+  "find": "return inet_ntop(substr($bin, 0, 8) . str_repeat(\"\\0\", 8)) . '/64';",
+  "replace": "return $ip;",
+  "run": "php",
+  "why": "B48: each IPv6 address gets a bucket of its own"
+ },
+ {
+  "file": "mailer.php",
+  "find": " || !hp_rate_limit('mail-day', 15, 86400)",
+  "replace": "",
+  "run": "php",
+  "why": "B48: no daily cap per address"
+ },
+ {
+  "file": "mailer.php",
+  "find": "if (!hp_rate_limit('mail-admin', 200, 86400, false)) hp_json(",
+  "replace": "if (false) hp_json(",
+  "run": "php",
+  "why": "B50: the admin-only mail forms have no ceiling"
+ },
+ {
+  "file": "ical-proxy.php",
+  "find": "if (!hp_rate_limit('ical', 60, 86400, false)) {",
+  "replace": "if (false) {",
+  "run": "php",
+  "why": "B50: ical-proxy has no ceiling"
+ },
+ {
+  "file": "mailer.php",
+  "find": "if ($url !== '' && !hp_rate_limit('ical', 60, 86400, false)) hp_json(",
+  "replace": "if (false) hp_json(",
+  "run": "php",
+  "why": "B50: busy_feed imports have no ceiling"
+ },
+ {
+  "file": "mailer.php",
+  "find": "if ($type !== 'application/json') hp_json(",
+  "replace": "if (false) hp_json(",
+  "run": "php",
+  "why": "B51: the public forms take any body type"
+ },
+ {
+  "file": "hp-lib.php",
+  "find": "return substr(md5(hp_data_secret($dir) . '|' . __DIR__), 0, 16);",
+  "replace": "return substr(md5(__DIR__), 0, 12);",
+  "run": "php",
+  "why": "B53: queue and busy file names come from the path alone"
+ },
+ {
+  "file": "hp-lib.php",
+  "find": "return $dir . '/rl-' . md5(hp_data_secret($dir) . '|' . __DIR__ . '|' . $bucket . '|' . $who);",
+  "replace": "return $dir . '/rl-' . md5(__DIR__ . '|' . $bucket . '|' . $who);",
+  "run": "php",
+  "why": "B53: rate-limit file names come from the path alone"
+ },
+ {
+  "file": "mailer.php",
+  "find": "if (is_file(\"{$dir}/{$name}\") && !is_file($paths[$k])) @rename(",
+  "replace": "if (false) @rename(",
+  "run": "php",
+  "why": "B53: files named the old way are not moved"
+ },
+ {
+  "file": "tools/deploy.sh",
+  "find": "*.php|*.php.*|cron.*|sms.*) fail",
+  "replace": "__never__) fail",
+  "run": "php",
+  "why": "B54: deploy uploads theme files that are server code or secrets"
  }
 ]

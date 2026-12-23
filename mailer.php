@@ -67,6 +67,8 @@ if ($form === 'busy_feed') {
     hp_require_admin();
     $url = is_string($in['url'] ?? null) ? trim($in['url']) : null;
     if ($url === null) hp_json(['ok' => false, 'error' => 'Missing url'], 400);
+    // B50: an import fetches a URL, so it shares ical-proxy.php's daily cap. Removing the feed costs nothing.
+    if ($url !== '' && !hp_rate_limit('ical', 60, 86400, false)) hp_json(['ok' => false, 'error' => 'Too many calendar imports today. Try again tomorrow.'], 429);
     [$code, $reply] = gm_busy_save($url, gm_now());
     hp_json($reply, $code);
 }
@@ -83,7 +85,15 @@ $public = empty($spec['adminOnly']);
 
 if (!$public) {
     hp_require_admin();
+    // B50: a ceiling for a stolen admin token, which could otherwise mail any address without
+    // limit. Shared and fails closed, like cal-push.php's.
+    if (!hp_rate_limit('mail-admin', 200, 86400, false)) hp_json(['ok' => false, 'error' => 'Too many emails sent today. Try again tomorrow.'], 429);
 } else {
+    // B51: the pages send JSON. Another site can post text/plain from its visitors' browsers
+    // with no preflight; a JSON body needs one, which fails, since this sends no CORS headers.
+    $type = strtolower(trim(explode(';', (string)($_SERVER['CONTENT_TYPE'] ?? ''))[0]));
+    if ($type !== 'application/json') hp_json(['ok' => false, 'error' => 'Send the form as JSON.'], 415);
+
     // Bot checks, repeated here because a script can skip the page: the hidden
     // "website" field must be empty, and the page must have been open for 3 seconds
     // (elapsed, in ms). Pretend it worked, so a bot learns nothing.
@@ -94,7 +104,10 @@ if (!$public) {
     // notifications have a daily quota of their own ('mail-all', spent below, once the
     // settings have been read); the visitor copies are limited separately further down,
     // so spending one can't block the other.
-    if (!hp_rate_limit('mail', 5, 3600)) hp_json(['ok' => false, 'error' => 'Too many messages — please try again later.'], 429);
+    // B48: and 15 a day, so one address (or IPv6 /64) can take at most 15 of the daily 100.
+    if (!hp_rate_limit('mail', 5, 3600) || !hp_rate_limit('mail-day', 15, 86400)) {
+        hp_json(['ok' => false, 'error' => 'Too many messages — please try again later.'], 429);
+    }
 }
 
 // The review link comes only from googleReviewUrl in site-config.js, never from the page:
@@ -360,9 +373,15 @@ function gm_valid_date($d) {
 function gm_reminder_paths() {
     $dir = hp_data_dir();
     if ($dir === '') return null;
-    $site = substr(md5(__DIR__), 0, 12);
-    return ['queue' => "{$dir}/reminders-{$site}.json", 'lock' => "{$dir}/reminders-{$site}.lock", 'beat' => "{$dir}/cron-last-{$site}.json",
-            'busy' => "{$dir}/busy-{$site}.json"];
+    $site  = hp_site_tag($dir);
+    $paths = ['queue' => "{$dir}/reminders-{$site}.json", 'lock' => "{$dir}/reminders-{$site}.lock", 'beat' => "{$dir}/cron-last-{$site}.json",
+              'busy' => "{$dir}/busy-{$site}.json"];
+    // B53: files named before the install secret (from the site path alone) move to the new names once.
+    $old = substr(md5(__DIR__), 0, 12);
+    foreach (['queue' => "reminders-{$old}.json", 'beat' => "cron-last-{$old}.json", 'busy' => "busy-{$old}.json"] as $k => $name) {
+        if (is_file("{$dir}/{$name}") && !is_file($paths[$k])) @rename("{$dir}/{$name}", $paths[$k]);
+    }
+    return $paths;
 }
 
 function gm_read_json($file) {

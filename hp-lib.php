@@ -210,15 +210,61 @@ function hp_data_dir() {
     return $dir = '';
 }
 
+// B53: a random secret made once per data folder and mixed into every data file name, so a
+// name can't be worked out from the site's path. It sits in a .php file that prints nothing
+// if a server that ignores .htaccess serves it. '' (old-style names) if it can't be kept.
+function hp_data_secret($dir) {
+    static $cache = [];
+    if (isset($cache[$dir])) return $cache[$dir];
+    $file = $dir . '/install-secret.php';
+    $read = function () use ($file) {
+        return is_file($file) && preg_match("/'([0-9a-f]{32})'/", (string)@file_get_contents($file), $m) ? $m[1] : '';
+    };
+    $s = $read();
+    if ($s === '') {
+        $tmp = $file . '.' . getmypid() . '.tmp';
+        if (@file_put_contents($tmp, "<?php return '" . bin2hex(random_bytes(16)) . "';\n") !== false) @rename($tmp, $file);
+        @unlink($tmp);
+        $s = $read();
+        if ($s === '') error_log("GroveMinder: could not keep {$file}; data file names fall back to the site path alone");
+        $root = realpath((string)($_SERVER['DOCUMENT_ROOT'] ?? ''));
+        $real = realpath($dir);
+        if ($root && $real && strpos($real . DIRECTORY_SEPARATOR, rtrim($root, '/\\') . DIRECTORY_SEPARATOR) === 0) {
+            error_log("GroveMinder: the data folder {$real} is inside the web root; only .htaccess keeps it private, so check that this server honours it, or make a writable groveminder-data folder outside the web root");
+        }
+    }
+    return $cache[$dir] = $s;
+}
+
+// The part of a data file name that is this site's own: two sites in one parent folder share groveminder-data.
+function hp_site_tag($dir) {
+    return substr(md5(hp_data_secret($dir) . '|' . __DIR__), 0, 16);
+}
+
+function hp_rl_path($dir, $bucket, $who) {
+    return $dir . '/rl-' . md5(hp_data_secret($dir) . '|' . __DIR__ . '|' . $bucket . '|' . $who);
+}
+
+// Who a per-IP bucket belongs to (B48). An IPv6 address counts as its /64, the block one
+// host is usually given, so one host can't take a fresh bucket per address. IPv4 (also
+// when written as ::ffff:a.b.c.d) is the address itself.
+function hp_client_key() {
+    $ip  = (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+    $bin = strpos($ip, ':') !== false ? @inet_pton($ip) : false;
+    if ($bin === false || strlen($bin) !== 16) return $ip;
+    if (substr($bin, 0, 12) === str_repeat("\0", 10) . "\xff\xff") return inet_ntop(substr($bin, 12));
+    return inet_ntop(substr($bin, 0, 8) . str_repeat("\0", 8)) . '/64';
+}
+
 // Sliding window kept in a small file per bucket. $perIp = false makes one
 // shared bucket for everyone (a ceiling on total volume); $key picks another
 // shared bucket, such as one per recipient. A per-IP bucket fails open if its
 // file can't be used (rather than break the site). A shared bucket fails closed.
 function hp_rate_limit($bucket, $max, $windowSec, $perIp = true, $key = null) {
-    $who  = $key !== null ? (string)$key : ($perIp ? ($_SERVER['REMOTE_ADDR'] ?? 'unknown') : '*');
+    $who  = $key !== null ? (string)$key : ($perIp ? hp_client_key() : '*');
     $fail = $perIp && $key === null;
     $dir  = hp_data_dir();
-    $fp   = $dir === '' ? false : @fopen($dir . '/rl-' . md5(__DIR__ . '|' . $bucket . '|' . $who), 'c+');
+    $fp   = $dir === '' ? false : @fopen(hp_rl_path($dir, $bucket, $who), 'c+');
     if (!$fp) {
         if ($fail === false) error_log("GroveMinder: shared rate-limit bucket '{$bucket}' failed closed (data folder '{$dir}' not usable)");
         return $fail;

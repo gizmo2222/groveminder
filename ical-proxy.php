@@ -10,6 +10,14 @@ require __DIR__ . '/hp-lib.php';
 
 hp_require_admin();
 hp_require_post();
+// B50: a ceiling for a stolen admin token looping fetches of outside URLs. Shared with
+// mailer.php's busy_feed imports, and fails closed. The button is pressed by hand.
+if (!hp_rate_limit('ical', 60, 86400, false)) {
+    http_response_code(429);
+    header('Content-Type: text/plain; charset=utf-8');
+    echo 'Too many calendar syncs today. Try again tomorrow.';
+    exit;
+}
 
 function fail($code, $msg) {
     http_response_code($code);

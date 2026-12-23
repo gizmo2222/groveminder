@@ -76,6 +76,8 @@ for f in $HERO ${THEME_FILES:-}; do
   case "$f" in
     */*|.*) fail "Theme file '$f' must be a plain file name in the theme's root" ;;
     calendar.php*) fail "Theme file '$f' looks like the server's calendar secrets; those are made by hand on the host" ;;
+    # B54: no theme file runs on the server or holds its secrets (cron.php, sms.php, a filled-in .example).
+    *.php|*.php.*|cron.*|sms.*) fail "Theme file '$f' looks like server code or secrets; those are made by hand on the host" ;;
   esac
   for p in site-config.js "${PAGES[@]}" "${PHP[@]}"; do
     [ "$f" != "$p" ] || fail "Theme file '$f' would replace a product file"

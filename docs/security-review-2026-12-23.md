@@ -17,15 +17,23 @@ Nick's console work).
 
 | # | Sev | Finding | Theme too? | Status |
 |---|---|---|---|---|
-| SR1 | Medium | One client can use up the operator's 100-a-day notification quota, and it was spent before the App Check-gated settings read | Yes | Part fixed here (spent after the read); per-IP daily cap is B48 |
-| SR2 | Low | Email calendar push read `private/calendar` with no token, so it failed without a server-file address | Yes, if it uses email push | Fixed here (B49) |
-| SR3 | Low | Admin-only PHP actions have no throttle (mail to any address with 1000 characters of free text, iCal fetches) | Yes | B50 |
-| SR4 | Low | `mailer.php` takes any Content-Type and checks no Origin, so other sites can make their visitors' browsers post the public forms | Yes | B51 |
-| SR5 | Low | The CSP allows every script on `www.gstatic.com` (and `apis.google.com` in admin), hosts with known CSP bypass gadgets | Yes | B52 |
-| SR6 | Low | The data folder's only guard in a web root is an Apache `.htaccess`; file names follow from the install path | No (its data folder is outside the web root) | B53 |
-| SR7 | Low | `deploy.sh` refuses theme files named `calendar.php*` but not `cron.php*`, `sms.php*` or other `.php` | Yes | B54 (deploy file: Nick's yes) |
+| SR1 | Medium | One client can use up the operator's 100-a-day notification quota, and it was spent before the App Check-gated settings read | Yes | Fixed (spent after the read; B48: IPv6 /64 key, 15 a day per address) |
+| SR2 | Low | Email calendar push read `private/calendar` with no token, so it failed without a server-file address | Yes, if it uses email push | Fixed (B49) |
+| SR3 | Low | Admin-only PHP actions have no throttle (mail to any address with 1000 characters of free text, iCal fetches) | Yes | Fixed (B50) |
+| SR4 | Low | `mailer.php` takes any Content-Type and checks no Origin, so other sites can make their visitors' browsers post the public forms | Yes | Fixed (B51) |
+| SR5 | Low | The CSP allows every script on `www.gstatic.com` (and `apis.google.com` in admin), hosts with known CSP bypass gadgets | Yes | Fixed (B52; still to try in a browser on a live site with App Check) |
+| SR6 | Low | The data folder's only guard in a web root is an Apache `.htaccess`; file names follow from the install path | No (its data folder is outside the web root) | Fixed (B53) |
+| SR7 | Low | `deploy.sh` refuses theme files named `calendar.php*` but not `cron.php*`, `sms.php*` or other `.php` | Yes | Fixed (B54, with Nick's yes) |
 
 No Critical or High finding. The visitor-facing surface held up: see "Checked, not findings".
+
+All seven were fixed on 2026-12-23, after this review was merged to `master`. The tests are in `tests/php/run.sh`
+(labels SR1, SR2, B48, B50, B51, B53, B54), `tests/pages/csp-tool.test.mjs` (B52) and `tests/mutations.json`. The
+designs below were followed, with these details: removing the busy feed costs nothing against the `ical` cap;
+the install secret lives in `install-secret.php`, a PHP file so that a server which ignores `.htaccess` prints
+nothing when asked for it; and the queue, heartbeat and busy files named the old way move to the new names on
+first use. For admin, `script-src` keeps `https://apis.google.com/js/api.js` and `/_/scs/abc-static/`, the
+paths Firebase Auth uses for its iframe on Safari and mobile.
 
 ## Findings
 

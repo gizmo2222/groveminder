@@ -32,9 +32,19 @@ function unhashedInline(html) {
     return bad;
 }
 
+// B52: script-src names Google's hosts by path, so a script the page (or site-core.js,
+// which both pages load) takes from another path would be blocked. Returns those URLs.
+export function blockedScripts(html, extra = []) {
+    const csp = (CSP_META.exec(html) || [''])[0];
+    const sources = ((/script-src ([^;"]*)/.exec(csp) || [])[1] || '').split(/\s+/).filter(s => s.startsWith('https://'));
+    const urls = [...html.matchAll(/<script\b[^>]*\bsrc="(https:\/\/[^"]+)"/gi)].map(m => m[1]).concat(extra);
+    const allowed = url => sources.some(s => s.endsWith('/') ? url.startsWith(s) : url === s || new URL(url).origin === s);
+    return urls.filter(u => !allowed(u));
+}
+
 // Returns { ok, out, count, message } for one page's text. ok is false when the
 // page cannot be checked; out is the page with fresh hashes when ok is true.
-export function processPage(name, html) {
+export function processPage(name, html, extraScripts = []) {
     if (!CSP_META.test(html)) return { ok: false, message: `${name}: no Content-Security-Policy <meta> found` };
     if (!HASH_LIST.test(html)) {
         return { ok: false, message: `${name}: the CSP <meta> has no "script-src 'self'" hash list (or HASHES placeholder) for the tool to rewrite` };
@@ -49,6 +59,8 @@ export function processPage(name, html) {
         .map(m => m[1].replace(/\r\n?/g, '\n'))
         .map(js => `'sha256-${createHash('sha256').update(js, 'utf8').digest('base64')}'`);
     if (!hashes.length) return { ok: false, message: `${name}: no inline <script> blocks found` };
+    const blocked = blockedScripts(html, extraScripts);
+    if (blocked.length) return { ok: false, message: `${name}: script-src does not allow ${blocked.join(', ')}` };
     const out = html.replace(HASH_LIST, (_, head) => head + hashes.join(' '));
     return { ok: true, out, count: hashes.length, changed: out !== html };
 }
@@ -58,12 +70,15 @@ function main(argv) {
     const at = argv.indexOf('--root');
     const root = at >= 0 ? resolve(argv[at + 1] || '.') : join(dirname(fileURLToPath(import.meta.url)), '..');
     let failed = 0;
+    let core = '';
+    try { core = readFileSync(join(root, 'site-core.js'), 'utf8'); } catch { /* a --root copy may hold only the pages */ }
+    const coreScripts = [...core.matchAll(/'(https:\/\/[^']+\.js)'/g)].map(m => m[1]);
     for (const page of PAGES) {
         const path = join(root, page);
         let html;
         try { html = readFileSync(path, 'utf8'); }
         catch { console.error(`${page}: cannot read ${path}`); failed++; continue; }
-        const r = processPage(page, html);
+        const r = processPage(page, html, coreScripts);
         if (!r.ok) { console.error(r.message); failed++; continue; }
         if (!r.changed) { console.log(`${page}: ${r.count} inline scripts, hashes up to date`); continue; }
         if (check) { console.error(`${page}: CSP hashes are out of date. Run: node tools/csp-hashes.mjs`); failed++; }
