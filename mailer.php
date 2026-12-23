@@ -91,11 +91,10 @@ if (!$public) {
     if (!empty($in['website']) || !is_numeric($elapsed) || $elapsed < 3000) hp_json(['ok' => true]);
 
     // Generous for a real person, useless for a spammer. The operator's own
-    // notifications have a daily quota of their own ('mail-all'); the visitor copies
-    // are limited separately below, so spending one can't block the other.
-    $busy = !hp_rate_limit('mail', 5, 3600)
-         || (!empty($spec['admin']) && !hp_rate_limit('mail-all', 100, 86400, false));
-    if ($busy) hp_json(['ok' => false, 'error' => 'Too many messages — please try again later.'], 429);
+    // notifications have a daily quota of their own ('mail-all', spent below, once the
+    // settings have been read); the visitor copies are limited separately further down,
+    // so spending one can't block the other.
+    if (!hp_rate_limit('mail', 5, 3600)) hp_json(['ok' => false, 'error' => 'Too many messages — please try again later.'], 429);
 }
 
 // The review link comes only from googleReviewUrl in site-config.js, never from the page:
@@ -166,6 +165,11 @@ if ($settings === null) {
     // answering ok for a question or rate request that would exist nowhere.
     error_log('GroveMinder mailer: could not read config/settings from Firestore; message not sent');
     hp_json(['ok' => false, 'error' => 'Settings unavailable, please try again later.'], 503);
+}
+// The site-wide notification quota is spent only by a request that got this far: one the
+// settings read refused (no App Check token once it is enforced, B9) costs it nothing.
+if ($public && !empty($spec['admin']) && !hp_rate_limit('mail-all', 100, 86400, false)) {
+    hp_json(['ok' => false, 'error' => 'Too many messages — please try again later.'], 429);
 }
 $saved     = is_array($settings['emailTemplates'] ?? null) ? $settings['emailTemplates'] : [];
 $defaults  = json_decode(@file_get_contents(__DIR__ . '/email-templates.json'), true) ?: [];

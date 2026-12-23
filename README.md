@@ -486,7 +486,7 @@ Replace the highlighted `[bracketed]` parts. Add `accessibility.html` to `THEME_
 - **Locked-down scripts.** The Firebase scripts carry Subresource Integrity hashes. Both pages set a Content-Security-Policy that allows only this site, Firebase, Google sign-in and reCAPTCHA, and Google Fonts. The policy allows inline scripts by hash (see Tests).
 - **App Check (optional).** With `appCheckSiteKey` set in `site-config.js`, the pages run Firebase App Check with reCAPTCHA v3. When you enforce it for Firestore, Firestore refuses scripts that use the public API key directly. The steps are in setup step 8, together with the restriction of the API key to the site's domains.
 
-The latest review, with the open findings, is [docs/security-review-2026-11-06.md](docs/security-review-2026-11-06.md).
+The latest review, with the open findings, is [docs/security-review-2026-12-23.md](docs/security-review-2026-12-23.md) (the one before it: [docs/security-review-2026-11-06.md](docs/security-review-2026-11-06.md)).
 
 ### Upgrading a live site
 

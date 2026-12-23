@@ -7,7 +7,7 @@
 require __DIR__ . '/hp-lib.php';
 
 hp_require_post();
-hp_require_admin();
+$adminToken = hp_require_admin();   // calPushRecipient() reads private/calendar with it
 if (!hp_rate_limit('cal-push', 60, 86400, false)) hp_json(['ok'=>false,'error'=>'Too many calendar pushes today.'], 429);
 $input = hp_input();
 

@@ -170,6 +170,7 @@ exists), `bookings` (optional `answers` map, B29; optional `repeat`, B31; option
 | File | What is there |
 |---|---|
 | `README.md` | Stack, demo, new-site setup (Firebase, admin user, rules, theme repo, deploy key, secrets, push), file table, admin features, security, upgrade notes for v1.1.0 and v1.2.0, tests |
+| `docs/security-review-2026-12-23.md` | 7 findings (1 medium, 6 low): SR1 part fixed, SR2 fixed on branch `claude/stoic-cartwright-0be597`; the rest are B48 and B50-B54 |
 | `docs/security-review-2026-11-06.md` | 17 findings (1 high, 4 medium, 12 low), all fixed in code except two live settings (M3 App Check enforcement, L11 API key restriction) |
 | `docs/overhaul-state.md` | Ledger for the ten-session overhaul; read first, update last |
 | `docs/overhaul-findings.md` | Per-phase findings: refuted, deferred and risky items not applied, logged UI issues |

@@ -291,6 +291,15 @@ sleep 1; refute 'a CRLF email address is not used as a recipient' 'victim@evil.t
 fresh
 check 'd1: unreadable settings answer 503' 'HTTP503' "$(mp $U question '{"name":"Q","email":"q@example.test","question":"lost?"}')"
 sleep 1; refute 'd1: ...and nothing is sent' '=====END' "$(cat "$MAIL")"
+# SR1 (review 2026-12-23): a request the settings read refuses (as one with no App Check token will
+# be once B9 enforces it) must not spend the site-wide notification quota
+fresh; rm -f "$(RL "$WORK/site" file mail-all '*')"
+for i in 1 2 3; do mp $U booking '{"name":"Q","email":"q@example.test"}' >/dev/null; done
+check 'SR1: refused at the settings read, the operator quota is not spent' 'absent' "$([ -s "$(RL "$WORK/site" file mail-all '*')" ] && cat "$(RL "$WORK/site" file mail-all '*')" || echo absent)"
+fresh; : > "$(RL "$WORK/admin" file mail-all '*')"
+mp $A booking '{"name":"Q","email":"q2@example.test"}' >/dev/null
+check 'SR1: ...but a request that reads the settings still spends it' '1' "$(python -I -c "import json,sys;print(len(json.load(open(sys.argv[1]))))" "$(RL "$WORK/admin" file mail-all '*')")"
+rm -f "$(RL "$WORK/admin" file mail-all '*')"; fresh
 
 # d3: site-config.js read with single quotes, an escaped quote, and a commented-out earlier line
 mkdir -p "$WORK/sq"; cp "$SITE"/hp-lib.php "$WORK/sq/"
@@ -557,6 +566,15 @@ mkdir -p "$WORK/groveminder-secrets"; printf '<?php return ["email"=>"admin@exam
 check 'cal-push by email: a mail() that fails says so' 'mail() failed' "$(post -d '{"method":"email","cal":{"email":"admin@example.test"},"booking":{"name":"Ivy","date":"2026-12-01"}}' $F/cal-push.php)"
 kill $PHPF 2>/dev/null
 rm -rf "$WORK/groveminder-secrets"
+# SR2 (review 2026-12-23): with no server file, the saved recipient in private/calendar is read with
+# the admin's own token. This copy's Firestore answers that read only for the token hp_require_admin returns.
+mkdir -p "$WORK/tok"; cp "$WORK/admin"/* "$WORK/tok/"
+sed -i 's#^function hp_fs_get($path, $idToken = null) {#function hp_fs_get($path, $idToken = null) { return $path === "private/calendar" \&\& $idToken === "test" ? [200, ["email" => "saved@example.test"]] : [403, null];#' "$WORK/tok/hp-lib.php"
+php "${PHPOPTS[@]}" -S 127.0.0.1:$((PORT+2)) -t "$WORK/tok" >/dev/null 2>&1 & PHPF=$!
+sleep 1; : > "$MAIL"
+check 'SR2: email push with no server file reads private/calendar with the admin token' '"ok":true' "$(post -d '{"method":"email","cal":{},"booking":{"name":"A","date":"2026-12-01"}}' $F/cal-push.php)"; sleep 1
+check '  ...and mails the saved address' 'booking.ics' "$(mail_to saved@example.test)"
+kill $PHPF 2>/dev/null
 
 # cal-push.php on the admin copy: dispatch and the pieces
 cpush() { post -d "$1" $A/cal-push.php; }

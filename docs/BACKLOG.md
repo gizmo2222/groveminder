@@ -23,7 +23,8 @@ Constraints every row keeps:
 - After editing an inline `<script>` in either page, run `node tools/csp-hashes.mjs`.
 
 Sources: **st** = `overhaul-state.md` Deferred, **fi** = `overhaul-findings.md` (by id), **su** =
-`overhaul-summary.md` top ten (by number), **re** = `research.md` section 5 (by number).
+`overhaul-summary.md` top ten (by number), **re** = `research.md` section 5 (by number), **sr** =
+`security-review-2026-12-23.md` (by id).
 Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 
 | Id | Item | Source | Size | Value | Status |
@@ -86,6 +87,13 @@ Size: S under an hour, M a session, L several sessions. Value: 3 high, 1 low.
 | B46b | SMS, step 2: send path in PHP behind B14's timer, with tests | re 17 | M | 1 | done 2026-12-08 |
 | B46c | SMS, step 3: admin setting and README; off by default | re 17 | S | 1 | done 2026-12-08 |
 | B47 | Retarget the 7 `tests/mutations.json` entries whose `find` no longer matches once (stale before 2026-12-06): a5 saved-booking (2 matches), a4, c8, the three B17 entries, B23 (2 matches); `mutate.mjs` reports them as not applied | batch B32 | S | 1 | done 2026-12-08 |
+| B48 | Operator notification quota (Medium): one IPv4 address fills the site-wide `mail-all` 100 a day in 20 hours (one IPv6 /64 in seconds), and real bookings, questions and rate requests then get 429. Spending it after the settings read is on branch `claude/stoic-cartwright-0be597` (test SR1). Left: key per-IP buckets on the /64 for IPv6 and add a per-IP daily cap of 15 next to the hourly 5 in `hp_rate_limit()` callers; tests in `run.sh` | sr SR1 | S | 3 | todo |
+| B49 | Email calendar push read `private/calendar` with an unset `$adminToken` (since B20), so it failed unless the server file had an `email`. Fixed: `$adminToken = hp_require_admin();` in `cal-push.php`, test SR2 in `run.sh`, mutation entry | sr SR2 | S | 2 | done 2026-12-23 on branch `claude/stoic-cartwright-0be597`, not merged |
+| B50 | Throttle the admin-only PHP actions like `cal-push` (calpush-4): shared `mail-admin` 200 a day for `booking_confirmed`, `booking_declined`, `review_request`, `quote_offer`; `ical` 60 a day for `ical-proxy.php` and `busy_feed`; both fail closed. A leaked admin token can now mail any address with 1000 characters of free text, without limit | sr SR3 | S | 2 | todo |
+| B51 | `mailer.php` public forms: answer 415 unless `Content-Type: application/json` (not `cron`), so a cross-site page cannot make its visitors' browsers post the forms without a preflight; both pages already send it | sr SR4 | S | 2 | todo |
+| B52 | Narrow the CSP `script-src` from the whole of `https://www.gstatic.com` (and `https://apis.google.com` in admin) to the Firebase and reCAPTCHA paths; check in a browser with an `appCheckSiteKey`, then `node tools/csp-hashes.mjs --check` | sr SR5 | S | 1 | todo |
+| B53 | Data files in a web root are guarded only by `.htaccess`, and their names follow from the install path: add a random install secret (made once, kept in the data folder) to every data file name, and log when the folder in use is under `DOCUMENT_ROOT`. Not holly-poppins (its data folder is outside the web root) | sr SR6 | S | 1 | todo |
+| B54 | `tools/deploy.sh`: refuse theme files matching `*.php`, `*.php.*`, `cron.*` or `sms.*`, as it does `calendar.php*`, so a filled-in `sms.php.example` is never served as text. Deploy file: needs Nick's yes | sr SR7 | S | 1 | needs-decision |
 
 Not carried over, as decided in the findings: shared-5 (`document.title` in `site-core.js`, theme repos
 may rely on it), shared-6 (`applyTheme()` `overrides`, public API for themes), shared-10/11 (rules
@@ -340,3 +348,8 @@ was not re-run (B46b counted 11 older entries in page/rules files whose `find` n
 `ok:false` with `reminderQueued:true` when `mail()` fails on confirm. Left open by the B33 design: a quote made from scratch, and
 reopening an accepted quote. Workers need a harness-made worktree (Agent isolation): a hand-made one under `.claude/worktrees`
 trips the app's write guard.
+
+2026-12-23, security review (`docs/security-review-2026-12-23.md`, whole repo and holly-poppins at v1.4.0): no Critical or
+High. Seven findings became B48-B54. On branch `claude/stoic-cartwright-0be597`, not merged: B49 and the first half of B48
+(the notification quota is spent after the settings read, so B9's App Check will also stop scripts from using it up).
+Both reach holly-poppins only through a release and a pin bump. Next: merge that branch, then B48, B50, B51 (all S, no rules change).

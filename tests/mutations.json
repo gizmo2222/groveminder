@@ -2028,5 +2028,19 @@
   "replace": "!empty($raw['smsOptIn'])",
   "run": "php",
   "why": "B46c: {sms} is filled for any truthy smsOptIn, not only true"
+ },
+ {
+  "file": "cal-push.php",
+  "find": "$adminToken = hp_require_admin();",
+  "replace": "hp_require_admin(); $adminToken = null;",
+  "run": "php",
+  "why": "SR2: the email push reads private/calendar without the admin token"
+ },
+ {
+  "file": "mailer.php",
+  "find": "if ($public && !empty($spec['admin']) && !hp_rate_limit('mail-all', 100, 86400, false)) {",
+  "replace": "if (false) {",
+  "run": "php",
+  "why": "SR1: the site-wide notification quota is never checked"
  }
 ]
