@@ -163,7 +163,7 @@ exists), `bookings` (optional `answers` map, B29; optional `repeat`, B31; option
 | `.github/workflows/deploy.yml` | 1-33 | Demo deploy on push to `master` |
 | `theme-template/accessibility.html` | 1-62 | Accessibility statement template (B24), same shape as `privacy.html`; README → Accessibility |
 | `theme-template/privacy.html` | 1-89 | Privacy notice template for a theme repo (B17): no scripts, `default-src 'none'` CSP, `[bracketed]` placeholders, README → Privacy; B46c text-reminder lines (Twilio as processor), in the "keep only if" comments |
-| `theme-template/deploy.yml` | 1-49 | Deploy workflow for a theme repo (three `CHANGE` values; the product pin at 35 is the `v1.4.0` commit SHA with a `# v1.4.0` comment, B8) |
+| `theme-template/deploy.yml` | 1-49 | Deploy workflow for a theme repo (three `CHANGE` values; the product pin at 35 is the `v1.5.0` commit SHA with a `# v1.5.0` comment, B8) |
 
 ### Docs
 
