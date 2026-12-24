@@ -350,5 +350,6 @@ reopening an accepted quote. Workers need a harness-made worktree (Agent isolati
 trips the app's write guard.
 
 2026-12-23, security review (`docs/security-review-2026-12-23.md`, whole repo and holly-poppins at v1.4.0): no Critical or
-High. Seven findings became B48-B54, all fixed the same day on `master` (not pushed, not released). They reach
-holly-poppins only through a release and a pin bump. B52 still wants one look in a browser on a live site with App Check on.
+High. Seven findings became B48-B54, all fixed the same day and released as `v1.5.0` (`f416bd5`). holly-poppins
+pins it (`c177c6b`, deployed 2026-12-24); both live pages loaded Firebase with no console error afterwards. Still worth one
+look: a site with `appCheckSiteKey` set, to see reCAPTCHA load under the narrower `script-src` (holly-poppins has none).
