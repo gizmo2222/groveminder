@@ -800,6 +800,42 @@ The email calendar push now sends the `.ics` only to the address in the server c
 5. When the deploy is complete, do a hard refresh of the public site and the admin panel. A public page older than this release shows a morning or afternoon day as open all day. Then send a test booking and confirm it from the admin panel. Make sure that both emails arrive (and the calendar push, if you use one).
 6. Optional: set up reminders, texts or the busy calendar (server files above).
 
+#### v1.5.0
+
+v1.5.0 fixes the findings of the [2026-12-23 security review](docs/security-review-2026-12-23.md). It adds no feature and needs no new setting, no new Firestore rules and no template change. You must do only steps 1, 2 and 3.
+
+What changes on its own:
+
+- One internet address can send at most 15 public forms a day, as well as 5 an hour. An IPv6 address counts as its whole /64 block. The operator's own notifications still stop at 100 a day, but a request refused before the settings read no longer counts against them.
+- The admin panel can send at most 200 confirmation, decline, review-request and quote emails a day. "Sync from Calendar" and busy-calendar imports share 60 a day. Removing the busy calendar is never refused.
+- `mailer.php` answers 415 to a public form that is not sent as JSON. Both pages already send JSON. Any script of your own that posts to `mailer.php` must send `Content-Type: application/json`.
+- The private data folder gets an `install-secret.php` the first time the server writes to the folder, and every data file name now includes that secret. Queued reminders, the timer's last run and the busy calendar move to their new names by themselves. The spam counters start again from zero once.
+- The pages load scripts only from the Firebase and reCAPTCHA paths on `www.gstatic.com`, no longer from the whole host.
+- `tools/deploy.sh` refuses a theme file named `*.php`, `*.php.*`, `cron.*` or `sms.*`. If `THEME_FILES` lists such a file, the deploy stops before it uploads anything.
+- The email calendar push now reads the address saved in Settings → Auto-add to Calendar. Before, it worked only with an address in the server calendar file.
+
+1. In this repo, note the release's commit SHA. Then go to the theme repo (for example `F:\dev\holly-poppins`):
+
+   ```powershell
+   $sha = git rev-parse "v1.5.0^{commit}"
+   ```
+
+   ```powershell
+   Set-Location F:\dev\holly-poppins
+   ```
+
+2. Pin the new release by its commit SHA. Then push to deploy:
+
+   ```powershell
+   $f = "$PWD\.github\workflows\deploy.yml"; $t = [System.IO.File]::ReadAllText($f); $t = $t -replace 'ref: [0-9a-f]{40}[^\r\n]*', "ref: $sha  # v1.5.0"; [System.IO.File]::WriteAllText($f, $t)
+   ```
+
+   ```powershell
+   git commit -am "Use GroveMinder v1.5.0"; if ($?) { git push }
+   ```
+
+3. When the deploy is complete, do a hard refresh of the public site and the admin panel. Open the browser console (F12) on both pages and check that no script is blocked by the Content-Security-Policy, with App Check on. Then send a test booking and confirm it from the admin panel, and make sure that both emails arrive.
+
 ## Tests
 
 The tests run only on this machine. The rules tests use the Firestore emulator with a `demo-` project. The PHP checks use `php -S`, with Firestore pointed at a closed local port. The PHP checks send mail to a local SMTP sink. Nothing reaches a live project or site.

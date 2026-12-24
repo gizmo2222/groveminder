@@ -6,7 +6,7 @@ password-protected admin panel where the operator manages it all. Static HTML/CS
 step, Firebase (Firestore + Auth) behind the admin panel, and four small PHP endpoints for email,
 calendar push and iCal sync. A real site is a small "theme" repo (`site-config.js` plus images) laid
 over this product at deploy time; this repo itself deploys the demo ("Wren's Garden Care") to
-metacrystal.com/groveminder. Released as annotated tags up to `v1.4.0` (2026-12-08, merge `8686a45`).
+metacrystal.com/groveminder. Released as annotated tags up to `v1.5.0` (2026-12-23, security review fixes).
 
 The user works in **Windows PowerShell 5.1**, never bash or WSL. Commands in docs use that syntax
 (no `&&`, no `export`, no `~/`). The only exception is the PHP test runner, which is a bash script
@@ -36,14 +36,14 @@ Preview a theme repo laid over the product, or this folder's own `site-config.js
 
 PHP is never run in the preview, so emails and calendar sync do not work there.
 
-### Tests (all pass on `master` at `v1.4.0`, 2026-12-08)
+### Tests (all pass on `master` at `v1.5.0`, 2026-12-23)
 
 | Suite | Command (repo root) | Needs | Covers |
 |---|---|---|---|
 | PHP checks (611 on 2026-12-23, plus 348 calendar, 68 reminder, 58 busy and 96 sms unit checks; B46c) | `bash tests/php/run.sh` | PHP, Python, curl, Git Bash | All four endpoints under `php -S`, Firestore pointed at a closed port, mail to a local SMTP sink |
 | CSP hashes | `Set-Location tests; npm run test:csp; Set-Location ..` | Node | The sha256 hash list in each page's CSP `<meta>` matches its inline `<script>` blocks |
 | Firestore rules (89) | `Set-Location tests; npm run test:rules; Set-Location ..` | Node, Firebase CLI, a JDK | Every rule in `firestore.rules` under the emulator, a pass and a fail case each, plus empty-string and wrong-type optional fields |
-| Pages (503) | `Set-Location tests; npm run test:pages; Set-Location ..` | Node | `index.html` and `admin.html` in jsdom, demo mode, no network; a `todo` test would mark a known bug not yet fixed (none left since phase 10) |
+| Pages (505) | `Set-Location tests; npm run test:pages; Set-Location ..` | Node | `index.html` and `admin.html` in jsdom, demo mode, no network; a `todo` test would mark a known bug not yet fixed (none left since phase 10) |
 | Tools (15: setup and mutation runner, 1 skipped on Windows) | `Set-Location tests; npm run test:setup; Set-Location ..` | Node, Windows PowerShell, Git Bash | `tools/setup.ps1` on scratch theme folders with a fake `firebase.cmd` (skipped off Windows); `tests/mutate.mjs` restores files and kills the whole check tree on a timeout (B22; the SIGTERM case is skipped on Windows) |
 
 Page function coverage: `npm run coverage:pages` in `tests` (lists functions no test reaches).
